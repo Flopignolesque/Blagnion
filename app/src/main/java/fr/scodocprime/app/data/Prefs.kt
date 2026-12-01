@@ -61,6 +61,22 @@ class Prefs(context: Context) {
         get() = sp.getInt("theme", 0)
         set(v) = sp.edit { putInt("theme", v) }
 
+    /** Hôte du CAS de la fac, appris à la première connexion réussie (seul site qui reçoit le mot de passe). */
+    var casHost: String?
+        get() = sp.getString("casHost", null)
+        set(v) = sp.edit { putString("casHost", v) }
+
+    /** Palette : 0 = auto (Material You), 1..5 = couleurs, 99 = secret kawaii */
+    var palette: Int
+        get() = sp.getInt("palette", 0)
+        set(v) = sp.edit { putInt("palette", v) }
+    var secretTaps: Int
+        get() = sp.getInt("secretTaps", 0)
+        set(v) = sp.edit { putInt("secretTaps", v) }
+    var secretUnlocked: Boolean
+        get() = sp.getBoolean("secretUnlocked", false)
+        set(v) = sp.edit { putBoolean("secretUnlocked", v) }
+
     // Identifiants chiffrés (Android Keystore)
     var credUser: String?
         get() = sp.getString("credUser", null)

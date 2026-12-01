@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import fr.scodocprime.app.BuildConfig
 import fr.scodocprime.app.data.AuthRequiredException
 import fr.scodocprime.app.data.BadCredentialsException
 import fr.scodocprime.app.data.CredentialStore
@@ -96,6 +97,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var theme by mutableStateOf(prefs.theme)
         private set
+    var palette by mutableStateOf(prefs.palette)
+        private set
+    var secretUnlocked by mutableStateOf(prefs.secretUnlocked)
+        private set
+    var showUnlockDialog by mutableStateOf(false)
+    private var kawaiiTaps = 0
     var baseUrl by mutableStateOf(prefs.baseUrl)
         private set
     var savedUser by mutableStateOf(creds.user())
@@ -252,7 +259,28 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (host(url) == host(prefs.baseUrl) && !url.contains("doAuth") && !url.contains("ticket=")) checkLogin(false)
     }
 
+    /** Page de la WebView sur laquelle on a le droit de remplir / capturer le mot de passe. */
+    var webPageTrusted = false
+    private var pendingCasHost: String? = null
+
+    fun isTrustedLoginPage(url: String?, navigatedAway: Boolean): Boolean {
+        if (url == null || !url.startsWith("https://", true) || !prefs.baseUrl.startsWith("https://", true)) return false
+        val h = host(url)?.lowercase() ?: return false
+        val base = host(prefs.baseUrl)?.lowercase()
+        val cas = prefs.casHost
+        return when {
+            h == base || h == cas -> true
+            cas == null && !navigatedAway -> { pendingCasHost = h; true }
+            else -> false
+        }
+    }
+
+    fun showLoginMessage(msg: String) {
+        loginMessage = msg
+    }
+
     fun onCredentialsTyped(user: String, pass: String) {
+        if (!webPageTrusted) return
         if (user.isNotBlank() && pass.isNotEmpty()) captured = Credentials(user.trim(), pass)
     }
 
@@ -285,6 +313,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 ScodocClient(app, prefs.baseUrl).semestres()
                 loginMessage = null
                 webLogin = false
+                if (prefs.casHost == null) pendingCasHost?.takeIf { it != host(prefs.baseUrl) }?.let { prefs.casHost = it }
                 screen = Screen.Main
                 stack = emptyList()
                 prefs.authExpiredNotified = false
@@ -314,7 +343,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         loginError = null
         viewModelScope.launch {
             try {
-                ScodocClient(app, prefs.baseUrl, c).semestres()
+                ScodocClient(app, prefs.baseUrl, c, interactive = true).semestres()
                 loginMessage = null
                 webLogin = false
                 screen = Screen.Main
@@ -408,9 +437,39 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         prefs.theme = t; theme = t
     }
 
+    fun setPaletteMode(p: Int) {
+        if (p == PALETTE_KAWAII && !secretUnlocked) return
+        prefs.palette = p; palette = p
+    }
+
+    /** Appui sur la moyenne générale : compteur du thème secret. */
+    fun onSecretTap() {
+        val need = BuildConfig.SECRET_TAPS
+        if (secretUnlocked) {
+            if (palette == PALETTE_KAWAII && ++kawaiiTaps % 10 == 0) message = KAWAII_LINES.random()
+            return
+        }
+        val n = prefs.secretTaps + 1
+        prefs.secretTaps = n
+        if (n >= need) {
+            prefs.secretUnlocked = true
+            secretUnlocked = true
+            showUnlockDialog = true
+        } else if (n % 10 == 0) {
+            message = "encore ${need - n} clics..."
+        }
+    }
+
+    fun answerUnlock(activate: Boolean) {
+        showUnlockDialog = false
+        if (activate) setPaletteMode(PALETTE_KAWAII)
+    }
+
     fun setUrl(input: String) {
         var u = input.trim().ifEmpty { DEFAULT_URL }
-        if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://$u"
+        // HTTPS obligatoire : on ne parle jamais au serveur en clair.
+        u = u.removePrefix("http://").removePrefix("https://")
+        u = "https://$u"
         u = u.trimEnd('/').substringBefore("/services/").removeSuffix("/index.php").removeSuffix("/index.html")
         if (u == prefs.baseUrl) return
         prefs.baseUrl = u
@@ -438,3 +497,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         File(dir, "scodoc-donnees.json").apply { writeText(o.toString(2)) }
     }
 }
+
+const val PALETTE_KAWAII = 99
+
+val KAWAII_LINES = listOf(
+    "UwU senpai t'es trop fort(e) ✨",
+    "Nyaa~ arrête de m'appuyer dessus (〃▽〃)",
+    "OwO c'est quoi cette moyenne",
+    "Ganbatte ne~ (ง •̀_•́)ง",
+    "Kyaaa ~ 💖💖💖",
+    "Baka ! Va réviser (╬ Ò﹏Ó)",
+    "Sugoi... sugoi desu ne ✧٩(•́⌄•́๑)و",
+)

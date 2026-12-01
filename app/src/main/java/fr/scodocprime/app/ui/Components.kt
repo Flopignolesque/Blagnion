@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,7 +71,7 @@ fun InfoCard(msg: String) {
 fun NewBadge() {
     Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(50)) {
         Text(
-            "NOUVEAU", color = MaterialTheme.colorScheme.onPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+            if (LocalKawaii.current) "NYAA NEW ✨" else "NOUVEAU", color = MaterialTheme.colorScheme.onPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
@@ -88,7 +89,13 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false) {
             .padding(horizontal = if (big) 16.dp else 12.dp, vertical = if (big) 8.dp else 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (real) fmt(value) else "—", color = c, fontWeight = FontWeight.Black, fontSize = if (big) 26.sp else 18.sp)
+        val emoji = if (!LocalKawaii.current || !real) "" else when {
+            v == null -> " 🤔"
+            v >= 14 -> " ✨"
+            v >= 10 -> " 💖"
+            else -> " 💀"
+        }
+        Text(if (real) fmt(value) + emoji else "—", color = c, fontWeight = FontWeight.Black, fontSize = if (big) 26.sp else 18.sp)
     }
 }
 
@@ -144,5 +151,91 @@ fun relTime(ts: Long): String {
         d < 86_400_000 -> "il y a ${d / 3_600_000} h"
         d < 7 * 86_400_000L -> "il y a ${d / 86_400_000} j"
         else -> java.text.SimpleDateFormat("dd/MM", java.util.Locale.FRANCE).format(java.util.Date(ts))
+    }
+}
+
+/** Histogramme de la répartition des notes (20 tranches d'un point), ta tranche en couleur. */
+@Composable
+fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
+    val total = bins.sum()
+    if (total <= 0) return
+    val maxC = (bins.maxOrNull() ?: 1).coerceAtLeast(1)
+    val myIdx = mine?.toInt()?.coerceIn(0, 19)
+    val base = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+    val hi = noteColor(mine)
+    val axis = MaterialTheme.colorScheme.outlineVariant
+    val kawaii = LocalKawaii.current
+    Column(modifier) {
+        Text(
+            if (kawaii) "Répartition de la promo-chan ($total) (・ω・)" else "Répartition de la promo ($total notes)",
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+            val gap = 3f
+            val w = size.width / 20f
+            bins.forEachIndexed { i, c ->
+                if (c > 0) {
+                    val h = (c.toFloat() / maxC) * (size.height - 4f)
+                    drawRoundRect(
+                        color = if (i == myIdx) hi else base,
+                        topLeft = Offset(i * w + gap / 2, size.height - h),
+                        size = androidx.compose.ui.geometry.Size(w - gap, h),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
+                    )
+                }
+            }
+            drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2f)
+            // Repère à 10/20
+            drawLine(axis, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2f,
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("0", "5", "10", "15", "20").forEach {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (myIdx != null) {
+            val below = bins.take(myIdx).sum()
+            val pct = (below * 100.0 / total).toInt()
+            Text(
+                if (kawaii) "T'es devant $pct % de la promo, sugoi~" else "Tu fais mieux qu'au moins $pct % de la promo",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** Paillettes / cœurs qui flottent (thème kawaii). */
+@Composable
+fun Sparkles(modifier: Modifier = Modifier) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "sparkles")
+    val phase by t.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(4000, easing = androidx.compose.animation.core.LinearEasing),
+        ),
+        label = "phase",
+    )
+    val seeds = androidx.compose.runtime.remember { List(14) { Triple(Math.random().toFloat(), Math.random().toFloat(), Math.random().toFloat()) } }
+    Canvas(modifier) {
+        seeds.forEach { (x, y0, s) ->
+            val y = ((y0 - phase * (0.5f + s)) % 1f + 1f) % 1f
+            val cx = x * size.width
+            val cy = y * size.height
+            val r = 4f + s * 8f
+            val a = (0.35f + 0.5f * kotlin.math.sin((phase + s) * 6.283f).let { kotlin.math.abs(it) })
+            if (s > 0.5f) {
+                // étoile à 4 branches
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx, cy - r * 1.6f); lineTo(cx + r * 0.4f, cy - r * 0.4f); lineTo(cx + r * 1.6f, cy)
+                    lineTo(cx + r * 0.4f, cy + r * 0.4f); lineTo(cx, cy + r * 1.6f); lineTo(cx - r * 0.4f, cy + r * 0.4f)
+                    lineTo(cx - r * 1.6f, cy); lineTo(cx - r * 0.4f, cy - r * 0.4f); close()
+                }
+                drawPath(p, Color(0xFFFFF59D).copy(alpha = a))
+            } else {
+                drawCircle(Color.White.copy(alpha = a), radius = r * 0.6f, center = Offset(cx, cy))
+            }
+        }
     }
 }

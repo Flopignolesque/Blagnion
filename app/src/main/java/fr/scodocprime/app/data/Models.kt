@@ -17,6 +17,8 @@ data class Evaluation(
     val date: String?,
     val coef: String?,
     val note: NoteVal?,
+    /** Répartition des notes de la promo : 20 tranches d'1 point (0–1, 1–2, …, 19–20). */
+    val repartition: List<Int>? = null,
 ) {
     val hasNote: Boolean get() = note?.value?.let { Tracker.isReal(it) } == true
 }
@@ -229,10 +231,71 @@ object Parser {
                     date = e.s("date"),
                     coef = e.s("coef"),
                     note = noteVal(e.opt("note")),
+                    repartition = repartition(e),
                 )
             }
             Module(code, m.s("titre") ?: code, list, sae)
         }.toList()
+    }
+
+    // ---------- Répartition des notes (format variable selon la passerelle) ----------
+
+    private val REPART_KEYS = listOf(
+        "repartition", "répartition", "repartition_notes", "histogramme", "histogram", "histo",
+        "distribution", "notes_promo", "notes_groupe", "notes",
+    )
+
+    private fun repartition(e: JSONObject): List<Int>? {
+        val noteObj = e.optJSONObject("note")
+        for (k in REPART_KEYS) {
+            val src = e.opt(k).takeIf { it != null && it != JSONObject.NULL } ?: noteObj?.opt(k)
+            val bins = src?.let { toBins(it) }
+            if (bins != null && bins.sum() > 0) return bins
+        }
+        return null
+    }
+
+    private fun idx(v: Double) = v.toInt().coerceIn(0, 19)
+
+    private fun toBins(src: Any): List<Int>? {
+        val bins = IntArray(20)
+        when (src) {
+            is JSONArray -> {
+                if (src.length() == 0) return null
+                val first = src.opt(0)
+                if (first is JSONObject) {
+                    // [{ "min": 0, "max": 1, "nb": 3 }, …] ou [{ "note": 12, "count": 2 }, …]
+                    for (i in 0 until src.length()) {
+                        val o = src.optJSONObject(i) ?: continue
+                        val start = (o.s("min") ?: o.s("borne_inf") ?: o.s("debut") ?: o.s("note") ?: o.s("valeur")
+                            ?: o.s("label")?.let { Regex("""-?\d+([.,]\d+)?""").find(it)?.value }).toD() ?: continue
+                        val n = (o.s("nb") ?: o.s("count") ?: o.s("effectif") ?: o.s("n") ?: o.s("nombre")).toD() ?: 1.0
+                        bins[idx(start)] += n.toInt()
+                    }
+                } else {
+                    val values = (0 until src.length()).mapNotNull { src.opt(it).str().toD() }
+                    if (values.isEmpty()) return null
+                    val allInts = values.all { it == Math.floor(it) && it >= 0 }
+                    if (allInts && (values.size == 20 || values.size == 21)) {
+                        // Déjà un histogramme : une case par point
+                        values.forEachIndexed { i, c -> bins[i.coerceAtMost(19)] += c.toInt() }
+                    } else {
+                        // Liste brute des notes de la promo
+                        values.forEach { bins[idx(it)]++ }
+                    }
+                }
+            }
+            is JSONObject -> {
+                // { "0": 1, "1": 0, … } ou { "0-1": 1, … }
+                for (k in src.keys()) {
+                    val start = Regex("""-?\d+([.,]\d+)?""").find(k)?.value.toD() ?: continue
+                    val n = src.opt(k).str().toD() ?: continue
+                    bins[idx(start)] += n.toInt()
+                }
+            }
+            else -> return null
+        }
+        return bins.toList()
     }
 
     // ---------- Absences (format variable selon les versions de la passerelle) ----------

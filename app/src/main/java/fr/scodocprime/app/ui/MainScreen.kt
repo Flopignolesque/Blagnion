@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -60,6 +61,22 @@ fun MainScreen(vm: MainViewModel) {
         null -> Tabs(vm)
     }
 
+    if (vm.showUnlockDialog) {
+        AlertDialog(
+            onDismissRequest = { vm.answerUnlock(false) },
+            icon = {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(fr.scodocprime.app.R.drawable.kawaii_mascot), null,
+                    modifier = Modifier.size(96.dp),
+                )
+            },
+            title = { Text("✨ THÈME SECRET DÉBLOQUÉ ✨") },
+            text = { Text("Kyaaa~ t'as appuyé jusqu'au bout senpai (≧◡≦) ♡\n\nTu veux activer le thème kawaii maintenant ? Tu peux le changer à tout moment dans Paramètres > Apparence.") },
+            confirmButton = { TextButton(onClick = { vm.answerUnlock(true) }) { Text("OUI UwU") } },
+            dismissButton = { TextButton(onClick = { vm.answerUnlock(false) }) { Text("Plus tard") } },
+        )
+    }
+
     vm.askSaveCreds?.let { c ->
         AlertDialog(
             onDismissRequest = { vm.dismissSaveCreds(false) },
@@ -90,12 +107,13 @@ private fun Tabs(vm: MainViewModel) {
         topBar = {
             TopAppBar(
                 title = {
+                    val kawaii = LocalKawaii.current
                     Text(
                         when (vm.tab) {
-                            Tab.Home -> "ScoDoc Prime"
-                            Tab.Notes -> "Notes"
-                            Tab.News -> "Nouveautés"
-                            Tab.Absences -> "Absences"
+                            Tab.Home -> if (kawaii) "ScoDoc-chan UwU" else "ScoDoc Prime"
+                            Tab.Notes -> if (kawaii) "Mes nowotes OwO" else "Notes"
+                            Tab.News -> if (kawaii) "Nouveautés kyaa~" else "Nouveautés"
+                            Tab.Absences -> if (kawaii) "Absences (｡•́︿•̀｡)" else "Absences"
                         },
                         fontWeight = FontWeight.Bold,
                     )

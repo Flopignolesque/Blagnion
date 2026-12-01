@@ -2,6 +2,7 @@ package fr.scodocprime.app.ui
 
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -237,7 +238,11 @@ fun SettingsScreen(vm: MainViewModel) {
             item { SectionTitle("Apparence") }
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    ChoiceRow("Thème", listOf(0 to "Système", 1 to "Clair", 2 to "Sombre"), vm.theme) { vm.setThemeMode(it) }
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        ChoiceRow("Mode", THEME_MODES, vm.theme) { vm.setThemeMode(it) }
+                        val palettes = if (vm.secretUnlocked) PALETTES + (PALETTE_KAWAII to "✨ Kawaii") else PALETTES
+                        ChoiceRow("Couleurs", palettes, vm.palette) { vm.setPaletteMode(it) }
+                    }
                 }
             }
 
@@ -329,7 +334,10 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enable
 private fun ChoiceRow(title: String, options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+        ) {
             options.forEach { (v, label) ->
                 FilterChip(selected = selected == v, onClick = { onSelect(v) }, label = { Text(label) })
             }
