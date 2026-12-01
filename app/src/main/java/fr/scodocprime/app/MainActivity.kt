@@ -57,7 +57,7 @@ class MainActivity : FragmentActivity() {
         handleIntent(intent)
 
         setContent {
-            AppTheme(vm.theme) {
+            AppTheme(vm.theme, vm.palette) {
                 LaunchedEffect(vm.lockEnabled) { applySecure(vm.lockEnabled) }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (locked) {

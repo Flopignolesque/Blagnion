@@ -178,6 +178,10 @@ private fun EvaluationCard(e: Evaluation, isNew: Boolean) {
                 Spacer(Modifier.height(12.dp))
                 PromoBar(n)
             }
+            e.repartition?.let { bins ->
+                Spacer(Modifier.height(12.dp))
+                Histogram(bins, if (e.hasNote) n?.numeric else null)
+            }
         }
     }
 }

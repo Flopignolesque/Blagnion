@@ -21,8 +21,15 @@ class BadCredentialsException : AuthRequiredException("Identifiants refusés par
  * Les cookies sont partagés avec la WebView de connexion (CAS). Si des identifiants sont fournis,
  * le client se reconnecte tout seul au CAS quand la session expire.
  */
-class ScodocClient(context: Context, base: String, private val creds: Credentials? = null) {
+class ScodocClient(
+    context: Context,
+    base: String,
+    private val creds: Credentials? = null,
+    /** true = connexion tapée par l'utilisateur : autorise à (ré)apprendre l'hôte du CAS. */
+    private val interactive: Boolean = false,
+) {
     private val base = base.trimEnd('/')
+    private val prefs = Prefs(context)
     private val cookies: CookieManager = CookieManager.getInstance().apply { setAcceptCookie(true) }
     private val userAgent: String = try {
         WebSettings.getDefaultUserAgent(context)
@@ -90,16 +97,32 @@ class ScodocClient(context: Context, base: String, private val creds: Credential
         }
     }
 
-    /** Remplit et envoie le formulaire CAS avec les identifiants enregistrés. */
+    private fun host(u: String): String = try { URL(u).host.lowercase() } catch (e: Exception) { "" }
+    private fun https(u: String) = u.startsWith("https://", ignoreCase = true)
+
+    /**
+     * Remplit et envoie le formulaire CAS. Le mot de passe n'est envoyé que si :
+     * la page et la cible du formulaire sont en HTTPS, sur le même hôte, et cet hôte est
+     * le CAS déjà connu (ou la passerelle elle-même). Une page atteinte depuis la passerelle
+     * peut être apprise comme CAS uniquement lors d'une connexion tapée par l'utilisateur.
+     */
     private fun login(page: Resp) {
         val c = creds ?: throw AuthRequiredException()
         val form = CasLogin.findForm(page.body, page.url) ?: throw AuthRequiredException()
+        val pageHost = host(page.url)
+        val known = prefs.casHost
+        val sameOrigin = https(page.url) && https(form.action) && host(form.action) == pageHost && pageHost.isNotEmpty()
+        val trustedHost = pageHost == known || pageHost == host(base) || (interactive || known == null)
+        if (!https(base) || !sameOrigin || !trustedHost) {
+            throw AuthRequiredException("Page de connexion non reconnue : mot de passe non envoyé")
+        }
         val fields = LinkedHashMap(form.fields)
         fields[form.userField] = c.user
         fields[form.passField] = c.pass
         val post = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
         val res = request(form.action, post, referer = page.url)
         if (CasLogin.findForm(res.body, res.url) != null) throw BadCredentialsException()
+        if (pageHost != host(base)) prefs.casHost = pageHost
     }
 
     /** Requête HTTP avec suivi manuel des redirections (multi-domaines, cookies gérés à chaque saut). */

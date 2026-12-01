@@ -5,7 +5,9 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.net.Uri
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -71,6 +73,8 @@ fun WebLoginScreen(vm: MainViewModel) {
     var progress by remember { mutableIntStateOf(0) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var autoSubmitted by remember { mutableStateOf(false) }
+    // Passe à true si l'utilisateur clique un lien vers un autre site : plus de remplissage auto.
+    var navigatedAway by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val activity = ctx.findActivity()
 
@@ -80,8 +84,13 @@ fun WebLoginScreen(vm: MainViewModel) {
     }
 
     fun fill(submit: Boolean) {
+        val w = webView ?: return
+        if (!vm.isTrustedLoginPage(w.url, navigatedAway)) {
+            vm.showLoginMessage("Remplissage bloqué : cette page n'est pas le CAS de la fac.")
+            return
+        }
         val js = vm.fillScript(submit) ?: return
-        webView?.evaluateJavascript(js, null)
+        w.evaluateJavascript(js, null)
     }
 
     Scaffold(
@@ -126,11 +135,21 @@ fun WebLoginScreen(vm: MainViewModel) {
                         cm.setAcceptThirdPartyCookies(this, true)
                         addJavascriptInterface(CaptureBridge(vm), "ScodocPrime")
                         webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                val h = request.url.host?.lowercase()
+                                val baseHost = Uri.parse(vm.baseUrl).host?.lowercase()
+                                if (h == baseHost) navigatedAway = false
+                                else if (request.hasGesture() && h != vm.prefs.casHost) navigatedAway = true
+                                return false
+                            }
+
                             override fun onPageFinished(view: WebView, url: String?) {
                                 CookieManager.getInstance().flush()
-                                view.evaluateJavascript(HOOK_JS, null)
-                                // Page CAS : on remplit avec les identifiants enregistrés (envoi auto une seule fois).
-                                view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
+                                val trusted = vm.isTrustedLoginPage(url, navigatedAway)
+                                vm.webPageTrusted = trusted
+                                if (trusted) view.evaluateJavascript(HOOK_JS, null)
+                                // Page du CAS uniquement : on remplit avec les identifiants enregistrés (envoi auto une seule fois).
+                                if (trusted) view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
                                     if (has == "true" && vm.hasCreds) {
                                         val submit = vm.autoLogin && !autoSubmitted
                                         if (submit) autoSubmitted = true

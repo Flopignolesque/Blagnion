@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +72,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         if (!vm.loading) item(key = "empty") { InfoCard("Aucun relevé pour l'instant. Tire vers le bas pour actualiser.") }
         return
     }
-    item(key = "header") { HeaderCard(r) }
+    item(key = "header") { HeaderCard(r) { vm.onSecretTap() } }
 
     val hl = vm.highlights
     val recentEvents = vm.events.filter { it.semId == vm.selected }.take(3)
@@ -118,28 +119,77 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
 }
 
 @Composable
-fun HeaderCard(r: Releve) {
+fun HeaderCard(r: Releve, onMoyenneTap: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
+    val kawaii = LocalKawaii.current
+    // Thème kawaii : la carte gigote doucement.
+    val wobble = if (kawaii) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "wobble")
+        val a by t.animateFloat(
+            initialValue = -1.2f, targetValue = 1.2f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "a",
+        )
+        a
+    } else 0f
+    var pressed by remember { mutableStateOf(0) }
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (pressed % 2 == 1) 1.08f else 1f, label = "tap",
+        finishedListener = { if (pressed % 2 == 1) pressed++ },
+    )
     Box(
         Modifier
             .fillMaxWidth()
+            .graphicsLayer { rotationZ = wobble }
             .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(cs.primary, cs.tertiary)))
-            .padding(22.dp),
+            .background(
+                Brush.linearGradient(
+                    if (kawaii) listOf(cs.primary, cs.secondary, cs.tertiary) else listOf(cs.primary, cs.tertiary),
+                ),
+            ),
     ) {
-        Column {
+        if (kawaii) {
+            Sparkles(Modifier.matchParentSize())
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(fr.scodocprime.app.R.drawable.kawaii_mascot), null,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(96.dp).graphicsLayer { rotationZ = -wobble * 6 },
+            )
+        }
+        Column(Modifier.padding(22.dp)) {
             r.nom?.let { Text(it, color = cs.onPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
             val sub = listOfNotNull(r.titreSemestre, r.formation).joinToString(" · ")
             if (sub.isNotEmpty()) Text(sub, color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(16.dp))
-            Text("Moyenne générale", color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
-            Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                if (kawaii) "Ta moyenne-chan ✨ (◕‿◕✿)" else "Moyenne générale",
+                color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
+            )
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                modifier = Modifier
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
+                    .clickable(interactionSource = null, indication = null) { pressed++; onMoyenneTap() },
+            ) {
                 Text(fmt(r.moyenne?.value), color = cs.onPrimary, fontSize = 52.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp)
                 Text(" /20", color = cs.onPrimary.copy(alpha = 0.8f), fontSize = 20.sp, modifier = Modifier.padding(bottom = 8.dp))
             }
+            if (kawaii) {
+                val m = r.moyenne?.numeric
+                Text(
+                    when {
+                        m == null -> "Nani?! Pas de moyenne (・_・;)"
+                        m >= 14 -> "SUGOI SENPAI!!! 💖💖💖"
+                        m >= 10 -> "Ganbatte ne~ (ง •̀_•́)ง"
+                        else -> "Nyaa... c'est la cata (╥﹏╥)"
+                    },
+                    color = cs.onPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                r.rang?.let { Stat("Rang", it, Modifier.weight(1f)) }
+                r.rang?.let { Stat(if (kawaii) "Rang UwU" else "Rang", it, Modifier.weight(1f)) }
                 r.moyenne?.moy?.let { Stat("Promo", fmt(it), Modifier.weight(1f)) }
                 r.ects?.let { Stat("ECTS", it, Modifier.weight(1f)) }
                 if (r.absTotal != null) Stat("Abs.", "${r.absTotal} (${r.absInjust ?: 0} inj.)", Modifier.weight(1f))

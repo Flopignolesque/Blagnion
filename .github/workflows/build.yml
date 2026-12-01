@@ -22,15 +22,22 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           mv app/build/outputs/apk/debug/app-debug.apk ScodocPrime.apk
+          # Version test : thème secret débloqué en 1 clic au lieu de 1000
+          ./gradlew --no-daemon assembleDebug -PsecretTaps=1
+          mv app/build/outputs/apk/debug/app-debug.apk ScodocPrime-test-1clic.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ScodocPrime-apk
-          path: ScodocPrime.apk
+          path: |
+            ScodocPrime.apk
+            ScodocPrime-test-1clic.apk
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: ScoDoc Prime v1.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          files: ScodocPrime.apk
+          files: |
+            ScodocPrime.apk
+            ScodocPrime-test-1clic.apk
           body: Télécharge ScodocPrime.apk depuis ton téléphone et installe-le.
