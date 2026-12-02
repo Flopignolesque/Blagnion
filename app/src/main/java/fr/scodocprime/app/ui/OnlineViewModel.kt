@@ -68,19 +68,21 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun run(onOk: (suspend () -> Unit)? = null, block: suspend () -> Unit) {
+    private fun run(onOk: (suspend () -> Unit)? = null, onError: (() -> Unit)? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
             busy = true
             try {
                 block()
                 onOk?.invoke()
             } catch (e: OnlineError) {
+                onError?.invoke()
                 if (e.status == 401) {
                     toast = "Compte introuvable sur le serveur. Reconnecte-toi avec ton code de récupération."
                 } else {
                     toast = e.message
                 }
             } catch (e: Exception) {
+                onError?.invoke()
                 toast = "Pas de connexion au serveur des paris"
             } finally {
                 busy = false
@@ -93,6 +95,7 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
     fun register(pseudo: String, allowBets: Boolean) = run {
         me = client.register(pseudo.trim(), allowBets)
         registered = true
+        fr.scodocprime.app.work.NotesWorker.schedule(getApplication<Application>(), prefs.freqMinutes)
         claimDaily()
     }
 
@@ -110,6 +113,12 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshMe() = run { me = client.me() }
+
+    /** Au retour au premier plan : réclame les +10 si un nouveau jour a commencé. */
+    fun onResume() {
+        val m = me ?: return
+        if (registered && enabled && (m.dailyAvailable || System.currentTimeMillis() >= m.nextDailyAt)) claimDaily()
+    }
 
     fun claimDaily() = run {
         val got = client.daily()
@@ -184,11 +193,13 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelBet(bet: Bet, onDone: () -> Unit) = run(onOk = { onDone() }) {
         client.cancelBet(bet.id)
         group = selectedGroupId?.let { client.group(it) }
+        me = client.me()
+        toast = "Pari annulé, les joueurs sont remboursés"
     }
 
     // ---------------- Casino ----------------
 
-    fun spin(bets: JSONArray, onResult: (RouletteResult) -> Unit) = run {
+    fun spin(bets: JSONArray, onFail: () -> Unit = {}, onResult: (RouletteResult) -> Unit) = run(onError = onFail) {
         val r = client.roulette(bets)
         roulette = r
         me = me?.copy(balance = r.balance)
@@ -255,6 +266,45 @@ class OnlineViewModel(app: Application) : AndroidViewModel(app) {
     fun stopWatchingTable() {
         tablePoll?.cancel()
         tablePoll = null
+    }
+
+    // ---------------- Amis ----------------
+
+    var friends by mutableStateOf<fr.scodocprime.app.data.Friends?>(null)
+        private set
+    var friendProfile by mutableStateOf<fr.scodocprime.app.data.FriendProfile?>(null)
+
+    fun loadFriends() = run { friends = client.friends() }
+
+    fun addFriend(pseudo: String) = run {
+        client.friendRequest(pseudo.trim())
+        friends = client.friends()
+        toast = "Demande envoyée à ${pseudo.trim()}"
+    }
+
+    fun acceptFriend(id: Long) = run {
+        client.friendAccept(id)
+        friends = client.friends()
+    }
+
+    fun removeFriend(id: Long) = run {
+        client.friendRemove(id)
+        friends = client.friends()
+        friendProfile = null
+    }
+
+    fun openFriend(id: Long) = run { friendProfile = client.friendProfile(id) }
+
+    /** Résumé de collection visible par les amis : compteurs + thème équipé (jamais le contenu 18+). */
+    fun syncProfile(mainVm: MainViewModel) {
+        if (!registered || !enabled) return
+        val owned = mainVm.owned
+        val gachaGot = Themes.gacha.count { (owned[it.id] ?: 0) > 0 }
+        val shopGot = Themes.shop.count { !it.nsfw && it.id in mainVm.shopOwned }
+        val total = Themes.gacha.size + Themes.shop.count { !it.nsfw }
+        val secrets = Themes.gacha.count { it.rarity == Rarity.SECRET && (owned[it.id] ?: 0) > 0 }
+        val eq = Themes.byId(mainVm.activeTheme).let { if (it.nsfw) Themes.byId("auto") else it }
+        viewModelScope.launch { runCatching { client.setProfile(gachaGot + shopGot, total, secrets, eq.name, eq.emoji) } }
     }
 
     // ---------------- Classement, échanges, boutique ----------------

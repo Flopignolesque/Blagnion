@@ -54,12 +54,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AssistChip
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +89,52 @@ fun coins(n: Int) = "$n 🪙"
 fun durationText(ms: Long): String {
     if (ms <= 0) return "maintenant"
     val m = ms / 60000
-    return if (m >= 60) "${m / 60} h ${(m % 60).toString().padStart(2, '0')}" else "$m min"
+    if (m >= 48 * 60) return "${m / 1440} j ${(m % 1440) / 60} h"
+    return if (m >= 60) "${m / 60} h ${(m % 60).toString().padStart(2, '0')}" else "${maxOf(1, m)} min"
+}
+
+/** Heure courante qui se met à jour toute seule : les comptes à rebours bougent sans quitter l'écran. */
+@Composable
+fun rememberNow(periodMs: Long = 20_000L): Long {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(periodMs)
+            value = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
+private enum class Stage { OPEN, CLOSED, DONE, CANCELLED }
+
+private fun stageOf(b: Bet, now: Long) = when {
+    b.status == "resolved" -> Stage.DONE
+    b.status != "open" -> Stage.CANCELLED
+    b.closesAt > now && !b.reported -> Stage.OPEN
+    else -> Stage.CLOSED
+}
+
+private fun kindLabel(b: Bet) = when (b.kind) {
+    "note" -> "👤 Note de ${b.targetPseudo ?: "?"}"
+    "promo" -> "📊 Stat de la promo"
+    else -> "💬 Question libre"
+}
+
+/** La règle du pari en une phrase. */
+private fun winRule(b: Bet) = when (b.kind) {
+    "libre" -> "Tu gagnes si tu choisis la bonne réponse (donnée par ${b.creatorPseudo})."
+    else -> "Tu gagnes si la vraie note est à ±${fmt(b.tolerance ?: 1.0)} pt de ta prédiction."
+}
+
+fun lastSeenText(t: Long?, now: Long): String {
+    if (t == null || t <= 0) return "jamais vu"
+    val m = (now - t) / 60000
+    return when {
+        m < 10 -> "🟢 en ligne"
+        m < 60 -> "vu il y a $m min"
+        m < 24 * 60 -> "vu il y a ${m / 60} h"
+        else -> "vu il y a ${m / 1440} j"
+    }
 }
 
 @Composable
@@ -100,11 +152,12 @@ fun ParisTab(vm: MainViewModel, ovm: OnlineViewModel) {
     LaunchedEffect(Unit) {
         ovm.refreshMe()
         ovm.loadGroup()
+        ovm.syncProfile(vm)
     }
     Column(Modifier.fillMaxSize()) {
         WalletCard(ovm, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
         ScrollableTabRow(selectedTabIndex = ovm.subTab, edgePadding = 16.dp, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
-            listOf("Paris", "Casino", "Classement", "Échanges").forEachIndexed { i, label ->
+            listOf("Paris", "Casino", "Classement", "Amis", "Échanges").forEachIndexed { i, label ->
                 Tab(selected = ovm.subTab == i, onClick = { ovm.subTab = i }, text = { Text(label) })
             }
         }
@@ -117,9 +170,11 @@ fun ParisTab(vm: MainViewModel, ovm: OnlineViewModel) {
                 0 -> betsSection(vm, ovm)
                 1 -> casinoSection(vm, ovm)
                 2 -> leaderboardSection(ovm)
+                3 -> friendsSection(ovm)
                 else -> tradesSection(vm, ovm)
             }
         }
+        if (ovm.subTab == 3) ovm.friendProfile?.let { FriendDialog(it, ovm) }
     }
 }
 
@@ -176,6 +231,7 @@ private fun RegisterScreen(ovm: OnlineViewModel) {
 private fun WalletCard(ovm: OnlineViewModel, modifier: Modifier = Modifier) {
     val me = ovm.me ?: return
     val cs = MaterialTheme.colorScheme
+    val now = rememberNow()
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(cs.primary, cs.tertiary))).padding(16.dp),
@@ -189,7 +245,7 @@ private fun WalletCard(ovm: OnlineViewModel, modifier: Modifier = Modifier) {
             Button(onClick = { ovm.claimDaily() }) { Text("+10 🪙") }
         } else {
             Text(
-                "Prochain +10 🪙\ndans ${durationText(me.nextDailyAt - System.currentTimeMillis())}",
+                "Prochain +10 🪙\ndans ${durationText(me.nextDailyAt - now)}",
                 color = cs.onPrimary.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall,
             )
         }
@@ -209,6 +265,7 @@ private fun LazyListScope.betsSection(vm: MainViewModel, ovm: OnlineViewModel) {
         return
     }
     if (g == null) return
+    item(key = "help") { HowItWorks() }
     item(key = "gauge") { CreateGauge(ovm) { vm.open(Route.CreateBet) } }
     val open = g.bets.filter { it.isOpen }
     val closed = g.bets.filter { !it.isOpen }
@@ -278,8 +335,9 @@ private fun CreateGauge(ovm: OnlineViewModel, onCreate: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text("Créations de paris : ${me.createRemaining} / 2", fontWeight = FontWeight.Bold)
                     val refill = me.createNextRefillAt
+                    val now = rememberNow()
                     Text(
-                        if (me.createRemaining < 2 && refill != null) "Recharge dans ${durationText(refill - System.currentTimeMillis())}"
+                        if (me.createRemaining < 2 && refill != null) "Recharge dans ${durationText(refill - now)}"
                         else "Gratuit · 2 toutes les 12 h",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -296,26 +354,104 @@ private fun CreateGauge(ovm: OnlineViewModel, onCreate: () -> Unit) {
 }
 
 @Composable
-private fun BetRow(b: Bet, onClick: () -> Unit) {
-    AppCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.padding(14.dp)) {
-            Text(b.question, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val meta = buildList {
-                add("par ${b.creatorPseudo}")
-                b.tolerance?.let { add("±${fmt(it)} pt") }
-                add("${b.wagerCount} mise(s), ${coins(b.totalStake)}")
-                if (b.isOpen) add("ferme dans ${durationText(b.closesAt - System.currentTimeMillis())}")
-                else if (b.status == "resolved") add("résultat : ${resultLabel(b)}")
-                else add("annulé")
-            }
-            Text(meta.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            b.mine?.let { m ->
-                val txt = when {
-                    m.payout == null -> "Ta mise : ${coins(m.stake)} sur ${predLabel(b, m.prediction)} (×${fmt(m.odds)})"
-                    m.payout > 0 -> "Gagné : +${coins(m.payout)}"
-                    else -> "Perdu : −${coins(m.stake)}"
+private fun HowItWorks() {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = true }) { Text("❓ Comment ça marche ?") }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("Les paris en 4 étapes") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(
+                    "1️⃣" to "Quelqu'un pose une question : la note d'un camarade, la moyenne de la promo à une éval pas encore notée, ou une question libre.",
+                    "2️⃣" to "Chacun mise ses Scoins sur une prédiction tant que les mises sont ouvertes. Plus c'est risqué, plus la cote est haute.",
+                    "3️⃣" to "La note tombe : le pari se règle tout seul (les applis des joueurs la détectent). Une question libre est tranchée par son créateur.",
+                    "4️⃣" to "Les gagnants touchent mise × cote. Les mises perdues sont détruites, personne ne les récupère.",
+                ).forEach { (n, t) ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(n, fontSize = 22.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(t, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
-                Text(txt, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(
+                    "Anti-triche : pas de pari sur une note déjà publiée ; si le résultat tombe moins de 3 h après la création, tout le monde est remboursé, " +
+                        "et les mises de dernière minute (moins de 3 h avant le résultat) aussi. Le créateur peut annuler à tout moment avant le résultat : " +
+                        "tout le monde est remboursé, sauf sa propre mise.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Compris") } },
+    )
+}
+
+/** Frise Ouvert → Fermé → Résultat. */
+@Composable
+private fun StageBar(b: Bet, now: Long) {
+    val st = stageOf(b, now)
+    val cs = MaterialTheme.colorScheme
+    if (st == Stage.CANCELLED) {
+        Text("🚫 Annulé · mises remboursées", style = MaterialTheme.typography.labelMedium, color = cs.error, fontWeight = FontWeight.Bold)
+        return
+    }
+    val idx = when (st) { Stage.OPEN -> 0; Stage.CLOSED -> 1; else -> 2 }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        listOf("Ouvert", "Fermé", "Résultat").forEachIndexed { i, l ->
+            val on = i <= idx
+            Box(
+                Modifier.size(12.dp).clip(CircleShape)
+                    .background(if (on) cs.primary else Color.Transparent)
+                    .border(2.dp, if (on) cs.primary else cs.outline, CircleShape),
+            )
+            Text(
+                " $l", style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (i == idx) FontWeight.Bold else FontWeight.Normal,
+                color = if (on) cs.onSurface else cs.onSurfaceVariant,
+            )
+            if (i < 2) Box(Modifier.weight(1f).padding(horizontal = 6.dp).height(2.dp).background(if (i < idx) cs.primary else cs.outlineVariant))
+        }
+    }
+}
+
+private fun stageText(b: Bet, now: Long): String = when (stageOf(b, now)) {
+    Stage.OPEN -> "⏳ Mises ouvertes encore ${durationText(b.closesAt - now)}"
+    Stage.CLOSED -> when {
+        b.reported -> "📨 Résultat reçu, en attente de confirmation par un 2e membre"
+        b.kind == "libre" -> "🔒 Mises fermées · ${b.creatorPseudo} doit donner la réponse"
+        b.kind == "note" -> "🔒 Mises fermées · réglé dès que ${b.targetPseudo} reçoit sa note"
+        else -> "🔒 Mises fermées · réglé dès que la note est publiée"
+    }
+    Stage.DONE -> "🏁 Résultat : ${resultLabel(b)}"
+    Stage.CANCELLED -> "Pari annulé"
+}
+
+@Composable
+private fun BetRow(b: Bet, onClick: () -> Unit) {
+    val now = rememberNow()
+    val cs = MaterialTheme.colorScheme
+    AppCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    kindLabel(b), style = MaterialTheme.typography.labelMedium, color = cs.primary,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(cs.primary.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                Text("👥 ${b.wagerCount} · ${coins(b.totalStake)}", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            }
+            Text(b.question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (b.isOpen) Text(winRule(b), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            StageBar(b, now)
+            Text(stageText(b, now), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            b.mine?.let { m ->
+                val (txt, col) = when {
+                    b.status == "cancelled" -> "Ta mise de ${coins(m.stake)} : ${if ((m.payout ?: 0) > 0) "remboursée" else "perdue (créateur)"}" to cs.onSurfaceVariant
+                    m.payout == null -> "Ta mise : ${coins(m.stake)} sur ${predLabel(b, m.prediction)} → tu peux gagner ${coins(Odds.payout(m.stake, m.odds))}" to cs.primary
+                    m.payout > 0 -> "🎉 Gagné : +${coins(m.payout)}" to noteColor(15.0)
+                    else -> "Perdu : −${coins(m.stake)}" to noteColor(5.0)
+                }
+                Text(txt, style = MaterialTheme.typography.labelLarge, color = col, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -441,6 +577,135 @@ private fun ThemePickRow(ids: List<String>, selected: Set<String>, onChange: (Se
     }
 }
 
+// ---------------------------------------------------------------------
+// Amis
+// ---------------------------------------------------------------------
+
+private fun LazyListScope.friendsSection(ovm: OnlineViewModel) {
+    item(key = "fr_load") { LaunchedEffect(Unit) { ovm.loadFriends() } }
+    item(key = "fr_add") {
+        var pseudo by remember { mutableStateOf("") }
+        AppCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = pseudo, onValueChange = { pseudo = it.take(20) }, singleLine = true,
+                    label = { Text("Ajouter un ami (pseudo)") }, modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { ovm.addFriend(pseudo); pseudo = "" }, enabled = pseudo.trim().length >= 3 && !ovm.busy) { Text("Ajouter") }
+            }
+        }
+    }
+    val f = ovm.friends ?: return
+    if (f.incoming.isNotEmpty()) {
+        item(key = "fr_in_t") { SectionTitle("Demandes reçues (${f.incoming.size})") }
+        items(f.incoming, key = { "fi" + it.id }) { r ->
+            AppCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("👋 ${r.pseudo}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Button(onClick = { ovm.acceptFriend(r.id) }) { Text("Accepter") }
+                    Spacer(Modifier.width(6.dp))
+                    TextButton(onClick = { ovm.removeFriend(r.id) }) { Text("Refuser") }
+                }
+            }
+        }
+    }
+    if (f.outgoing.isNotEmpty()) {
+        item(key = "fr_out") {
+            Column {
+                Text("En attente : " + f.outgoing.joinToString(", ") { it.pseudo }, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    f.outgoing.forEach { r -> AssistChip(onClick = { ovm.removeFriend(r.id) }, label = { Text("✕ ${r.pseudo}") }) }
+                }
+            }
+        }
+    }
+    if (f.friends.isEmpty()) {
+        item(key = "fr_none") { InfoCard("Ajoute tes potes avec leur pseudo pour voir leur collection, leurs gains aux paris et un classement entre vous.") }
+        return
+    }
+    if (f.board.size > 1) {
+        item(key = "fr_board_t") { SectionTitle("🏆 Classement entre amis (en direct)") }
+        item(key = "fr_board") {
+            AppCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    f.board.forEach { r ->
+                        val medal = when (r.rank) { 1 -> "🥇"; 2 -> "🥈"; 3 -> "🥉"; else -> "${r.rank}." }
+                        val mine = r.pseudo == ovm.me?.pseudo
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(medal, modifier = Modifier.width(40.dp), fontWeight = FontWeight.Bold)
+                            Text(if (mine) "${r.pseudo} (toi)" else r.pseudo, modifier = Modifier.weight(1f),
+                                fontWeight = if (mine) FontWeight.Black else FontWeight.Normal)
+                            Text(coins(r.balance), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    item(key = "fr_list_t") { SectionTitle("Mes amis (${f.friends.size})") }
+    items(f.friends, key = { "ff" + it.id }) { p ->
+        val now = rememberNow()
+        AppCard(Modifier.fillMaxWidth().clickable { ovm.openFriend(p.id) }) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(p.equippedEmoji ?: "🙂", fontSize = 26.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(p.pseudo, fontWeight = FontWeight.Bold)
+                    Text(lastSeenText(p.lastSeen, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(coins(p.balance), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FriendLine(k: String, v: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(k, modifier = Modifier.weight(1f))
+        Text(v, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun FriendDialog(p: fr.scodocprime.app.data.FriendProfile, ovm: OnlineViewModel) {
+    val now = rememberNow()
+    var confirmRemove by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { ovm.friendProfile = null },
+        title = { Text("${p.equippedEmoji ?: "🙂"} ${p.pseudo}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(lastSeenText(p.lastSeen, now), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FriendLine("🪙 Scoins", coins(p.balance))
+                FriendLine("🎨 Thème équipé", p.equipped ?: "—")
+                FriendLine("🗂️ Thèmes", if (p.themesTotal > 0) "${p.themes} / ${p.themesTotal}" else "—")
+                LinearProgressIndicator(
+                    progress = { if (p.themesTotal > 0) p.themes / p.themesTotal.toFloat() else 0f },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                )
+                FriendLine("✨ Secrets trouvés", "${p.secrets} / ${Themes.gacha.count { it.rarity == Rarity.SECRET }}")
+                HorizontalDivider()
+                FriendLine("🎲 Paris joués", "${p.bets}")
+                FriendLine("🏅 Paris gagnés", "${p.wins}")
+                FriendLine("📈 Bilan des paris", (if (p.net >= 0) "+" else "−") + coins(kotlin.math.abs(p.net)))
+                if (confirmRemove) {
+                    Text("Retirer ${p.pseudo} de tes amis ?", fontWeight = FontWeight.Bold)
+                    Row {
+                        TextButton(onClick = { ovm.removeFriend(p.id) }) { Text("Oui, retirer") }
+                        TextButton(onClick = { confirmRemove = false }) { Text("Non") }
+                    }
+                } else {
+                    TextButton(onClick = { confirmRemove = true }) { Text("Retirer des amis", color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { ovm.friendProfile = null }) { Text("Fermer") } },
+    )
+}
+
 fun shopName(id: String): String = Themes.byIdOrNull(id)?.let { "${it.emoji} ${it.name}" } ?: id
 
 // =====================================================================
@@ -465,31 +730,20 @@ fun BetDetailScreen(vm: MainViewModel, ovm: OnlineViewModel) {
     ) { pad ->
         if (b == null) return@Scaffold
         val me = ovm.me
+        val now = rememberNow()
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(18.dp)) {
-                        Text(b.question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                        Spacer(Modifier.height(6.dp))
-                        val meta = buildList {
-                            add("Créé par ${b.creatorPseudo}")
-                            b.tolerance?.let { add("à ±${fmt(it)} point près") }
-                            add("${b.wagerCount} mise(s) · ${coins(b.totalStake)} en jeu")
-                        }
-                        Text(meta.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(kindLabel(b), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(b.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                        Text(winRule(b), style = MaterialTheme.typography.bodyMedium)
+                        StageBar(b, now)
+                        Text(stageText(b, now), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Text(
-                            when (b.status) {
-                                "open" -> if (b.closesAt > System.currentTimeMillis()) "Mises ouvertes encore ${durationText(b.closesAt - System.currentTimeMillis())}" else "Mises fermées, en attente du résultat"
-                                "resolved" -> "Résultat : ${resultLabel(b)}"
-                                else -> "Pari annulé"
-                            },
-                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
+                            "Créé par ${b.creatorPseudo} · ${b.wagerCount} joueur(s) · ${coins(b.totalStake)} en jeu",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (b.kind == "note" && b.isOpen) {
-                            Text("Réglé automatiquement dès que ${b.targetPseudo} reçoit sa note.", style = MaterialTheme.typography.bodySmall)
-                        } else if (b.kind == "promo" && b.isOpen) {
-                            Text("Réglé automatiquement dès que la note est publiée.", style = MaterialTheme.typography.bodySmall)
-                        }
                     }
                 }
             }
@@ -497,6 +751,7 @@ fun BetDetailScreen(vm: MainViewModel, ovm: OnlineViewModel) {
                 item {
                     InfoCard(
                         when {
+                            b.status == "cancelled" -> if ((m.payout ?: 0) > 0) "Pari annulé : ta mise de ${coins(m.stake)} t'a été rendue" else "Pari annulé : ta mise de créateur (${coins(m.stake)}) est perdue"
                             m.payout == null -> "Ta mise : ${coins(m.stake)} sur ${predLabel(b, m.prediction)} à ×${fmt(m.odds)} → gain possible ${coins(Odds.payout(m.stake, m.odds))}"
                             m.payout > 0 -> "Bravo ! Tu as gagné ${coins(m.payout)}"
                             else -> "Perdu : ${coins(m.stake)}"
@@ -504,7 +759,7 @@ fun BetDetailScreen(vm: MainViewModel, ovm: OnlineViewModel) {
                     )
                 }
             }
-            val canBet = b.isOpen && b.closesAt > System.currentTimeMillis() && b.mine == null && me != null &&
+            val canBet = stageOf(b, now) == Stage.OPEN && b.mine == null && me != null &&
                 !(b.kind == "note" && b.targetId == me.id) && !(b.kind == "libre" && b.creatorId == me.id)
             if (canBet) item { WagerCard(b, ovm) }
             if (b.kind == "libre" && b.isOpen && me != null && b.creatorId == me.id) {
@@ -519,8 +774,8 @@ fun BetDetailScreen(vm: MainViewModel, ovm: OnlineViewModel) {
                     }
                 }
             }
-            if (b.isOpen && me != null && b.creatorId == me.id && b.wagerCount == 0) {
-                item { TextButton(onClick = { ovm.cancelBet(b) { vm.back() } }) { Text("Annuler ce pari") } }
+            if (b.isOpen && !b.reported && me != null && b.creatorId == me.id) {
+                item { CancelBetButton(b, ovm) { vm.back() } }
             }
             b.wagers?.let { ws ->
                 item { SectionTitle("Toutes les mises") }
@@ -532,9 +787,18 @@ fun BetDetailScreen(vm: MainViewModel, ovm: OnlineViewModel) {
                                 Text("${predLabel(b, w.prediction)} · ${coins(w.stake)} à ×${fmt(w.odds)}", style = MaterialTheme.typography.bodySmall)
                             }
                             Text(
-                                if ((w.payout ?: 0) > 0) "+${coins(w.payout!!)}" else "−${coins(w.stake)}",
+                                when {
+                                    w.payout == null -> coins(w.stake)
+                                    b.status == "cancelled" -> if (w.payout > 0) "remboursé" else "−${coins(w.stake)}"
+                                    w.payout > 0 -> "+${coins(w.payout)}"
+                                    else -> "−${coins(w.stake)}"
+                                },
                                 fontWeight = FontWeight.Bold,
-                                color = if ((w.payout ?: 0) > 0) noteColor(15.0) else noteColor(5.0),
+                                color = when {
+                                    w.payout == null || b.status == "cancelled" -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    w.payout > 0 -> noteColor(15.0)
+                                    else -> noteColor(5.0)
+                                },
                             )
                         }
                     }
@@ -542,6 +806,26 @@ fun BetDetailScreen(vm: MainViewModel, ovm: OnlineViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun CancelBetButton(b: Bet, ovm: OnlineViewModel, onDone: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { confirm = true }, modifier = Modifier.fillMaxWidth()) { Text("🚫 Annuler ce pari") }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Annuler le pari ?") },
+        text = {
+            Text(
+                buildString {
+                    append("Tous les joueurs sont remboursés et prévenus.")
+                    b.mine?.let { append("\n\nTa propre mise (${coins(it.stake)}) est perdue : sinon on pourrait annuler dès qu'on sent qu'on va perdre.") }
+                },
+            )
+        },
+        confirmButton = { TextButton(onClick = { confirm = false; ovm.cancelBet(b, onDone) }) { Text("Annuler le pari") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Garder") } },
+    )
 }
 
 @Composable
@@ -617,9 +901,8 @@ fun CreateBetScreen(vm: MainViewModel, ovm: OnlineViewModel) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(ovm.toast) { ovm.toast?.let { snackbar.showSnackbar(it); ovm.toast = null } }
 
-    // Évaluations du relevé : celles sans note d'abord (les prochaines à tomber).
-    val evals = vm.releve?.modules.orEmpty().flatMap { m -> m.evaluations.map { m to it } }
-        .sortedBy { it.second.hasNote }
+    // Uniquement les évaluations pas encore notées : parier sur une note connue n'a pas de sens.
+    val evals = vm.releve?.modules.orEmpty().flatMap { m -> m.evaluations.filter { !it.hasNote }.map { m to it } }
 
     Scaffold(
         topBar = {
@@ -632,6 +915,7 @@ fun CreateBetScreen(vm: MainViewModel, ovm: OnlineViewModel) {
     ) { pad ->
         if (g == null || me == null) return@Scaffold
         LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { SectionTitle("① Type de pari") }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("note" to "Note d'un membre", "promo" to "Stat de la promo", "libre" to "Question libre").forEach { (k, l) ->
@@ -641,7 +925,7 @@ fun CreateBetScreen(vm: MainViewModel, ovm: OnlineViewModel) {
             }
             if (kind == "note") {
                 val candidates = g.members.filter { it.allowBets && it.id != me.id }
-                item { SectionTitle("Sur qui ?") }
+                item { SectionTitle("② Sur qui ?") }
                 if (candidates.isEmpty()) item { InfoCard("Personne d'autre dans le groupe n'autorise les paris sur ses notes.") }
                 item {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -659,8 +943,10 @@ fun CreateBetScreen(vm: MainViewModel, ovm: OnlineViewModel) {
                 }
             }
             if (kind != "libre") {
-                item { SectionTitle("Quelle évaluation ?") }
-                if (evals.isEmpty()) item { InfoCard("Ouvre d'abord l'onglet Notes pour charger ton relevé.") }
+                item { SectionTitle("③ Quelle évaluation ?") }
+                if (evals.isEmpty()) item {
+                    InfoCard(if (vm.releve == null) "Ouvre d'abord l'onglet Notes pour charger ton relevé." else "Aucune évaluation en attente de note pour l'instant.")
+                }
                 items(evals.take(40), key = { "e" + it.second.key }) { (m, e) ->
                     val sel = evalKey == e.key
                     AppCard(
@@ -672,14 +958,14 @@ fun CreateBetScreen(vm: MainViewModel, ovm: OnlineViewModel) {
                             Column(Modifier.weight(1f)) {
                                 Text("${m.code} · ${e.description}", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    if (e.hasNote) "déjà notée" else "pas encore notée" + (fmtDate(e.date)?.let { " · $it" } ?: ""),
+                                    "pas encore notée" + (fmtDate(e.date)?.let { " · $it" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                     }
                 }
-                item { SectionTitle("Précision demandée") }
+                item { SectionTitle("④ Précision : gagnant à ± combien ?") }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(0.5, 1.0, 2.0).forEach { t -> FilterChip(selected = tol == t, onClick = { tol = t }, label = { Text("±${fmt(t)}") }) }
@@ -703,11 +989,31 @@ fun CreateBetScreen(vm: MainViewModel, ovm: OnlineViewModel) {
                     }
                 }
             }
-            item { SectionTitle("Mises ouvertes pendant") }
+            item { SectionTitle("⑤ Mises ouvertes pendant") }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1 to "1 jour", 3 to "3 jours", 7 to "1 semaine", 14 to "2 semaines").forEach { (d, l) ->
                         FilterChip(selected = days == d, onClick = { days = d }, label = { Text(l) })
+                    }
+                }
+            }
+            item {
+                val sel = evals.firstOrNull { it.second.key == evalKey }
+                val target = g.members.firstOrNull { it.id == targetId }?.pseudo
+                val preview = when (kind) {
+                    "note" -> if (target != null && sel != null) "Quelle note aura $target en ${sel.first.code} · ${sel.second.description} ? (à ±${fmt(tol)} pt)" else null
+                    "promo" -> sel?.let {
+                        val st = when (stat) { "min" -> "la plus basse note"; "max" -> "la meilleure note"; else -> "la moyenne de la promo" }
+                        "Quelle sera $st en ${it.first.code} · ${it.second.description} ? (à ±${fmt(tol)} pt)"
+                    }
+                    else -> question.trim().takeIf { it.length >= 5 }
+                }
+                AppCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("Aperçu", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(preview ?: "Complète les étapes ci-dessus…", fontWeight = FontWeight.Bold)
+                        Text("Mises ouvertes $days jour(s), puis réglé automatiquement.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

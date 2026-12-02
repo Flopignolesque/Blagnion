@@ -125,6 +125,7 @@ fun CollectionScreen(vm: MainViewModel) {
             }
             Rarity.entries.forEach { rar ->
                 val list = Themes.gacha.filter { it.rarity == rar }
+                if (list.isEmpty()) return@forEach
                 item(key = "h_$rar", span = { GridItemSpan(maxLineSpan) }) {
                     Row(Modifier.padding(top = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(rar.label, color = rar.color, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
@@ -166,7 +167,7 @@ private fun StatsCard(vm: MainViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 MiniStat("Tirages", "${vm.totalRolls}", Modifier.weight(1f))
                 MiniStat("Rare garanti", if (Gacha.rareLeft(vm.owned)) "dans ${(Gacha.pityLimit - vm.pity).coerceAtLeast(0)}" else "tous ✓", Modifier.weight(1f))
-                MiniStat("Légendaire", if (Gacha.legLeft(vm.owned)) "dans ${(Gacha.legLimit - vm.pityLeg).coerceAtLeast(0)}" else "tous ✓", Modifier.weight(1f))
+
             }
             Spacer(Modifier.height(12.dp))
             val chance = String.format(Locale.FRANCE, "%.2f", Gacha.hitChance(vm.owned) * 100).trimEnd('0').trimEnd(',')

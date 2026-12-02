@@ -595,7 +595,7 @@ object Themes {
 
         // ---------- Légendaires ----------
         ThemeSpec(
-            id = "casino", name = "Casino royal", emoji = "🎰", rarity = Rarity.LEGENDAIRE,
+            id = "casino", name = "Casino royal", emoji = "🎰", rarity = Rarity.EPIQUE,
             description = "Faites vos jeux",
             dark = darkS(
                 bg = 0xFF0C3B22, surface = 0xFF14110D, primary = 0xFFFFC94A, onPrimary = 0xFF2A1A00,
@@ -623,7 +623,7 @@ object Themes {
             ),
         ),
         ThemeSpec(
-            id = "glitch", name = "Glitch", emoji = "👾", rarity = Rarity.LEGENDAIRE, goofy = true,
+            id = "glitch", name = "Glitch", emoji = "👾", rarity = Rarity.EPIQUE, goofy = true,
             description = "L'appli a l'air de bugger. Ou pas.",
             dark = darkS(
                 bg = 0xFF07070B, surface = 0xFF101018, primary = 0xFFFF2BD6, onPrimary = 0xFF07070B,

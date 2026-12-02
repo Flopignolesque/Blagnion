@@ -226,6 +226,7 @@ async function betView(env, bet, userId) {
     creatorId: bet.creator_id,
     creatorPseudo: creator?.pseudo ?? "?",
     wagerCount: wagers.length,
+    reported: !!(await env.DB.prepare("SELECT 1 FROM reports WHERE bet_id = ? LIMIT 1").bind(bet.id).first()),
     totalStake: wagers.reduce((s, w) => s + w.stake, 0),
     mine: mine && { prediction: mine.prediction, stake: mine.stake, odds: mine.odds, payout: mine.payout },
     // Prédictions des autres cachées tant que le pari n'est pas réglé.

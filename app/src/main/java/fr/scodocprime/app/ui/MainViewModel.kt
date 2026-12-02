@@ -139,8 +139,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var pity by mutableStateOf(prefs.pity)
         private set
-    var pityLeg by mutableStateOf(prefs.pityLeg)
-        private set
     /** Résultat affiché sur l'écran de révélation. */
     var reveal by mutableStateOf<Gacha.Result?>(null)
         private set
@@ -169,7 +167,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         Shop.showNsfw = prefs.nsfwEnabled
         loadCache()
         if (screen == Screen.Main) refresh()
-        if (prefs.notifEnabled) NotesWorker.schedule(app, prefs.freqMinutes)
+        if (prefs.notifEnabled || prefs.onlineToken != null) NotesWorker.schedule(app, prefs.freqMinutes)
     }
 
     // ---------------- Navigation ----------------
@@ -461,7 +459,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun toggleNotif(v: Boolean) {
         prefs.notifEnabled = v; notifEnabled = v
-        if (v) NotesWorker.schedule(app, freq) else NotesWorker.cancel(app)
+        if (v || prefs.onlineToken != null) NotesWorker.schedule(app, freq) else NotesWorker.cancel(app)
     }
 
     fun setFrequency(m: Int) {
@@ -531,13 +529,26 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         owned = prefs.owned()
         totalRolls = prefs.totalRolls
         pity = prefs.pity
-        pityLeg = prefs.pityLeg
     }
 
     /** Appui sur la moyenne générale : un tirage. */
+    // ---------------- Mode ON FIRE (appuis d'affilée) ----------------
+    var fireStreak by mutableStateOf(0)
+        private set
+    val fireMult: Int get() = Gacha.fireMultiplier(fireStreak)
+    private var fireJob: kotlinx.coroutines.Job? = null
+
     fun onGachaTap() {
         if (reveal != null) return
-        val r = Gacha.roll(prefs)
+        fireStreak++
+        fireJob?.cancel()
+        fireJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(Gacha.FIRE_TIMEOUT_MS)
+            fireStreak = 0 // pause trop longue : la série est cassée
+        }
+        val before = Gacha.fireMultiplier(fireStreak - 1)
+        if (fireMult > before) message = "🔥 ON FIRE ×$fireMult ! Continue d'appuyer pour garder le bonus"
+        val r = Gacha.roll(prefs, fireMult)
         syncGacha()
         if (r.theme == null && Gacha.isComplete(owned)) {
             lastRoll = "Collection complète 🎉 (${Themes.gacha.size} / ${Themes.gacha.size})"
@@ -545,7 +556,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             val left = (Gacha.pityLimit - pity).coerceAtLeast(0)
             val rareLeft = Gacha.rareLeft(owned)
             lastRoll = "Tirage n°${r.rollNumber} · raté" + if (rareLeft && left <= 50) " · Rare garanti dans $left" else ""
-            if (r.rollNumber % 50 == 0 && rareLeft) message = "${r.rollNumber} tirages… Rare ou mieux garanti dans $left tirages"
+            if (r.rollNumber % 500 == 0 && rareLeft) message = "${r.rollNumber} tirages… Rare ou mieux garanti dans $left tirages"
         } else {
             lastRoll = "Tirage n°${r.rollNumber} · ${r.theme.rarity?.label} !"
             reveal = r

@@ -2,6 +2,7 @@ package fr.scodocprime.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +74,10 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         if (!vm.loading) item(key = "empty") { InfoCard("Aucun relevé pour l'instant. Tire vers le bas pour actualiser.") }
         return
     }
-    item(key = "header") { HeaderCard(r, vm.lastRoll) { vm.onGachaTap() } }
+    item(key = "header") {
+        val fire = if (vm.fireMult > 1) "🔥 ON FIRE ×${vm.fireMult} (${vm.fireStreak}) · " else if (vm.fireStreak >= 100) "🔥 ${vm.fireStreak}/${Gacha.FIRE_STEP} · " else ""
+        HeaderCard(r, vm.lastRoll?.let { fire + it }) { vm.onGachaTap() }
+    }
 
     val hl = vm.highlights
     val recentEvents = vm.events.filter { it.semId == vm.selected }.take(3)
@@ -141,32 +145,36 @@ fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {
         if (pressed % 2 == 1) 1.08f else 1f, label = "tap",
         finishedListener = { if (pressed % 2 == 1) pressed++ },
     )
+    val spec = LocalAppTheme.current
+    // Couleurs lisibles directement sur le fond du thème (plus de carte colorée derrière).
+    val ink = cs.onBackground
+    val soft = cs.onSurfaceVariant
+    val big = if (spec.rarity == null) noteColor(r.moyenne?.numeric).takeIf { r.moyenne?.numeric != null } ?: cs.primary else cs.primary
+    // Ombre douce sous le texte quand le fond est chargé (décor animé, images).
+    val shadow = if (spec.deco != Deco.None || spec.userImages)
+        androidx.compose.ui.graphics.Shadow(LocalRootBackground.current.takeIf { it.alpha > 0f }?.copy(alpha = 0.9f) ?: cs.surface.copy(alpha = 0.9f), blurRadius = 10f)
+    else null
+    fun st(base: androidx.compose.ui.text.TextStyle) = if (shadow != null) base.copy(shadow = shadow) else base
     Box(
         Modifier
             .fillMaxWidth()
-            .graphicsLayer { rotationZ = wobble }
-            .clip(RoundedCornerShape(28.dp))
-            .background(
-                Brush.linearGradient(
-                    if (kawaii) listOf(cs.primary, cs.secondary, cs.tertiary) else listOf(cs.primary, cs.tertiary),
-                ),
-            ),
+            .graphicsLayer { rotationZ = wobble },
     ) {
-        val spec = LocalAppTheme.current
         if (kawaii) Sparkles(Modifier.matchParentSize())
         val portraitMod = Modifier.align(Alignment.TopEnd).padding(12.dp).width(96.dp).height(128.dp)
             .graphicsLayer { rotationZ = 4f - wobble * 3 }
-        if (kawaii) KawaiiPortrait(portraitMod) else if (spec.userImages) UserPortrait(spec.id, portraitMod)
-        Column(Modifier.padding(22.dp)) {
+        val hasUserImgs = spec.userImages && rememberUserImages(spec.id).isNotEmpty()
+        if (kawaii) KawaiiPortrait(portraitMod) else if (hasUserImgs) UserPortrait(spec.id, portraitMod)
+        Column(Modifier.padding(horizontal = 6.dp, vertical = 10.dp)) {
             // En kawaii, on laisse la place au portrait en haut à droite.
-            val endGap = if (kawaii || spec.userImages) Modifier.padding(end = 104.dp) else Modifier
-            r.nom?.let { Text(it, color = cs.onPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = endGap) }
+            val endGap = if (kawaii || hasUserImgs) Modifier.padding(end = 104.dp) else Modifier
+            r.nom?.let { Text(it, color = ink, style = st(MaterialTheme.typography.titleMedium), fontWeight = FontWeight.SemiBold, modifier = endGap) }
             val sub = listOfNotNull(r.titreSemestre, r.formation).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, modifier = endGap)
+            if (sub.isNotEmpty()) Text(sub, color = soft, style = st(MaterialTheme.typography.bodySmall), modifier = endGap)
             Spacer(Modifier.height(16.dp))
             Text(
                 vocab.moyenne,
-                color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
+                color = soft, style = st(MaterialTheme.typography.labelLarge),
                 modifier = endGap,
             )
             Row(
@@ -177,42 +185,42 @@ fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {
             ) {
                 AnimatedMoyenne(
                     r.moyenne?.value,
-                    androidx.compose.ui.text.TextStyle(color = cs.onPrimary, fontSize = 52.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp,
-                        fontFamily = MaterialTheme.typography.displaySmall.fontFamily),
+                    st(androidx.compose.ui.text.TextStyle(color = big, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 60.sp,
+                        fontFamily = MaterialTheme.typography.displaySmall.fontFamily)),
                 )
-                Text(" /20", color = cs.onPrimary.copy(alpha = 0.8f), fontSize = 20.sp, modifier = Modifier.padding(bottom = 8.dp))
+                Text(" /20", color = soft, fontSize = 20.sp, style = st(MaterialTheme.typography.bodyLarge), modifier = Modifier.padding(bottom = 8.dp))
             }
             vocab.comment?.let { comment ->
                 Text(
                     comment(r.moyenne?.numeric),
-                    color = cs.onPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall,
+                    color = ink, fontWeight = FontWeight.Bold, style = st(MaterialTheme.typography.titleSmall),
                     modifier = endGap,
                 )
             }
             // Tirage : appuie sur la moyenne pour tenter de gagner un thème.
             Text(
                 rollInfo ?: "🎰 Appuie sur ta moyenne pour tenter de gagner un thème",
-                color = cs.onPrimary.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
+                color = soft, style = st(MaterialTheme.typography.labelSmall),
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                r.rang?.let { Stat(vocab.rang, it, Modifier.weight(1f)) }
-                r.moyenne?.moy?.let { Stat("Promo", fmt(it), Modifier.weight(1f)) }
-                r.ects?.let { Stat("ECTS", it, Modifier.weight(1f)) }
-                if (r.absTotal != null) Stat("Abs.", "${r.absTotal} (${r.absInjust ?: 0} inj.)", Modifier.weight(1f))
+                r.rang?.let { Stat(vocab.rang, it, ::st, Modifier.weight(1f)) }
+                r.moyenne?.moy?.let { Stat("Promo", fmt(it), ::st, Modifier.weight(1f)) }
+                r.ects?.let { Stat("ECTS", it, ::st, Modifier.weight(1f)) }
+                if (r.absTotal != null) Stat("Abs.", "${r.absTotal} (${r.absInjust ?: 0} inj.)", ::st, Modifier.weight(1f))
             }
             if (r.moyenne?.min != null || r.moyenne?.max != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Promo : min ${fmt(r.moyenne?.min)} · max ${fmt(r.moyenne?.max)}", color = cs.onPrimary.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.bodySmall,
+                    "Promo : min ${fmt(r.moyenne?.min)} · max ${fmt(r.moyenne?.max)}", color = soft,
+                    style = st(MaterialTheme.typography.bodySmall),
                 )
             }
             r.situation?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     it.replace(Regex("<[^>]*>"), " ").replace(Regex("\\s+"), " ").trim(),
-                    color = cs.onPrimary.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall,
+                    color = ink, style = st(MaterialTheme.typography.bodySmall),
                 )
             }
         }
@@ -220,16 +228,21 @@ fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
+private fun Stat(
+    label: String,
+    value: String,
+    st: (androidx.compose.ui.text.TextStyle) -> androidx.compose.ui.text.TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.16f))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .border(1.dp, cs.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(label, color = cs.onSurfaceVariant, style = st(MaterialTheme.typography.labelSmall), maxLines = 1)
         Text(
-            value, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleSmall,
+            value, color = cs.onBackground, style = st(MaterialTheme.typography.titleSmall),
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
