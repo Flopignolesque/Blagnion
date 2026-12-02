@@ -264,6 +264,15 @@ fun SettingsScreen(vm: MainViewModel) {
                             modifier = Modifier.clickable { vm.open(Route.Collection) },
                             colors = transparent(),
                         )
+                        var sounds by remember { mutableStateOf(vm.prefs.soundsEnabled) }
+                        ListItem(
+                            headlineContent = { Text("Sons des thèmes") },
+                            supportingContent = { Text("Thèmes Légendaires et Secrets uniquement · coupés en mode silencieux") },
+                            leadingContent = { Text("🔊", fontSize = 24.sp) },
+                            trailingContent = { Switch(checked = sounds, onCheckedChange = { sounds = it; vm.prefs.soundsEnabled = it }) },
+                            modifier = Modifier.clickable { sounds = !sounds; vm.prefs.soundsEnabled = sounds },
+                            colors = transparent(),
+                        )
                         ListItem(
                             headlineContent = { Text("Boutique de thèmes") },
                             supportingContent = { Text("Thèmes exclusifs à acheter en Scoins 🪙") },
