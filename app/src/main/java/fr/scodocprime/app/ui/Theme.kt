@@ -1,79 +1,38 @@
 package fr.scodocprime.app.ui
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import java.util.Locale
 
-/** true quand le thème secret kawaii est actif (l'interface devient goofy). */
+/** Thème actif (textes, style des pastilles, décor…). */
+val LocalAppTheme = staticCompositionLocalOf { Themes.all.first() }
+
+/** true quand le thème kawaii est actif. */
 val LocalKawaii = staticCompositionLocalOf { false }
+
+/** Couleur de fond réelle (le fond Material est rendu transparent quand le thème a un décor). */
+val LocalRootBackground = staticCompositionLocalOf { Color.Black }
 
 /** Modes : 0 système, 1 clair, 2 sombre, 3 AMOLED (noir pur). */
 val THEME_MODES = listOf(0 to "Système", 1 to "Clair", 2 to "Sombre", 3 to "AMOLED")
-
-/** Palettes proposées (99 = secret, ajouté seulement une fois débloqué). */
-val PALETTES = listOf(0 to "Auto", 1 to "Bleu", 2 to "Violet", 3 to "Vert", 4 to "Orange", 5 to "Rose")
-
-private data class Seed(
-    val lp: Long, val lpc: Long, val lt: Long,
-    val dp: Long, val dpc: Long, val dt: Long,
-)
-
-private val SEEDS = mapOf(
-    1 to Seed(0xFF3355CC, 0xFFDCE1FF, 0xFF7A5279, 0xFFB4C5FF, 0xFF173EA8, 0xFFDEBCDF),
-    2 to Seed(0xFF6B4EBF, 0xFFE9DDFF, 0xFF984061, 0xFFD0BCFF, 0xFF4F378B, 0xFFFFB0C8),
-    3 to Seed(0xFF2E7D4F, 0xFFB2F1C4, 0xFF3B6470, 0xFF96D5A9, 0xFF135235, 0xFFA3CDDA),
-    4 to Seed(0xFFB3541E, 0xFFFFDBCB, 0xFF6D5E0F, 0xFFFFB691, 0xFF7D2D00, 0xFFDBC66E),
-    5 to Seed(0xFFB0306A, 0xFFFFD9E3, 0xFF7C5635, 0xFFFFB0CA, 0xFF8A1A51, 0xFFF0BC95),
-)
-
-private fun seeded(s: Seed, dark: Boolean): ColorScheme = if (dark) {
-    darkColorScheme(
-        primary = Color(s.dp), onPrimary = Color(0xFF1A1A1A), primaryContainer = Color(s.dpc),
-        onPrimaryContainer = Color(s.dp), tertiary = Color(s.dt),
-    )
-} else {
-    lightColorScheme(
-        primary = Color(s.lp), onPrimary = Color.White, primaryContainer = Color(s.lpc),
-        onPrimaryContainer = Color(s.lp).copy(alpha = 0.9f), tertiary = Color(s.lt),
-    )
-}
-
-private fun kawaiiScheme(dark: Boolean): ColorScheme = if (dark) {
-    darkColorScheme(
-        primary = Color(0xFFFF8CC6), onPrimary = Color(0xFF3D0024),
-        primaryContainer = Color(0xFF6B1E4C), onPrimaryContainer = Color(0xFFFFD6EC),
-        secondary = Color(0xFFC9A3FF), tertiary = Color(0xFF7FE7FF),
-        background = Color.Transparent, onBackground = Color(0xFFFFE3F2),
-        surface = Color(0xB834102A), onSurface = Color(0xFFFFE3F2),
-        surfaceVariant = Color(0xFF2A0A20), onSurfaceVariant = Color(0xFFF5BFDD),
-        surfaceContainer = Color(0xD93C1232), surfaceContainerHigh = Color(0xF0461840),
-        surfaceContainerHighest = Color(0xD952204A), surfaceContainerLow = Color(0xD934102A),
-    )
-} else {
-    lightColorScheme(
-        primary = Color(0xFFFF2E93), onPrimary = Color.White,
-        primaryContainer = Color(0xFFFFD6EC), onPrimaryContainer = Color(0xFF6B0039),
-        secondary = Color(0xFF9B5DE5), tertiary = Color(0xFF00B7F0),
-        background = Color.Transparent, onBackground = Color(0xFF4A1030),
-        surface = Color(0xB8FFF5FB), onSurface = Color(0xFF4A1030),
-        surfaceVariant = Color(0xFFFFE0F0), onSurfaceVariant = Color(0xFF8A3A66),
-        surfaceContainer = Color(0xD9FFE6F3), surfaceContainerHigh = Color(0xF2FFDDEE),
-        surfaceContainerHighest = Color(0xD9FFD3E9), surfaceContainerLow = Color(0xD9FFEEF7),
-    )
-}
 
 private fun amoled(s: ColorScheme): ColorScheme = s.copy(
     background = Color.Black, surface = Color.Black,
@@ -82,41 +41,86 @@ private fun amoled(s: ColorScheme): ColorScheme = s.copy(
     surfaceContainerHighest = Color(0xFF1C1C1C),
 )
 
-private fun goofyTypography(): Typography {
+private fun TextStyle.with(family: FontFamily?, scale: Float): TextStyle =
+    copy(
+        fontFamily = family ?: fontFamily,
+        fontSize = fontSize * scale,
+        lineHeight = lineHeight * scale,
+    )
+
+private fun typography(spec: ThemeSpec): Typography {
     val t = Typography()
-    val f = FontFamily.Cursive
+    if (spec.bodyFont == null && spec.titleFont == null && spec.fontScale == 1f) return t
+    val title = spec.titleFont ?: spec.bodyFont
+    val body = spec.bodyFont
+    val s = spec.fontScale
     return t.copy(
-        displayLarge = t.displayLarge.copy(fontFamily = f), displayMedium = t.displayMedium.copy(fontFamily = f),
-        displaySmall = t.displaySmall.copy(fontFamily = f), headlineLarge = t.headlineLarge.copy(fontFamily = f),
-        headlineMedium = t.headlineMedium.copy(fontFamily = f), headlineSmall = t.headlineSmall.copy(fontFamily = f),
-        titleLarge = t.titleLarge.copy(fontFamily = f), titleMedium = t.titleMedium.copy(fontFamily = f),
-        titleSmall = t.titleSmall.copy(fontFamily = f), bodyLarge = t.bodyLarge.copy(fontFamily = f),
-        bodyMedium = t.bodyMedium.copy(fontFamily = f), bodySmall = t.bodySmall.copy(fontFamily = f),
-        labelLarge = t.labelLarge.copy(fontFamily = f), labelMedium = t.labelMedium.copy(fontFamily = f),
-        labelSmall = t.labelSmall.copy(fontFamily = f),
+        displayLarge = t.displayLarge.with(title, s), displayMedium = t.displayMedium.with(title, s),
+        displaySmall = t.displaySmall.with(title, s), headlineLarge = t.headlineLarge.with(title, s),
+        headlineMedium = t.headlineMedium.with(title, s), headlineSmall = t.headlineSmall.with(title, s),
+        titleLarge = t.titleLarge.with(title, s), titleMedium = t.titleMedium.with(body, s),
+        titleSmall = t.titleSmall.with(body, s), bodyLarge = t.bodyLarge.with(body, s),
+        bodyMedium = t.bodyMedium.with(body, s), bodySmall = t.bodySmall.with(body, s),
+        labelLarge = t.labelLarge.with(body, s), labelMedium = t.labelMedium.with(body, s),
+        labelSmall = t.labelSmall.with(body, s),
     )
 }
 
+fun cardShape(k: CardKind): CornerBasedShape = when (k) {
+    CardKind.Rounded -> RoundedCornerShape(12.dp)
+    CardKind.Square, CardKind.Term -> RoundedCornerShape(3.dp)
+    CardKind.Paper, CardKind.Strong -> RoundedCornerShape(0.dp)
+    CardKind.Neon -> RoundedCornerShape(14.dp)
+    CardKind.Ticket -> CutCornerShape(10.dp)
+    CardKind.Pillow -> RoundedCornerShape(26.dp)
+}
+
+/** Bordure des cartes selon le thème. */
 @Composable
-fun AppTheme(mode: Int = 0, palette: Int = 0, content: @Composable () -> Unit) {
-    val dark = when (mode) {
+fun themeBorder(): BorderStroke? {
+    val cs = MaterialTheme.colorScheme
+    return when (LocalAppTheme.current.card) {
+        CardKind.Paper -> BorderStroke(1.dp, cs.outline)
+        CardKind.Strong -> BorderStroke(2.dp, cs.onSurface)
+        CardKind.Neon -> BorderStroke(1.5.dp, cs.primary)
+        CardKind.Ticket -> BorderStroke(1.dp, cs.primary)
+        CardKind.Term -> BorderStroke(1.dp, cs.outline)
+        else -> null
+    }
+}
+
+@Composable
+fun AppTheme(mode: Int = 0, themeId: String = "auto", content: @Composable () -> Unit) {
+    val spec = Themes.byId(themeId)
+    val sysDark = isSystemInDarkTheme()
+    val dark = spec.force ?: when (mode) {
         1 -> false
         2, 3 -> true
-        else -> isSystemInDarkTheme()
+        else -> sysDark
     }
     val ctx = LocalContext.current
-    val kawaii = palette == PALETTE_KAWAII
     var scheme = when {
-        kawaii -> kawaiiScheme(dark)
-        palette in SEEDS -> seeded(SEEDS.getValue(palette), dark)
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        else -> seeded(SEEDS.getValue(1), dark)
+        spec.rarity == null || (spec.light == null && spec.dark == null) -> when {
+            spec.seed in 1..5 -> seededScheme(spec.seed, dark)
+            Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+            else -> seededScheme(1, dark)
+        }
+        dark -> spec.dark ?: spec.light!!
+        else -> spec.light ?: spec.dark!!
     }
-    if (mode == 3 && !kawaii) scheme = amoled(scheme)
-    CompositionLocalProvider(LocalKawaii provides kawaii) {
+    if (mode == 3 && dark && spec.force == null && spec.deco == Deco.None) scheme = amoled(scheme)
+    val rootBg = scheme.background
+    if (spec.deco != Deco.None) scheme = scheme.copy(background = Color.Transparent)
+
+    CompositionLocalProvider(
+        LocalAppTheme provides spec,
+        LocalKawaii provides (spec.id == "kawaii"),
+        LocalRootBackground provides rootBg,
+    ) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = if (kawaii) goofyTypography() else Typography(),
+            typography = typography(spec),
+            shapes = Shapes(medium = cardShape(spec.card)),
             content = content,
         )
     }
@@ -148,4 +152,16 @@ fun fmtDate(v: String?): String? {
     val m = Regex("""^(\d{4})-(\d{2})-(\d{2})""").find(v) ?: return v
     val (y, mo, d) = m.destructured
     return "$d/$mo/$y"
+}
+
+/** 14 -> "XIV", 12.5 -> "XII,5" (thème Philosophe). */
+fun roman(v: Double): String {
+    var n = v.toInt()
+    if (n <= 0) return if (v == 0.0) "N" else fmt(v)
+    val table = listOf(10 to "X", 9 to "IX", 5 to "V", 4 to "IV", 1 to "I")
+    val sb = StringBuilder()
+    for ((k, s) in table) while (n >= k) { sb.append(s); n -= k }
+    val frac = v - v.toInt()
+    if (frac > 0.001) sb.append(",").append(fmt(frac).substringAfter(","))
+    return sb.toString()
 }

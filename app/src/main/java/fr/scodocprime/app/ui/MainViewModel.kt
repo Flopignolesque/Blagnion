@@ -37,6 +37,7 @@ sealed interface Route {
     data class ModuleDetail(val code: String) : Route
     data class UeDetail(val code: String) : Route
     data object Settings : Route
+    data object Collection : Route
 }
 
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -123,12 +124,23 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var theme by mutableStateOf(prefs.theme)
         private set
-    var palette by mutableStateOf(prefs.palette)
+    // Collection de thèmes
+    var activeTheme by mutableStateOf(prefs.activeTheme)
         private set
-    var secretUnlocked by mutableStateOf(prefs.secretUnlocked)
+    var owned by mutableStateOf<Map<String, Int>>(prefs.owned())
         private set
-    var showUnlockDialog by mutableStateOf(false)
-    private var kawaiiTaps = 0
+    var shards by mutableStateOf(prefs.shards)
+        private set
+    var totalRolls by mutableStateOf(prefs.totalRolls)
+        private set
+    var pity by mutableStateOf(prefs.pity)
+        private set
+    /** Résultat affiché sur l'écran de révélation. */
+    var reveal by mutableStateOf<Gacha.Result?>(null)
+        private set
+    /** Petite ligne sous la moyenne : "Tirage n°123 · raté". */
+    var lastRoll by mutableStateOf<String?>(null)
+        private set
     var baseUrl by mutableStateOf(prefs.baseUrl)
         private set
     var savedUser by mutableStateOf(creds.user())
@@ -170,6 +182,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             return true
         }
         return false
+    }
+
+    fun goHome() {
+        stack = emptyList()
+        tab = Tab.Home
     }
 
     fun openNews() {
@@ -225,7 +242,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 loginMessage = "Session expirée, reconnecte-toi."
                 screen = Screen.Login
             } catch (e: Exception) {
-                error = "Pas de connexion au serveur (${e.message ?: "erreur réseau"}). Affichage des dernières données."
+                error = "${Themes.byId(activeTheme).vocab.offline} (${e.message ?: "erreur réseau"}). Affichage des dernières données."
             } finally {
                 loading = false
             }
@@ -464,32 +481,47 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         prefs.theme = t; theme = t
     }
 
-    fun setPaletteMode(p: Int) {
-        if (p == PALETTE_KAWAII && !secretUnlocked) return
-        prefs.palette = p; palette = p
+    fun isOwned(id: String): Boolean = Themes.byId(id).rarity == null || (owned[id] ?: 0) > 0
+
+    fun equipTheme(id: String) {
+        if (!isOwned(id)) return
+        prefs.activeTheme = id
+        activeTheme = id
     }
 
-    /** Appui sur la moyenne générale : compteur du thème secret. */
-    fun onSecretTap() {
-        val need = BuildConfig.SECRET_TAPS
-        if (secretUnlocked) {
-            if (palette == PALETTE_KAWAII && ++kawaiiTaps % 10 == 0) message = KAWAII_LINES.random()
-            return
-        }
-        val n = prefs.secretTaps + 1
-        prefs.secretTaps = n
-        if (n >= need) {
-            prefs.secretUnlocked = true
-            secretUnlocked = true
-            showUnlockDialog = true
-        } else if (n % 10 == 0) {
-            message = "encore ${need - n} clics..."
+    private fun syncGacha() {
+        owned = prefs.owned()
+        shards = prefs.shards
+        totalRolls = prefs.totalRolls
+        pity = prefs.pity
+    }
+
+    /** Appui sur la moyenne générale : un tirage. */
+    fun onGachaTap() {
+        if (reveal != null) return
+        val r = Gacha.roll(prefs)
+        syncGacha()
+        if (r.theme == null) {
+            val left = Gacha.pityLimit - pity
+            lastRoll = "Tirage n°${r.rollNumber} · raté" + if (left <= 50) " · Rare garanti dans $left" else ""
+            if (r.rollNumber % 50 == 0) message = "${r.rollNumber} tirages… Rare ou mieux garanti dans $left tirages"
+        } else {
+            lastRoll = "Tirage n°${r.rollNumber} · ${r.theme.rarity?.label} !"
+            reveal = r
         }
     }
 
-    fun answerUnlock(activate: Boolean) {
-        showUnlockDialog = false
-        if (activate) setPaletteMode(PALETTE_KAWAII)
+    fun dismissReveal(equip: Boolean) {
+        val t = reveal?.theme
+        reveal = null
+        if (equip && t != null) equipTheme(t.id)
+    }
+
+    fun exchangeShards(id: String) {
+        if (Gacha.exchange(prefs, id)) {
+            syncGacha()
+            reveal = Gacha.Result(Themes.byId(id), isNew = true, rollNumber = totalRolls)
+        }
     }
 
     fun setUrl(input: String) {
@@ -524,18 +556,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         File(dir, "scodoc-donnees.json").apply { writeText(o.toString(2)) }
     }
 }
-
-const val PALETTE_KAWAII = 99
-
-val KAWAII_LINES = listOf(
-    "UwU senpai t'es trop fort(e) ✨",
-    "Nyaa~ arrête de m'appuyer dessus (〃▽〃)",
-    "OwO c'est quoi cette moyenne",
-    "Ganbatte ne~ (ง •̀_•́)ง",
-    "Kyaaa ~ 💖💖💖",
-    "Baka ! Va réviser (╬ Ò﹏Ó)",
-    "Sugoi... sugoi desu ne ✧٩(•́⌄•́๑)و",
-)
 
 sealed interface Repart {
     data object Loading : Repart

@@ -77,6 +77,46 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("secretUnlocked", false)
         set(v) = sp.edit { putBoolean("secretUnlocked", v) }
 
+    // Collection de thèmes (tirages)
+    /** Thème équipé. Migre l'ancienne palette au premier lancement. */
+    var activeTheme: String
+        get() = sp.getString("activeTheme", null) ?: when (palette) {
+            99 -> "kawaii"
+            1 -> "bleu"
+            2 -> "violet"
+            3 -> "vert"
+            4 -> "orange"
+            5 -> "rose"
+            else -> "auto"
+        }
+        set(v) = sp.edit { putString("activeTheme", v) }
+
+    /** id du thème -> nombre d'exemplaires obtenus. */
+    fun owned(): MutableMap<String, Int> {
+        val s = sp.getString("owned", null)
+        val map = mutableMapOf<String, Int>()
+        if (s != null) {
+            val o = JSONObject(s)
+            o.keys().forEach { map[it] = o.optInt(it) }
+        } else if (secretUnlocked) {
+            map["kawaii"] = 1 // débloqué avec l'ancien système des 1000 clics
+        }
+        return map
+    }
+
+    fun saveOwned(map: Map<String, Int>) = sp.edit(commit = true) { putString("owned", JSONObject(map).toString()) }
+
+    var shards: Int
+        get() = sp.getInt("shards", 0)
+        set(v) = sp.edit { putInt("shards", v) }
+    var totalRolls: Int
+        get() = sp.getInt("totalRolls", 0)
+        set(v) = sp.edit { putInt("totalRolls", v) }
+    /** Tirages depuis le dernier Rare ou mieux (garantie). */
+    var pity: Int
+        get() = sp.getInt("pity", 0)
+        set(v) = sp.edit { putInt("pity", v) }
+
     // Identifiants chiffrés (Android Keystore)
     var credUser: String?
         get() = sp.getString("credUser", null)

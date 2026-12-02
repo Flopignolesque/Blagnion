@@ -57,6 +57,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -114,7 +116,7 @@ fun SettingsScreen(vm: MainViewModel) {
             // ---------------- Compte ----------------
             item { SectionTitle("Compte") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         val user = vm.savedUser
                         if (user == null) {
@@ -181,7 +183,7 @@ fun SettingsScreen(vm: MainViewModel) {
             // ---------------- Sécurité ----------------
             item { SectionTitle("Sécurité") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         SwitchRow(
                             "Verrouiller l'appli",
@@ -202,7 +204,7 @@ fun SettingsScreen(vm: MainViewModel) {
             // ---------------- Notifications ----------------
             item { SectionTitle("Notifications") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         SwitchRow("Nouvelles notes", "Une notif dès qu'une note apparaît", vm.notifEnabled) { vm.toggleNotif(it) }
                         if (vm.notifEnabled) {
@@ -237,11 +239,24 @@ fun SettingsScreen(vm: MainViewModel) {
             // ---------------- Apparence ----------------
             item { SectionTitle("Apparence") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 4.dp)) {
                         ChoiceRow("Mode", THEME_MODES, vm.theme) { vm.setThemeMode(it) }
-                        val palettes = if (vm.secretUnlocked) PALETTES + (PALETTE_KAWAII to "✨ Kawaii") else PALETTES
-                        ChoiceRow("Couleurs", palettes, vm.palette) { vm.setPaletteMode(it) }
+                        val current = Themes.byId(vm.activeTheme)
+                        val got = Themes.gacha.count { (vm.owned[it.id] ?: 0) > 0 }
+                        ListItem(
+                            headlineContent = { Text("Collection de thèmes") },
+                            supportingContent = { Text("Équipé : ${current.emoji} ${current.name} · $got / ${Themes.gacha.size} débloqués") },
+                            leadingContent = {
+                                ThemePreview(
+                                    current, true,
+                                    Modifier.size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+                                    emojiSize = 20,
+                                )
+                            },
+                            modifier = Modifier.clickable { vm.open(Route.Collection) },
+                            colors = transparent(),
+                        )
                     }
                 }
             }
@@ -249,7 +264,7 @@ fun SettingsScreen(vm: MainViewModel) {
             // ---------------- Données ----------------
             item { SectionTitle("Données") }
             item {
-                Card(Modifier.fillMaxWidth()) {
+                AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         ListItem(
                             headlineContent = { Text("Exporter les données brutes") },

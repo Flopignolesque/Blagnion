@@ -73,7 +73,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         if (!vm.loading) item(key = "empty") { InfoCard("Aucun relevé pour l'instant. Tire vers le bas pour actualiser.") }
         return
     }
-    item(key = "header") { HeaderCard(r) { vm.onSecretTap() } }
+    item(key = "header") { HeaderCard(r, vm.lastRoll) { vm.onGachaTap() } }
 
     val hl = vm.highlights
     val recentEvents = vm.events.filter { it.semId == vm.selected }.take(3)
@@ -120,8 +120,9 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
 }
 
 @Composable
-fun HeaderCard(r: Releve, onMoyenneTap: () -> Unit = {}) {
+fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
+    val vocab = LocalAppTheme.current.vocab
     val kawaii = LocalKawaii.current
     // Thème kawaii : la carte gigote doucement.
     val wobble = if (kawaii) {
@@ -166,7 +167,7 @@ fun HeaderCard(r: Releve, onMoyenneTap: () -> Unit = {}) {
             if (sub.isNotEmpty()) Text(sub, color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, modifier = endGap)
             Spacer(Modifier.height(16.dp))
             Text(
-                if (kawaii) "Ta moyenne-chan ✨ (◕‿◕✿)" else "Moyenne générale",
+                vocab.moyenne,
                 color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
                 modifier = endGap,
             )
@@ -179,21 +180,21 @@ fun HeaderCard(r: Releve, onMoyenneTap: () -> Unit = {}) {
                 Text(fmt(r.moyenne?.value), color = cs.onPrimary, fontSize = 52.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp)
                 Text(" /20", color = cs.onPrimary.copy(alpha = 0.8f), fontSize = 20.sp, modifier = Modifier.padding(bottom = 8.dp))
             }
-            if (kawaii) {
-                val m = r.moyenne?.numeric
+            vocab.comment?.let { comment ->
                 Text(
-                    when {
-                        m == null -> "Nani?! Pas de moyenne (・_・;)"
-                        m >= 14 -> "SUGOI SENPAI!!! 💖💖💖"
-                        m >= 10 -> "Ganbatte ne~ (ง •̀_•́)ง"
-                        else -> "Nyaa... c'est la cata (╥﹏╥)"
-                    },
+                    comment(r.moyenne?.numeric),
                     color = cs.onPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall,
+                    modifier = endGap,
                 )
             }
+            // Tirage : appuie sur la moyenne pour tenter de gagner un thème.
+            Text(
+                rollInfo ?: "🎰 Appuie sur ta moyenne pour tenter de gagner un thème",
+                color = cs.onPrimary.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
+            )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                r.rang?.let { Stat(if (kawaii) "Rang UwU" else "Rang", it, Modifier.weight(1f)) }
+                r.rang?.let { Stat(vocab.rang, it, Modifier.weight(1f)) }
                 r.moyenne?.moy?.let { Stat("Promo", fmt(it), Modifier.weight(1f)) }
                 r.ects?.let { Stat("ECTS", it, Modifier.weight(1f)) }
                 if (r.absTotal != null) Stat("Abs.", "${r.absTotal} (${r.absInjust ?: 0} inj.)", Modifier.weight(1f))
@@ -234,7 +235,7 @@ private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RecentRow(code: String, desc: String, value: String?, meta: String?, isNew: Boolean, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    AppCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -257,7 +258,7 @@ private fun RecentRow(code: String, desc: String, value: String?, meta: String?,
 fun UeCard(ue: Ue, onClick: (() -> Unit)? = null) {
     val color = parseColor(ue.color, MaterialTheme.colorScheme.primary)
     val v = ue.moyenne?.numeric
-    Card(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
+    AppCard(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(Modifier.width(8.dp).fillMaxHeight().background(color))
             Column(Modifier.weight(1f).padding(16.dp)) {
@@ -360,7 +361,7 @@ private fun SortSelector(vm: MainViewModel) {
 @Composable
 private fun ModuleRow(m: Module, hasNew: Boolean, onClick: () -> Unit) {
     val avg = m.moyenneIndicative
-    Card(
+    AppCard(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         border = if (hasNew) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
@@ -409,7 +410,7 @@ fun LazyListScope.newsTab(vm: MainViewModel) {
     val events = vm.events
     if (events.isEmpty()) {
         item(key = "news_empty") {
-            InfoCard("Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.")
+            InfoCard(LocalAppTheme.current.vocab.emptyNews)
         }
         return
     }
@@ -427,7 +428,7 @@ fun LazyListScope.newsTab(vm: MainViewModel) {
 
 @Composable
 private fun NewsRow(e: NoteEvent, semLabel: String?, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    AppCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(10.dp).clip(CircleShape)
@@ -447,7 +448,7 @@ private fun NewsRow(e: NoteEvent, semLabel: String?, onClick: () -> Unit) {
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(12.dp))
-            NotePill(e.value, fr.scodocprime.app.data.Tracker.isReal(e.value))
+            NotePill(e.value, fr.scodocprime.app.data.Tracker.isReal(e.value), moy = e.moy)
         }
     }
 }
@@ -487,7 +488,7 @@ fun LazyListScope.absencesTab(vm: MainViewModel) {
         .mapValues { it.value.size }.entries.sortedByDescending { it.value }
     if (byMatiere.size > 1 && vm.absFilter == 0) {
         item(key = "abs_by_mat") {
-            Card(Modifier.fillMaxWidth()) {
+            AppCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Par matière", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     val maxN = byMatiere.first().value.toFloat()
@@ -526,7 +527,7 @@ private fun AbsSummary(r: Releve) {
     val retards = r.absences.count { it.isRetard }
     val total = r.absTotal?.toIntOrNull() ?: r.absences.count { !it.isRetard }
     val inj = r.absInjust?.toIntOrNull() ?: r.absences.count { !it.isRetard && !it.justifie }
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 BigStat("Total", "$total", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
@@ -557,7 +558,7 @@ private fun AbsenceRow(a: Absence) {
         a.justifie -> "Justifiée" to Color(0xFF43A047)
         else -> "Injustifiée" to Color(0xFFD64545)
     }
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val hours = listOfNotNull(a.debut, a.fin).joinToString(" – ")
