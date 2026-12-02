@@ -129,8 +129,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var owned by mutableStateOf<Map<String, Int>>(prefs.owned())
         private set
-    var shards by mutableStateOf(prefs.shards)
-        private set
     var totalRolls by mutableStateOf(prefs.totalRolls)
         private set
     var pity by mutableStateOf(prefs.pity)
@@ -491,7 +489,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun syncGacha() {
         owned = prefs.owned()
-        shards = prefs.shards
         totalRolls = prefs.totalRolls
         pity = prefs.pity
     }
@@ -501,7 +498,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (reveal != null) return
         val r = Gacha.roll(prefs)
         syncGacha()
-        if (r.theme == null) {
+        if (r.theme == null && Gacha.isComplete(owned)) {
+            lastRoll = "Collection complète 🎉 (${Themes.gacha.size} / ${Themes.gacha.size})"
+        } else if (r.theme == null) {
             val left = Gacha.pityLimit - pity
             lastRoll = "Tirage n°${r.rollNumber} · raté" + if (left <= 50) " · Rare garanti dans $left" else ""
             if (r.rollNumber % 50 == 0) message = "${r.rollNumber} tirages… Rare ou mieux garanti dans $left tirages"
@@ -517,11 +516,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (equip && t != null) equipTheme(t.id)
     }
 
-    fun exchangeShards(id: String) {
-        if (Gacha.exchange(prefs, id)) {
-            syncGacha()
-            reveal = Gacha.Result(Themes.byId(id), isNew = true, rollNumber = totalRolls)
-        }
     }
 
     fun setUrl(input: String) {

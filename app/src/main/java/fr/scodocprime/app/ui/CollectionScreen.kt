@@ -81,7 +81,6 @@ import kotlin.random.Random
 fun CollectionScreen(vm: MainViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var exchangeFor by remember { mutableStateOf<ThemeSpec?>(null) }
 
     fun say(msg: String) {
         scope.launch {
@@ -97,11 +96,7 @@ fun CollectionScreen(vm: MainViewModel) {
                 vm.equipTheme(t.id)
                 say("${t.emoji} ${t.name} équipé")
             }
-            rar == Rarity.RARE && vm.shards >= Gacha.SHARDS_FOR_RARE -> exchangeFor = t
-            rar != null -> say(
-                "Pas encore obtenu · ${rar.pct} par tirage" +
-                    if (rar == Rarity.RARE) " (ou ${Gacha.SHARDS_FOR_RARE} éclats)" else "",
-            )
+            rar != null -> say("Pas encore obtenu · ${rar.pct} par tirage")
         }
     }
 
@@ -125,7 +120,7 @@ fun CollectionScreen(vm: MainViewModel) {
 
             item(key = "h_base", span = { GridItemSpan(maxLineSpan) }) { SectionTitle("De base") }
             items(Themes.baseThemes, key = { it.id }) { t ->
-                ThemeCell(t, 1, vm.activeTheme == t.id) { onCell(t) }
+                ThemeCell(t, true, vm.activeTheme == t.id) { onCell(t) }
             }
             Rarity.entries.forEach { rar ->
                 val list = Themes.gacha.filter { it.rarity == rar }
@@ -133,37 +128,18 @@ fun CollectionScreen(vm: MainViewModel) {
                     Row(Modifier.padding(top = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(rar.label, color = rar.color, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
                         Text(
-                            "  ·  ${rar.pct} par tirage" + if (rar == Rarity.RARE) "  ·  ou ${Gacha.SHARDS_FOR_RARE} éclats" else "",
+                            "  ·  ${rar.pct} par tirage",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 items(list, key = { it.id }) { t ->
-                    ThemeCell(t, vm.owned[t.id] ?: 0, vm.activeTheme == t.id) { onCell(t) }
+                    ThemeCell(t, (vm.owned[t.id] ?: 0) > 0, vm.activeTheme == t.id) { onCell(t) }
                 }
-            }
-            item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    "Un thème en double donne des éclats (Commun +1, Rare +3, Épique +5, Légendaire +10). " +
-                        "${Gacha.SHARDS_FOR_RARE} éclats = un thème Rare au choix : touche-le dans la grille.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
             }
         }
     }
 
-    exchangeFor?.let { t ->
-        AlertDialog(
-            onDismissRequest = { exchangeFor = null },
-            title = { Text("Échanger ${Gacha.SHARDS_FOR_RARE} éclats ?") },
-            text = { Text("Tu obtiens « ${t.name} » ${t.emoji} tout de suite.") },
-            confirmButton = {
-                TextButton(onClick = { exchangeFor = null; vm.exchangeShards(t.id) }) { Text("Échanger") }
-            },
-            dismissButton = { TextButton(onClick = { exchangeFor = null }) { Text("Annuler") } },
-        )
-    }
 }
 
 @Composable
@@ -188,13 +164,14 @@ private fun StatsCard(vm: MainViewModel) {
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 MiniStat("Tirages", "${vm.totalRolls}", Modifier.weight(1f))
-                MiniStat("Éclats", "${vm.shards} / ${Gacha.SHARDS_FOR_RARE}", Modifier.weight(1f))
                 MiniStat("Rare garanti", "dans ${(Gacha.pityLimit - vm.pity).coerceAtLeast(0)}", Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
-            val chance = String.format(Locale.FRANCE, "%.2f", Gacha.hitChance * 100).trimEnd('0').trimEnd(',')
+            val chance = String.format(Locale.FRANCE, "%.2f", Gacha.hitChance(vm.owned) * 100).trimEnd('0').trimEnd(',')
             Text(
-                "Chaque appui sur ta moyenne générale (Accueil) = un tirage. $chance % de chances de gagner un thème à chaque fois.",
+                if (Gacha.isComplete(vm.owned)) "Collection complète 🎉 Tu as tous les thèmes."
+                else "Chaque appui sur ta moyenne générale (Accueil) = un tirage. $chance % de chances de gagner un nouveau thème à chaque fois " +
+                    "(un thème déjà obtenu ne retombe jamais).",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
@@ -230,8 +207,7 @@ fun ThemePreview(t: ThemeSpec, owned: Boolean, modifier: Modifier = Modifier, em
 }
 
 @Composable
-private fun ThemeCell(t: ThemeSpec, count: Int, equipped: Boolean, onClick: () -> Unit) {
-    val owned = t.rarity == null || count > 0
+private fun ThemeCell(t: ThemeSpec, owned: Boolean, equipped: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val borderColor = when {
         equipped -> MaterialTheme.colorScheme.primary
@@ -249,13 +225,6 @@ private fun ThemeCell(t: ThemeSpec, count: Int, equipped: Boolean, onClick: () -
     ) {
         Box {
             ThemePreview(t, owned, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
-            if (count > 1) {
-                Text(
-                    "×$count", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                        .clip(RoundedCornerShape(50)).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 1.dp),
-                )
-            }
             if (equipped) {
                 Icon(
                     Icons.Default.Check, "Équipé", tint = Color.White,
@@ -299,7 +268,7 @@ fun RevealOverlay(r: Gacha.Result, vm: MainViewModel) {
         if (t.rarity == Rarity.EPIQUE || t.rarity == Rarity.LEGENDAIRE) Confetti(Modifier.fillMaxSize(), color)
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
             Text(
-                if (r.fromPity) "GARANTIE ATTEINTE !" else if (r.rollNumber > 0) "TIRAGE N°${r.rollNumber}" else "ÉCHANGE",
+                if (r.fromPity) "GARANTIE ATTEINTE !" else "TIRAGE N°${r.rollNumber}",
                 color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge,
             )
             Spacer(Modifier.height(16.dp))
@@ -335,10 +304,7 @@ fun RevealOverlay(r: Gacha.Result, vm: MainViewModel) {
                     Text(t.description, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    if (r.isNew) "✨ NOUVEAU THÈME ✨" else "Doublon · +${r.shardsGained} éclats",
-                    color = if (r.isNew) color else Color.White, fontWeight = FontWeight.Bold,
-                )
+                Text("✨ NOUVEAU THÈME ✨", color = color, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (vm.activeTheme != t.id) {
