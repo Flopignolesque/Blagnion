@@ -1,0 +1,193 @@
+// Tests du serveur : lancer `npm run dev` dans un autre terminal, puis `node test.mjs`.
+const BASE = process.env.BASE || "http://127.0.0.1:8787";
+let fails = 0;
+const ok = (c, m) => {
+  if (c) console.log("  ok  " + m);
+  else {
+    fails++;
+    console.log("  ÉCHEC " + m);
+  }
+};
+
+// Horloge simulée : un mardi à 10h (heure de Paris, UTC+1 en hiver).
+let NOW = Date.parse("2026-12-08T09:00:00Z");
+const H = 3600 * 1000;
+
+async function call(token, method, path, body) {
+  const r = await fetch(BASE + path, {
+    method,
+    headers: { "content-type": "application/json", "x-test-now": String(NOW), ...(token ? { authorization: "Bearer " + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json();
+  return { status: r.status, ...j };
+}
+
+const uniq = Math.random().toString(36).slice(2, 6);
+
+console.log("Comptes");
+const A = await call(null, "POST", "/register", { pseudo: "Alice" + uniq });
+const B = await call(null, "POST", "/register", { pseudo: "Bob" + uniq });
+const C = await call(null, "POST", "/register", { pseudo: "Chloe" + uniq, allowBets: false });
+ok(A.token && A.me.balance === 30, "inscription, solde de départ 30");
+ok((await call(null, "POST", "/register", { pseudo: "alice" + uniq })).status === 409, "pseudo déjà pris (insensible à la casse)");
+ok((await call("0".repeat(64), "GET", "/me")).status === 401, "jeton inconnu refusé");
+const a = A.token, b = B.token, c = C.token;
+
+console.log("Connexion quotidienne");
+let d = await call(a, "POST", "/daily");
+ok(d.granted && d.balance === 40, "+10 le premier jour");
+d = await call(a, "POST", "/daily");
+ok(!d.granted && d.balance === 40, "pas deux fois le même jour");
+NOW += 14 * H; // 00h00 heure de Paris le lendemain
+d = await call(a, "POST", "/daily");
+ok(d.granted && d.balance === 50, "+10 après minuit (heure de Paris)");
+NOW -= 14 * H;
+
+console.log("Groupes");
+const g = await call(a, "POST", "/groups", { name: "BUT Info 2" });
+ok(g.code && g.code.length === 6, "création de groupe avec code");
+ok((await call(b, "POST", "/groups/join", { code: g.code.toLowerCase() })).id === g.id, "rejoindre avec le code");
+await call(c, "POST", "/groups/join", { code: g.code });
+const det = await call(a, "GET", `/groups/${g.id}`);
+ok(det.members.length === 3, "3 membres");
+
+console.log("Création de paris (2 par 12 h)");
+const close = NOW + 3 * 86400000;
+const meB = (await call(b, "GET", "/me")).id;
+const meC = (await call(c, "GET", "/me")).id;
+const meA = (await call(a, "GET", "/me")).id;
+ok((await call(a, "POST", "/bets", { groupId: g.id, kind: "note", targetId: meC, evalId: "501", moduleCode: "R3.01", evalLabel: "DS1", tolerance: 1, closesAt: close })).status === 403,
+  "pari refusé sur quelqu'un qui n'autorise pas");
+const bet1 = await call(a, "POST", "/bets", { groupId: g.id, kind: "note", targetId: meB, evalId: "501", moduleCode: "R3.01", evalLabel: "DS1", tolerance: 1, closesAt: close });
+ok(bet1.bet && bet1.create.remaining === 1, "pari sur la note de Bob, il reste 1 création");
+const bet2 = await call(a, "POST", "/bets", { groupId: g.id, kind: "promo", stat: "moy", evalId: "502", moduleCode: "R3.02", evalLabel: "TP", tolerance: 0.5, closesAt: close });
+ok(bet2.bet && bet2.create.remaining === 0, "pari promo, plus de création");
+const third = await call(a, "POST", "/bets", { groupId: g.id, kind: "libre", question: "Le prof sera en retard ?", choices: ["Oui", "Non"], closesAt: close });
+ok(third.status === 429 && third.create.nextRefillAt === NOW + 12 * H, "3e création refusée, recharge dans 12 h");
+NOW += 12 * H + 1000;
+const bet3 = await call(a, "POST", "/bets", { groupId: g.id, kind: "libre", question: "Le prof sera en retard ?", choices: ["Oui", "Non", "Absent"], closesAt: close });
+ok(bet3.bet, "création possible après 12 h");
+
+console.log("Mises et cotes");
+ok((await call(b, "POST", `/bets/${bet1.bet.id}/wager`, { prediction: 12, stake: 5 })).status === 403, "Bob ne peut pas parier sur sa propre note");
+ok((await call(a, "POST", `/bets/${bet3.bet.id}/wager`, { prediction: 0, stake: 5 })).status === 403, "le créateur ne parie pas sur sa question libre");
+ok((await call(c, "POST", `/bets/${bet1.bet.id}/wager`, { prediction: 12, stake: 151 })).status === 400, "mise > 150 refusée");
+ok((await call(c, "POST", `/bets/${bet1.bet.id}/wager`, { prediction: 12, stake: 31 })).status === 409, "mise > solde refusée");
+const wC = await call(c, "POST", `/bets/${bet1.bet.id}/wager`, { prediction: 12, stake: 20 });
+const wA = await call(a, "POST", `/bets/${bet1.bet.id}/wager`, { prediction: 18, stake: 10 });
+ok(wC.bet.mine.odds < wA.bet.mine.odds, `cote plus faible près de la moyenne (12 : ×${wC.bet.mine.odds}) qu'à 18 (×${wA.bet.mine.odds})`);
+ok(wC.bet.wagers === null, "prédictions cachées tant que c'est ouvert");
+ok((await call(c, "POST", `/bets/${bet1.bet.id}/wager`, { prediction: 13, stake: 1 })).status === 409, "une seule mise par pari");
+const w3 = await call(b, "POST", `/bets/${bet3.bet.id}/wager`, { prediction: 1, stake: 10 });
+ok(Math.abs(w3.bet.mine.odds - 3.15) < 0.01, "pari libre à 3 choix : cote 1,05 × 3 = 3,15");
+
+console.log("Résolution");
+const pendB = await call(b, "GET", "/me/pending");
+ok(pendB.reports.some((r) => r.betId === bet1.bet.id), "Bob doit envoyer sa note (pari sur lui)");
+const pendC = await call(c, "GET", "/me/pending");
+ok(!pendC.reports.some((r) => r.betId === bet1.bet.id) && pendC.reports.some((r) => r.betId === bet2.bet.id), "Chloé ne règle que le pari promo");
+ok((await call(c, "POST", `/bets/${bet1.bet.id}/report`, { value: 12.5 })).status === 403, "un autre que Bob ne peut pas envoyer sa note");
+const balC0 = (await call(c, "GET", "/me")).balance;
+await call(b, "POST", `/bets/${bet1.bet.id}/report`, { value: 12.5 });
+const res1 = await call(a, "GET", `/bets/${bet1.bet.id}`);
+ok(res1.status === "resolved" && res1.result === "12.5", "pari réglé avec la note de Bob");
+const balC1 = (await call(c, "GET", "/me")).balance;
+ok(balC1 - balC0 === Math.floor(20 * wC.bet.mine.odds), `Chloé gagne 20 × ${wC.bet.mine.odds}`);
+ok(res1.wagers.find((w) => w.prediction === "18").payout === 0, "Alice (18) perd sa mise");
+ok((await call(b, "POST", `/bets/${bet1.bet.id}/report`, { value: 3 })).already, "pas de double règlement");
+ok((await call(b, "POST", `/bets/${bet3.bet.id}/resolve`, { choice: 1 })).status === 403, "seul le créateur règle un pari libre");
+await call(a, "POST", `/bets/${bet3.bet.id}/resolve`, { choice: 1 });
+ok((await call(b, "GET", `/bets/${bet3.bet.id}`)).mine.payout === Math.floor(10 * 3.15), "pari libre gagné");
+const evB = await call(b, "GET", "/me/events?since=0");
+ok(evB.events.some((e) => e.type === "bet_won"), "événement « pari gagné »");
+
+console.log("Roulette");
+const r0 = await call(c, "POST", "/roulette/spin", { bets: [{ type: "red", amount: 151 }] });
+ok(r0.status === 400, "total > 150 refusé");
+let spins = 0;
+let coherent = true;
+for (let i = 0; i < 20; i++) {
+  const before = (await call(c, "GET", "/me")).balance;
+  if (before < 2) break;
+  const r = await call(c, "POST", "/roulette/spin", { bets: [{ type: "red", amount: 1 }, { type: "number", value: 7, amount: 1 }] });
+  spins++;
+  const exp = (r.color === "red" ? 2 : 0) + (r.number === 7 ? 36 : 0);
+  if (r.payout !== exp || r.balance !== before - 2 + exp) coherent = false;
+}
+ok(spins > 0 && coherent, `paiements cohérents sur ${spins} tours`);
+
+console.log("Blackjack solo");
+let s = await call(b, "POST", "/bj/solo/start", { bet: 5 });
+ok(s.game && s.game.player.length === 2, "partie démarrée");
+let guard = 0;
+while (s.game.status === "playing" && guard++ < 10) s = await call(b, "POST", "/bj/solo/" + (s.game.playerValue < 17 ? "hit" : "stand"));
+ok(s.game.status === "done" && s.game.dealer.length >= 2 && !s.game.dealer.includes("?"), `partie finie : ${s.game.outcome}, croupier ${s.game.dealerValue}`);
+ok(s.game.outcome === "bust" || s.game.playerValue > 21 || s.game.dealerValue >= 17 || s.game.outcome === "blackjack", "le croupier s'arrête à 17 ou plus");
+
+console.log("Blackjack en table");
+const t = await call(a, "POST", "/bj/tables", { groupId: g.id });
+await call(b, "POST", `/bj/tables/${t.id}/join`);
+await call(a, "POST", `/bj/tables/${t.id}/bet`, { amount: 5 });
+ok((await call(b, "POST", `/bj/tables/${t.id}/deal`)).status === 400, "Bob ne lance pas tant que tout le monde n'a pas misé");
+await call(b, "POST", `/bj/tables/${t.id}/bet`, { amount: 5 });
+let tv = await call(b, "POST", `/bj/tables/${t.id}/deal`);
+ok(tv.phase === "playing" || tv.phase === "done", "main distribuée");
+if (tv.phase === "playing") {
+  const notTurn = tv.turnUserId === meA ? b : a;
+  ok((await call(notTurn, "POST", `/bj/tables/${t.id}/stand`)).status === 400, "on ne joue pas hors de son tour");
+  NOW += 21000; // délai dépassé : le joueur reste automatiquement
+  tv = await call(a, "GET", `/bj/tables/${t.id}`);
+  NOW += 21000;
+  tv = await call(a, "GET", `/bj/tables/${t.id}`);
+}
+ok(tv.phase === "done" && tv.seats.every((x) => x.outcome), "fin de main après les délais, sièges réglés");
+await call(a, "POST", `/bj/tables/${t.id}/next`);
+const late = await call(c, "POST", `/bj/tables/${t.id}/join`);
+ok(late.seats.length === 3, "Chloé rejoint entre deux mains");
+
+console.log("Boutique et échanges");
+ok((await call(c, "POST", "/shop/buy", { themeId: "cosmos" })).status === 409, "achat refusé si solde insuffisant");
+ok((await call(c, "POST", "/shop/buy", { themeId: "inconnu" })).status === 404, "thème inconnu");
+// Crédit de test : on donne des pièces via des échanges successifs n'est pas possible, on passe par plusieurs jours de connexion.
+for (let i = 0; i < 40; i++) {
+  NOW += 24 * H;
+  await call(a, "POST", "/daily");
+}
+const balA = (await call(a, "GET", "/me")).balance;
+const bought = await call(a, "POST", "/shop/buy", { themeId: "bureau98" });
+ok(bought.shop.includes("bureau98") && bought.balance === balA - 150, "achat Bureau 98 (150)");
+ok((await call(a, "POST", "/shop/buy", { themeId: "bureau98" })).status === 409, "pas deux fois le même thème");
+const tr = await call(a, "POST", "/trades", { to: "Bob" + uniq, giveThemes: ["bureau98"], wantCoins: 5 });
+const bobBal = (await call(b, "GET", "/me")).balance;
+ok((await call(a, "POST", `/trades/${tr.id}/accept`)).status === 403, "l'auteur ne peut pas accepter son propre échange");
+await call(b, "POST", `/trades/${tr.id}/accept`);
+const meBob = await call(b, "GET", "/me");
+ok(meBob.shop.includes("bureau98") && meBob.balance === bobBal - 5, "échange accepté : thème contre 5 pièces");
+ok(!(await call(a, "GET", "/me")).shop.includes("bureau98"), "Alice n'a plus le thème");
+ok((await call(b, "POST", `/trades/${tr.id}/accept`)).status === 404, "pas de double acceptation");
+const tr2 = await call(c, "POST", "/trades", { to: "Bob" + uniq, giveCoins: 100000 });
+ok((await call(b, "POST", `/trades/${tr2.id}/accept`)).status === 409, "échange refusé si l'autre n'a plus les pièces (tout annulé)");
+
+console.log("Classement");
+NOW = Date.parse("2026-07-15T21:00:00Z"); // 23h à Paris (heure d'été) : pas de classement
+ok(!(await call(null, "POST", "/test/cron")).ran, "pas d'instantané à 23h heure de Paris");
+NOW = Date.parse("2026-07-15T22:00:00Z"); // minuit à Paris en été
+ok((await call(null, "POST", "/test/cron")).ran, "instantané à minuit heure de Paris (été)");
+const lb = await call(a, "GET", "/leaderboard");
+ok(lb.rows.length >= 3 && lb.rows[0].balance >= lb.rows[1].balance && lb.me, "classement trié, avec mon rang");
+ok(Object.keys(lb.rows[0]).sort().join() === "balance,pseudo,rank", "le classement ne contient que pseudo et solde");
+
+console.log("Anti-spam");
+let limited = false;
+for (let i = 0; i < 130; i++) {
+  const r = await call(c, "GET", "/me/events?since=0");
+  if (r.status === 429) {
+    limited = true;
+    break;
+  }
+}
+ok(limited, "plus de 120 requêtes/minute bloquées");
+
+console.log(fails ? `\n${fails} échec(s)` : "\nTout est bon ✅");
+process.exit(fails ? 1 : 0);

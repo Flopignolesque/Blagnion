@@ -7,6 +7,8 @@ plugins {
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 // Version test des tirages : chances boostées (-PgachaTest=true).
 val gachaTest = (project.findProperty("gachaTest") as String?) == "true"
+// Adresse du serveur des paris (fournie par la CI après déploiement, vide sinon).
+val parisUrl = ((project.findProperty("parisUrl") as String?) ?: "").trim().trimEnd('/')
 
 android {
     namespace = "fr.scodocprime.app"
@@ -19,6 +21,7 @@ android {
         versionCode = buildNumber
         versionName = "1.0.$buildNumber" + if (gachaTest) "-test" else ""
         buildConfigField("boolean", "GACHA_TEST", gachaTest.toString())
+        buildConfigField("String", "PARIS_URL", "\"$parisUrl\"")
     }
 
     signingConfigs {

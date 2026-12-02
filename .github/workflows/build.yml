@@ -8,7 +8,45 @@ permissions:
   contents: write
 
 jobs:
+  # Serveur des paris (Cloudflare Workers + D1, plan gratuit).
+  # Ne fait rien tant que les secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID ne sont pas configurés.
+  server:
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets Cloudflare présents ?
+        id: check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: if [ -n "$CF_TOKEN" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.enabled == 'true'
+        with:
+          node-version: '20'
+      - name: Déployer le serveur
+        id: deploy
+        if: steps.check.outputs.enabled == 'true'
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CI: 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          find_db() { npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="scodocprime");process.stdout.write(d?(d.uuid||d.database_id||""):"")})'; }
+          DB_ID=$(find_db)
+          if [ -z "$DB_ID" ]; then npx wrangler d1 create scodocprime; DB_ID=$(find_db); fi
+          sed -i "s/00000000-0000-0000-0000-000000000000/$DB_ID/" wrangler.toml
+          npx wrangler d1 migrations apply scodocprime --remote
+          npx wrangler deploy | tee deploy.log
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "Serveur : $URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: server
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,12 +56,14 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Build
+        env:
+          PARIS_URL: ${{ needs.server.outputs.url }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon assembleDebug -PparisUrl="$PARIS_URL"
           mv app/build/outputs/apk/debug/app-debug.apk ScodocPrime.apk
           # Version test : chances de tirage boostées
-          ./gradlew --no-daemon assembleDebug -PgachaTest=true
+          ./gradlew --no-daemon assembleDebug -PgachaTest=true -PparisUrl="$PARIS_URL"
           mv app/build/outputs/apk/debug/app-debug.apk ScodocPrime-test-chances-boostees.apk
       - uses: actions/upload-artifact@v4
         with:

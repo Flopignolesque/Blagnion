@@ -1,0 +1,12 @@
+{
+  "name": "scodocprime-paris",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --var ALLOW_TEST_CLOCK:1",
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.42.0"
+  }
+}
