@@ -14,11 +14,11 @@ import java.util.Locale
 // Modèle
 // =====================================================================
 
-enum class Rarity(val label: String, val prob: Double, val testProb: Double, val shards: Int, val color: Color) {
-    COMMUN("Commun", 0.01, 0.08, 1, Color(0xFF9E9E9E)),
-    RARE("Rare", 0.001, 0.04, 3, Color(0xFF2F80ED)),
-    EPIQUE("Épique", 0.0003, 0.03, 5, Color(0xFF9B51E0)),
-    LEGENDAIRE("Légendaire", 0.0001, 0.02, 10, Color(0xFFF2B01E));
+enum class Rarity(val label: String, val prob: Double, val testProb: Double, val color: Color) {
+    COMMUN("Commun", 0.01, 0.08, Color(0xFF9E9E9E)),
+    RARE("Rare", 0.001, 0.04, Color(0xFF2F80ED)),
+    EPIQUE("Épique", 0.0003, 0.03, Color(0xFF9B51E0)),
+    LEGENDAIRE("Légendaire", 0.0001, 0.02, Color(0xFFF2B01E));
 
     /** "1 %", "0,1 %", "0,03 %"… */
     val pct: String

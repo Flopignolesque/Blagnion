@@ -7,34 +7,38 @@ import kotlin.random.Random
 /**
  * Tirages de thèmes : chaque appui sur la moyenne générale = un tirage.
  * - probabilités par thème selon sa rareté (boostées dans la version test) ;
- * - doublon = éclats (10 éclats = un thème Rare au choix) ;
- * - garantie : un Rare ou mieux au bout de [pityLimit] tirages sans en avoir eu.
+ * - pas de doublons : un thème déjà obtenu ne peut plus tomber (ça compte comme un raté) ;
+ * - garantie : un Rare ou mieux (pas encore obtenu) au bout de [pityLimit] tirages sans en avoir eu.
  */
 object Gacha {
-    const val SHARDS_FOR_RARE = 10
     val pityLimit: Int get() = if (BuildConfig.GACHA_TEST) 40 else 500
 
     data class Result(
         val theme: ThemeSpec?,
-        val isNew: Boolean = false,
-        val shardsGained: Int = 0,
         val fromPity: Boolean = false,
         val rollNumber: Int = 0,
     )
 
     private fun prob(r: Rarity) = if (BuildConfig.GACHA_TEST) r.testProb else r.prob
 
-    /** Probabilité de gagner quelque chose à chaque tirage. */
-    val hitChance: Double get() = Themes.gacha.sumOf { prob(it.rarity!!) }
+    private fun missing(owned: Map<String, Int>) = Themes.gacha.filter { (owned[it.id] ?: 0) == 0 }
+
+    /** Probabilité de gagner un nouveau thème à chaque tirage. */
+    fun hitChance(owned: Map<String, Int>): Double = missing(owned).sumOf { prob(it.rarity!!) }
+
+    fun isComplete(owned: Map<String, Int>) = missing(owned).isEmpty()
 
     fun roll(prefs: Prefs, rnd: Random = Random.Default): Result {
         val n = prefs.totalRolls + 1
         prefs.totalRolls = n
+        val owned = prefs.owned()
+        val pool = missing(owned)
+        if (pool.isEmpty()) return Result(null, rollNumber = n)
 
         var pick: ThemeSpec? = null
         val x = rnd.nextDouble()
         var acc = 0.0
-        for (t in Themes.gacha) {
+        for (t in pool) {
             acc += prob(t.rarity!!)
             if (x < acc) { pick = t; break }
         }
@@ -43,35 +47,20 @@ object Gacha {
         if (pick == null || pick.rarity == Rarity.COMMUN) {
             val p = prefs.pity + 1
             prefs.pity = p
-            if (p >= pityLimit) {
-                // Garantie : tirage pondéré parmi les Rares et mieux.
-                val pool = Themes.gacha.filter { it.rarity!! != Rarity.COMMUN }
-                val total = pool.sumOf { prob(it.rarity!!) }
+            val rares = pool.filter { it.rarity != Rarity.COMMUN }
+            if (p >= pityLimit && rares.isNotEmpty()) {
+                // Garantie : tirage pondéré parmi les Rares et mieux pas encore obtenus.
+                val total = rares.sumOf { prob(it.rarity!!) }
                 var y = rnd.nextDouble() * total
-                pick = pool.firstOrNull { y -= prob(it.rarity!!); y < 0 } ?: pool.last()
+                pick = rares.firstOrNull { y -= prob(it.rarity!!); y < 0 } ?: rares.last()
                 fromPity = true
             }
         }
         if (pick == null) return Result(null, rollNumber = n)
         if (pick.rarity != Rarity.COMMUN) prefs.pity = 0
 
-        val owned = prefs.owned()
-        val had = owned[pick.id] ?: 0
-        owned[pick.id] = had + 1
+        owned[pick.id] = 1
         prefs.saveOwned(owned)
-        val shards = if (had > 0) pick.rarity!!.shards else 0
-        if (shards > 0) prefs.shards = prefs.shards + shards
-        return Result(pick, isNew = had == 0, shardsGained = shards, fromPity = fromPity, rollNumber = n)
-    }
-
-    /** Échange 10 éclats contre un thème Rare pas encore obtenu. */
-    fun exchange(prefs: Prefs, id: String): Boolean {
-        val t = Themes.byId(id)
-        val owned = prefs.owned()
-        if (t.rarity != Rarity.RARE || (owned[id] ?: 0) > 0 || prefs.shards < SHARDS_FOR_RARE) return false
-        prefs.shards = prefs.shards - SHARDS_FOR_RARE
-        owned[id] = 1
-        prefs.saveOwned(owned)
-        return true
+        return Result(pick, fromPity = fromPity, rollNumber = n)
     }
 }
