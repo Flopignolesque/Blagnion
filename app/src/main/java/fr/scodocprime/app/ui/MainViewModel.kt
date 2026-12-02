@@ -139,6 +139,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var pity by mutableStateOf(prefs.pity)
         private set
+    var pityLeg by mutableStateOf(prefs.pityLeg)
+        private set
     /** Résultat affiché sur l'écran de révélation. */
     var reveal by mutableStateOf<Gacha.Result?>(null)
         private set
@@ -529,6 +531,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         owned = prefs.owned()
         totalRolls = prefs.totalRolls
         pity = prefs.pity
+        pityLeg = prefs.pityLeg
     }
 
     /** Appui sur la moyenne générale : un tirage. */
