@@ -300,13 +300,6 @@ fun SettingsScreen(vm: MainViewModel) {
                                 modifier = Modifier.clickable { authThen("Afficher le code de récupération") { showRecovery = ovm.client.recoveryCode() } },
                                 colors = transparent(),
                             )
-                            ListItem(
-                                headlineContent = { Text("Se déconnecter du mode en ligne") },
-                                supportingContent = { Text("Garde ton code de récupération avant !") },
-                                leadingContent = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null) },
-                                modifier = Modifier.clickable { ovm.logout() },
-                                colors = transparent(),
-                            )
                         }
                     }
                 }

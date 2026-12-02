@@ -57,6 +57,8 @@ data class Bet(
     val creatorPseudo: String,
     val wagerCount: Int,
     val totalStake: Int,
+    /** Un résultat a déjà été envoyé (stat de promo en attente de confirmation) : plus de mises. */
+    val reported: Boolean = false,
     val mine: MyWager?,
     val wagers: List<PubWager>?,
 ) {
@@ -128,6 +130,30 @@ data class TableView(
     val serverNow: Long,
 )
 
+data class FriendProfile(
+    val id: Long,
+    val pseudo: String,
+    val balance: Int,
+    val lastSeen: Long?,
+    val themes: Int,
+    val themesTotal: Int,
+    val secrets: Int,
+    val equipped: String?,
+    val equippedEmoji: String?,
+    val bets: Int = 0,
+    val wins: Int = 0,
+    val net: Int = 0,
+)
+
+data class FriendRef(val id: Long, val pseudo: String)
+
+data class Friends(
+    val friends: List<FriendProfile>,
+    val incoming: List<FriendRef>,
+    val outgoing: List<FriendRef>,
+    val board: List<LeaderRow>,
+)
+
 data class RouletteResult(val number: Int, val color: String, val stake: Int, val payout: Int, val balance: Int)
 
 data class OnlineEvent(val id: Long, val type: String, val payload: JSONObject)
@@ -179,6 +205,7 @@ object OnlineParse {
             creatorId = o.optLong("creatorId"),
             creatorPseudo = o.optString("creatorPseudo"),
             wagerCount = o.optInt("wagerCount"),
+            reported = o.optBoolean("reported"),
             totalStake = o.optInt("totalStake"),
             mine = mine?.let { MyWager(it.optString("prediction"), it.optInt("stake"), it.optDouble("odds"), it.intOrNull("payout")) },
             wagers = if (o.isNull("wagers")) null else o.optJSONArray("wagers").objs {
@@ -194,6 +221,25 @@ object OnlineParse {
         members = o.optJSONArray("members").objs { Member(it.optLong("id"), it.optString("pseudo"), it.optBoolean("allowBets")) },
         bets = o.optJSONArray("bets").objs { bet(it) },
         tables = o.optJSONArray("tables").objs { TableRef(it.optLong("id"), it.optLong("hostId"), it.optString("phase"), it.optJSONArray("players").strings()) },
+    )
+
+    fun friend(o: JSONObject): FriendProfile {
+        val pr = o.optJSONObject("profile") ?: JSONObject()
+        val st = o.optJSONObject("stats") ?: JSONObject()
+        return FriendProfile(
+            id = o.optLong("id"), pseudo = o.optString("pseudo"), balance = o.optInt("balance"),
+            lastSeen = o.longOrNull("lastSeen"),
+            themes = pr.optInt("themes"), themesTotal = pr.optInt("themesTotal"), secrets = pr.optInt("secrets"),
+            equipped = pr.str("equipped"), equippedEmoji = pr.str("equippedEmoji"),
+            bets = st.optInt("bets"), wins = st.optInt("wins"), net = st.optInt("net"),
+        )
+    }
+
+    fun friends(o: JSONObject) = Friends(
+        friends = o.optJSONArray("friends").objs { friend(it) },
+        incoming = o.optJSONArray("incoming").objs { FriendRef(it.optLong("id"), it.optString("pseudo")) },
+        outgoing = o.optJSONArray("outgoing").objs { FriendRef(it.optLong("id"), it.optString("pseudo")) },
+        board = o.optJSONArray("board").objs { LeaderRow(it.optInt("rank"), it.optString("pseudo"), it.optInt("balance")) },
     )
 
     fun solo(o: JSONObject?): SoloGame? = o?.let {
@@ -394,6 +440,18 @@ class OnlineClient(private val prefs: Prefs) {
     suspend fun tableAction(id: Long, action: String, amount: Int? = null) =
         OnlineParse.table(obj("POST", "/bj/tables/$id/$action", amount?.let { JSONObject().put("amount", it) }))
 
+    // ----- Amis -----
+
+    suspend fun friends(): Friends = OnlineParse.friends(obj("GET", "/friends"))
+    suspend fun friendRequest(pseudo: String) = obj("POST", "/friends/request", JSONObject().put("pseudo", pseudo))
+    suspend fun friendAccept(id: Long) = obj("POST", "/friends/$id/accept")
+    suspend fun friendRemove(id: Long) = obj("POST", "/friends/$id/remove")
+    suspend fun friendProfile(id: Long): FriendProfile = OnlineParse.friend(obj("GET", "/friends/$id"))
+    suspend fun setProfile(themes: Int, themesTotal: Int, secrets: Int, equipped: String, emoji: String) = obj(
+        "POST", "/me/profile",
+        JSONObject().put("themes", themes).put("themesTotal", themesTotal).put("secrets", secrets).put("equipped", equipped).put("equippedEmoji", emoji),
+    )
+
     // ----- Boutique, échanges, classement -----
 
     suspend fun buy(themeId: String): Me = cacheMe(obj("POST", "/shop/buy", JSONObject().put("themeId", themeId)))
@@ -470,6 +528,9 @@ object OnlineSync {
             "bet_won" -> "Pari gagné : +${p.optInt("payout")} 🪙" to p.optString("question")
             "bet_lost" -> "Pari perdu (−${p.optInt("stake")} 🪙)" to "${p.optString("question")} — résultat : ${p.optString("result")}"
             "bet_refund" -> "Mise remboursée (${p.optInt("stake")} 🪙)" to "${p.optString("question")} — placée trop près du résultat, ou pari annulé"
+            "bet_cancelled" -> "Pari annulé : ${p.optInt("stake")} 🪙 remboursés" to "${p.optString("by")} a annulé « ${p.optString("question")} »"
+            "friend_request" -> "Demande d'ami" to "${p.optString("from")} veut t'ajouter en ami"
+            "friend_accepted" -> "Nouvel ami" to "${p.optString("by")} a accepté ta demande"
             "bet_new" -> "Nouveau pari de ${p.optString("by")}" to p.optString("question")
             "trade_offer" -> "Proposition d'échange" to "${p.optString("from")} te propose un échange"
             "trade_accepted" -> "Échange accepté" to "${p.optString("by")} a accepté ton échange"

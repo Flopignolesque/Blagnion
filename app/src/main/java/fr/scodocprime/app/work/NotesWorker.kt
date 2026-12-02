@@ -26,7 +26,8 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         val prefs = Prefs(ctx)
-        if (!prefs.notifEnabled) return Result.success()
+        // Le worker tourne aussi pour régler les paris en ligne, même si les notifs de notes sont coupées.
+        if (!prefs.notifEnabled && prefs.onlineToken == null) return Result.success()
         return try {
             val client = ScodocClient(ctx, prefs.baseUrl, CredentialStore(prefs).forAutoLogin())
             val (sems, raw) = client.semestres()
@@ -45,7 +46,7 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             }
             prefs.authExpiredNotified = false
             prefs.lastCheck = System.currentTimeMillis()
-            flushPending(ctx, prefs)
+            if (prefs.notifEnabled) flushPending(ctx, prefs)
             Result.success()
         } catch (e: AuthRequiredException) {
             if (!prefs.authExpiredNotified) {
