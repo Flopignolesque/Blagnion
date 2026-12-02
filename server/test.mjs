@@ -120,6 +120,41 @@ NOW += 60 * 1000;
 await call(a, "POST", `/bets/${bet4.bet.id}/report`, { value: 8 });
 ok(snipe.bet && (await call(c, "GET", "/me")).balance === balSnipe + 10, "mise placée juste avant le résultat : remboursée, pas gagnée");
 
+console.log("Annulation et paris sur une note déjà connue");
+const bet5 = await call(c, "POST", "/bets", { groupId: g.id, kind: "libre", question: "Qui arrive en retard demain ?", choices: ["Alice", "Bob"], closesAt: NOW + 86400000 });
+await call(a, "POST", `/bets/${bet5.bet.id}/wager`, { prediction: 0, stake: 7 });
+const balA5 = (await call(a, "GET", "/me")).balance;
+ok((await call(a, "POST", `/bets/${bet5.bet.id}/cancel`)).status === 403, "seul le créateur peut annuler");
+await call(c, "POST", `/bets/${bet5.bet.id}/cancel`);
+ok((await call(a, "GET", "/me")).balance === balA5 + 7 && (await call(a, "GET", `/bets/${bet5.bet.id}`)).status === "cancelled", "annulation : les joueurs sont remboursés");
+NOW += 12 * H + 1000;
+const bet6 = await call(b, "POST", "/bets", { groupId: g.id, kind: "promo", stat: "max", evalId: "777", moduleCode: "R3.05", evalLabel: "QCM", tolerance: 1, closesAt: NOW + 86400000 });
+await call(b, "POST", `/bets/${bet6.bet.id}/wager`, { prediction: 18, stake: 4 });
+const balB6 = (await call(b, "GET", "/me")).balance;
+await call(b, "POST", `/bets/${bet6.bet.id}/cancel`);
+ok((await call(b, "GET", "/me")).balance === balB6, "le créateur qui annule perd sa propre mise");
+const bet7 = await call(a, "POST", "/bets", { groupId: g.id, kind: "note", targetId: meB, evalId: "888", moduleCode: "R3.06", evalLabel: "DS", tolerance: 2, closesAt: NOW + 86400000 });
+await call(c, "POST", `/bets/${bet7.bet.id}/wager`, { prediction: 12, stake: 5 });
+const balC7 = (await call(c, "GET", "/me")).balance;
+NOW += 30 * 60000; // la note tombe 30 min après la création du pari : elle était sûrement déjà connue
+await call(b, "POST", `/bets/${bet7.bet.id}/report`, { value: 12 });
+const r7 = await call(c, "GET", `/bets/${bet7.bet.id}`);
+ok(r7.status === "cancelled" && (await call(c, "GET", "/me")).balance === balC7 + 5, "pari créé sur une note déjà connue : annulé et remboursé");
+
+console.log("Amis");
+ok((await call(a, "POST", "/friends/request", { pseudo: "Bob" + uniq })).ok, "demande d'ami envoyée");
+let fb = await call(b, "GET", "/friends");
+ok(fb.incoming.length === 1 && fb.friends.length === 0, "Bob voit la demande");
+ok((await call(c, "GET", `/friends/${meA}`)).status === 403, "profil d'un non-ami refusé");
+await call(b, "POST", `/friends/${meA}/accept`);
+fb = await call(b, "GET", "/friends");
+ok(fb.friends.length === 1 && fb.board.length === 2 && fb.board[0].balance >= fb.board[1].balance, "amis + classement entre amis");
+await call(a, "POST", "/me/profile", { themes: 12, themesTotal: 18, secrets: 1, equipped: "Cosmos", equippedEmoji: "🪐" });
+const pa = await call(b, "GET", `/friends/${meA}`);
+ok(pa.profile.themes === 12 && pa.profile.equipped === "Cosmos" && typeof pa.stats.net === "number" && pa.lastSeen, "profil d'un ami (collection, thème, gains aux paris, vu récemment)");
+await call(b, "POST", `/friends/${meA}/remove`);
+ok((await call(a, "GET", "/friends")).friends.length === 0, "ami retiré");
+
 console.log("Roulette");
 const r0 = await call(c, "POST", "/roulette/spin", { bets: [{ type: "red", amount: 151 }] });
 ok(r0.status === 400, "total > 150 refusé");

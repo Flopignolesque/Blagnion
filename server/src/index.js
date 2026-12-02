@@ -51,6 +51,10 @@ async function auth(req, env, now) {
   const user = await env.DB.prepare("SELECT * FROM users WHERE token_hash = ?").bind(hash).first();
   if (!user) throw new HttpError(401, "Compte inconnu");
   await rateLimit(env, "u:" + hash, now, 120, 60000);
+  // « Vu récemment » pour les amis (écrit au plus toutes les 5 minutes).
+  if (!user.last_seen || now - user.last_seen > 5 * 60000) {
+    await env.DB.prepare("UPDATE users SET last_seen = ? WHERE id = ?").bind(now, user.id).run();
+  }
   return user;
 }
 
@@ -359,6 +363,19 @@ async function wager(req, env, user, betId, now) {
  */
 async function settle(env, bet, result, now, knownAt = now) {
   const wagers = (await env.DB.prepare("SELECT * FROM wagers WHERE bet_id = ?").bind(bet.id).all()).results;
+  if (bet.kind !== "libre" && knownAt - bet.created < SNIPE_MS) {
+    // Pari créé alors que la note était (sans doute) déjà connue : annulé, tout le monde remboursé.
+    await batch(env, [
+      env.DB.prepare("UPDATE bets SET status = 'cancelled', result = ? WHERE id = ? AND status = 'open'").bind(String(result), bet.id),
+      env.DB.prepare(GUARD),
+      ...wagers.flatMap((w) => [
+        env.DB.prepare("UPDATE wagers SET payout = ? WHERE bet_id = ? AND user_id = ?").bind(w.stake, bet.id, w.user_id),
+        env.DB.prepare("UPDATE users SET balance = balance + ? WHERE id = ?").bind(w.stake, w.user_id),
+        ev(env, w.user_id, "bet_refund", { betId: bet.id, question: bet.question, stake: w.stake }, now),
+      ]),
+    ], "Pari déjà réglé");
+    return;
+  }
   const stmts = [
     env.DB.prepare("UPDATE bets SET status = 'resolved', result = ? WHERE id = ? AND status = 'open'").bind(String(result), bet.id),
     env.DB.prepare(GUARD),
@@ -438,12 +455,27 @@ async function resolveLibre(req, env, user, betId, now) {
   return { ok: true };
 }
 
-async function cancelBet(env, user, betId) {
+/** Annulation par le créateur (avant tout résultat) : tout le monde est remboursé, sauf sa propre mise. */
+async function cancelBet(env, user, betId, now) {
   const bet = await getBet(env, user, betId);
   if (bet.creator_id !== user.id) throw new HttpError(403, "Seul le créateur peut annuler");
-  const w = await env.DB.prepare("SELECT COUNT(*) AS c FROM wagers WHERE bet_id = ?").bind(bet.id).first();
-  if (w.c > 0) throw new HttpError(400, "Impossible : des joueurs ont déjà parié");
-  await env.DB.prepare("UPDATE bets SET status = 'cancelled' WHERE id = ? AND status = 'open'").bind(bet.id).run();
+  if (bet.status !== "open") throw new HttpError(400, "Ce pari est déjà terminé");
+  const reported = await env.DB.prepare("SELECT 1 FROM reports WHERE bet_id = ? LIMIT 1").bind(bet.id).first();
+  if (reported) throw new HttpError(400, "Le résultat est déjà arrivé : trop tard pour annuler");
+  const ws = (await env.DB.prepare("SELECT user_id, stake FROM wagers WHERE bet_id = ?").bind(bet.id).all()).results;
+  const stmts = [
+    env.DB.prepare("UPDATE bets SET status = 'cancelled' WHERE id = ? AND status = 'open'").bind(bet.id),
+    env.DB.prepare(GUARD),
+  ];
+  for (const w of ws) {
+    const own = w.user_id === user.id;
+    stmts.push(env.DB.prepare("UPDATE wagers SET payout = ? WHERE bet_id = ? AND user_id = ?").bind(own ? 0 : w.stake, bet.id, w.user_id));
+    if (!own) {
+      stmts.push(env.DB.prepare("UPDATE users SET balance = balance + ? WHERE id = ?").bind(w.stake, w.user_id));
+      stmts.push(ev(env, w.user_id, "bet_cancelled", { betId: bet.id, question: bet.question, stake: w.stake, by: user.pseudo }, now));
+    }
+  }
+  await batch(env, stmts, "Pari déjà terminé");
   return { ok: true };
 }
 
@@ -923,6 +955,90 @@ async function tradeAction(env, user, id, action, now) {
 }
 
 // =====================================================================
+// Amis
+// =====================================================================
+
+async function setProfile(req, env, user) {
+  const b = await body(req);
+  const n = (x, max) => Math.max(0, Math.min(max, Number.isInteger(Number(x)) ? Number(x) : 0));
+  const profile = {
+    themes: n(b.themes, 500),
+    themesTotal: n(b.themesTotal, 500),
+    secrets: n(b.secrets, 50),
+    equipped: String(b.equipped ?? "").slice(0, 40),
+    equippedEmoji: String(b.equippedEmoji ?? "").slice(0, 8),
+  };
+  await env.DB.prepare("UPDATE users SET profile = ? WHERE id = ?").bind(JSON.stringify(profile), user.id).run();
+  return { ok: true };
+}
+
+async function betStats(env, userId) {
+  const r = await env.DB.prepare(
+    "SELECT COUNT(*) AS n, SUM(CASE WHEN payout > stake THEN 1 ELSE 0 END) AS wins, COALESCE(SUM(payout - stake), 0) AS net FROM wagers WHERE user_id = ? AND payout IS NOT NULL",
+  ).bind(userId).first();
+  return { bets: r.n || 0, wins: r.wins || 0, net: r.net || 0 };
+}
+
+async function areFriends(env, a, b) {
+  return !!(await env.DB.prepare(
+    "SELECT 1 FROM friends WHERE status = 'accepted' AND ((user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?))",
+  ).bind(a, b, b, a).first());
+}
+
+async function friendRequest(req, env, user, now) {
+  const b = await body(req);
+  const to = await env.DB.prepare("SELECT id, pseudo FROM users WHERE pseudo = ?").bind(String(b.pseudo ?? "").trim()).first();
+  if (!to) throw new HttpError(404, "Joueur introuvable");
+  if (to.id === user.id) throw new HttpError(400, "Tu ne peux pas t'ajouter toi-même");
+  if (await areFriends(env, user.id, to.id)) return { ok: true, already: true };
+  // Si l'autre m'avait déjà demandé : on accepte directement.
+  const reverse = await env.DB.prepare("SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ? AND status = 'pending'").bind(to.id, user.id).first();
+  if (reverse) return friendAccept(env, user, to.id, now);
+  const r = await env.DB.prepare("INSERT OR IGNORE INTO friends(user_id, friend_id, status, created) VALUES(?, ?, 'pending', ?)").bind(user.id, to.id, now).run();
+  if (r.meta.changes) await ev(env, to.id, "friend_request", { from: user.pseudo }, now).run();
+  return { ok: true };
+}
+
+async function friendAccept(env, user, fromId, now) {
+  const r = await env.DB.prepare("UPDATE friends SET status = 'accepted' WHERE user_id = ? AND friend_id = ? AND status = 'pending'").bind(fromId, user.id).run();
+  if (!r.meta.changes) throw new HttpError(404, "Aucune demande de ce joueur");
+  await ev(env, fromId, "friend_accepted", { by: user.pseudo }, now).run();
+  return { ok: true };
+}
+
+async function friendRemove(env, user, otherId) {
+  await env.DB.prepare("DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)").bind(user.id, otherId, otherId, user.id).run();
+  return { ok: true };
+}
+
+function publicUser(u) {
+  return { id: u.id, pseudo: u.pseudo, balance: u.balance, lastSeen: u.last_seen ?? null, profile: u.profile ? JSON.parse(u.profile) : null };
+}
+
+async function friendsList(env, user) {
+  const rows = (await env.DB.prepare(
+    `SELECT u.*, f.status, f.user_id AS requester FROM friends f
+     JOIN users u ON u.id = CASE WHEN f.user_id = ? THEN f.friend_id ELSE f.user_id END
+     WHERE f.user_id = ? OR f.friend_id = ?`,
+  ).bind(user.id, user.id, user.id).all()).results;
+  const friends = rows.filter((r) => r.status === "accepted").map(publicUser);
+  const incoming = rows.filter((r) => r.status === "pending" && r.requester !== user.id).map((r) => ({ id: r.id, pseudo: r.pseudo }));
+  const outgoing = rows.filter((r) => r.status === "pending" && r.requester === user.id).map((r) => ({ id: r.id, pseudo: r.pseudo }));
+  // Classement entre amis (toi compris), en direct.
+  const board = [...friends.map((f) => ({ pseudo: f.pseudo, balance: f.balance })), { pseudo: user.pseudo, balance: user.balance }]
+    .sort((a, b) => b.balance - a.balance)
+    .map((x, i) => ({ rank: i + 1, ...x }));
+  return { friends, incoming, outgoing, board };
+}
+
+async function friendProfile(env, user, id) {
+  if (id !== user.id && !(await areFriends(env, user.id, id))) throw new HttpError(403, "Vous n'êtes pas amis");
+  const u = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
+  if (!u) throw new HttpError(404, "Joueur introuvable");
+  return { ...publicUser(u), stats: await betStats(env, id) };
+}
+
+// =====================================================================
 // Classement quotidien (instantané à minuit, heure de Paris)
 // =====================================================================
 
@@ -1005,7 +1121,7 @@ async function route(req, env) {
   if ((g = p.match(/^\/bets\/(\d+)\/wager$/)) && m === "POST") return wager(req, env, user, Number(g[1]), now);
   if ((g = p.match(/^\/bets\/(\d+)\/report$/)) && m === "POST") return report(req, env, user, Number(g[1]), now);
   if ((g = p.match(/^\/bets\/(\d+)\/resolve$/)) && m === "POST") return resolveLibre(req, env, user, Number(g[1]), now);
-  if ((g = p.match(/^\/bets\/(\d+)\/cancel$/)) && m === "POST") return cancelBet(env, user, Number(g[1]));
+  if ((g = p.match(/^\/bets\/(\d+)\/cancel$/)) && m === "POST") return cancelBet(env, user, Number(g[1]), now);
 
   if (p === "/roulette/spin" && m === "POST") return roulette(req, env, user, now);
 
@@ -1025,6 +1141,12 @@ async function route(req, env) {
   if ((g = p.match(/^\/bj\/tables\/(\d+)\/(join|leave|bet|deal|hit|stand|double|next)$/)) && m === "POST")
     return tableAction(req, env, user, Number(g[1]), g[2], now);
 
+  if (p === "/me/profile" && m === "POST") return setProfile(req, env, user);
+  if (p === "/friends" && m === "GET") return friendsList(env, user);
+  if (p === "/friends/request" && m === "POST") return friendRequest(req, env, user, now);
+  if ((g = p.match(/^\/friends\/(\d+)\/accept$/)) && m === "POST") return friendAccept(env, user, Number(g[1]), now);
+  if ((g = p.match(/^\/friends\/(\d+)\/remove$/)) && m === "POST") return friendRemove(env, user, Number(g[1]));
+  if ((g = p.match(/^\/friends\/(\d+)$/)) && m === "GET") return friendProfile(env, user, Number(g[1]));
   if (p === "/shop/buy" && m === "POST") return buy(req, env, user, now);
   if (p === "/trades" && m === "POST") return proposeTrade(req, env, user, now);
   if (p === "/trades" && m === "GET") return listTrades(env, user);
