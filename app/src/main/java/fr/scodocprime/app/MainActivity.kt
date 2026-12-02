@@ -30,6 +30,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fr.scodocprime.app.ui.screenTexts
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import fr.scodocprime.app.data.Prefs
@@ -46,6 +48,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var vm: MainViewModel
     private lateinit var prefs: Prefs
     private var locked by mutableStateOf(false)
+    private var intro by mutableStateOf(false)
     private var authInProgress = false
     private var stoppedAt = 0L
 
@@ -55,7 +58,10 @@ class MainActivity : FragmentActivity() {
         Notifier.ensureChannels(this)
         prefs = Prefs(this)
         vm = ViewModelProvider(this)[MainViewModel::class.java]
-        if (savedInstanceState == null) locked = lockActive()
+        if (savedInstanceState == null) {
+            locked = lockActive()
+            intro = true
+        }
         applySecure(prefs.lockEnabled)
         handleIntent(intent)
 
@@ -86,6 +92,7 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
+                if (intro && !locked) fr.scodocprime.app.ui.IntroSplash { intro = false }
                 }
             }
         }
@@ -99,9 +106,15 @@ class MainActivity : FragmentActivity() {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Icons.Default.Lock, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(fr.scodocprime.app.ui.LocalAppTheme.current.emoji, fontSize = 56.sp)
             Spacer(Modifier.height(16.dp))
-            Text("ScoDoc Prime est verrouillé", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Icon(Icons.Default.Lock, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                with(fr.scodocprime.app.ui.LocalAppTheme.current) { this.screenTexts.lockTitle },
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
             Spacer(Modifier.height(24.dp))
             Button(onClick = { unlock() }) { Text("Déverrouiller") }
         }
@@ -134,6 +147,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Icône de l'appli assortie au thème : changée quand on quitte l'appli (évite une fermeture en pleine utilisation).
+        runCatching { fr.scodocprime.app.ui.IconAliases.apply(this, vm.activeTheme) }
         if (!authInProgress && !isChangingConfigurations) stoppedAt = SystemClock.elapsedRealtime()
     }
 
