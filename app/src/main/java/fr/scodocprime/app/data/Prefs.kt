@@ -119,6 +119,35 @@ class Prefs(context: Context) {
         get() = sp.getInt("pity", 0)
         set(v) = sp.edit { putInt("pity", v) }
 
+    // Mode en ligne (Scoins, paris, boutique)
+    var onlineToken: String?
+        get() = sp.getString("onlineToken", null)
+        set(v) = sp.edit { putString("onlineToken", v) }
+    var onlineMeCache: String?
+        get() = sp.getString("onlineMe", null)
+        set(v) = sp.edit { putString("onlineMe", v) }
+    /** Thèmes de la boutique possédés (copie locale de ce que dit le serveur). */
+    var shopOwned: Set<String>
+        get() = sp.getStringSet("shopOwned", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit { putStringSet("shopOwned", v) }
+    var lastEventId: Long
+        get() = sp.getLong("lastEventId", 0L)
+        set(v) = sp.edit { putLong("lastEventId", v) }
+    var selectedGroup: Long
+        get() = sp.getLong("selectedGroup", 0L)
+        set(v) = sp.edit { putLong("selectedGroup", v) }
+
+    // Contenu 18+ (option cachée) et sons
+    var nsfwEnabled: Boolean
+        get() = sp.getBoolean("nsfw", false)
+        set(v) = sp.edit { putBoolean("nsfw", v) }
+    var devOptions: Boolean
+        get() = sp.getBoolean("devOptions", false)
+        set(v) = sp.edit { putBoolean("devOptions", v) }
+    var soundsEnabled: Boolean
+        get() = sp.getBoolean("sounds", true)
+        set(v) = sp.edit { putBoolean("sounds", v) }
+
     // Identifiants chiffrés (Android Keystore)
     var credUser: String?
         get() = sp.getString("credUser", null)

@@ -30,7 +30,7 @@ import org.json.JSONObject
 import java.io.File
 
 enum class Screen { Login, Main }
-enum class Tab { Home, Notes, News, Absences }
+enum class Tab { Home, Notes, News, Absences, Paris }
 enum class SortMode(val label: String) { Code("Code"), Moyenne("Moyenne"), Recent("Dernière note") }
 
 sealed interface Route {
@@ -38,6 +38,12 @@ sealed interface Route {
     data class UeDetail(val code: String) : Route
     data object Settings : Route
     data object Collection : Route
+    data object Shop : Route
+    data class BetDetail(val id: Long) : Route
+    data object CreateBet : Route
+    data object Roulette : Route
+    data object Blackjack : Route
+    data class Table(val id: Long) : Route
 }
 
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -158,6 +164,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
 
     init {
+        Shop.showNsfw = prefs.nsfwEnabled
         loadCache()
         if (screen == Screen.Main) refresh()
         if (prefs.notifEnabled) NotesWorker.schedule(app, prefs.freqMinutes)
@@ -224,6 +231,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     prefs.cacheReleve(semId, json.toString())
                     val r = Parser.releve(json)
                     withContext(Dispatchers.IO) { Tracker.update(prefs, semId, r, seenByUser = true) }
+                    // Paris en ligne : envoie sa note / les stats de promo si un pari les attend.
+                    viewModelScope.launch { runCatching { fr.scodocprime.app.data.OnlineSync.reportFromReleve(prefs, r) } }
                     releve = r
                     repartitions.clear()
                 } else {
@@ -479,9 +488,38 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         prefs.theme = t; theme = t
     }
 
-    fun isOwned(id: String): Boolean = Themes.byId(id).rarity == null || (owned[id] ?: 0) > 0
+    // Boutique et option cachée 18+
+    var shopOwned by mutableStateOf(prefs.shopOwned)
+        private set
+    var nsfwEnabled by mutableStateOf(prefs.nsfwEnabled)
+        private set
+    var devOptions by mutableStateOf(prefs.devOptions)
+        private set
+
+    fun refreshShopOwned() {
+        shopOwned = prefs.shopOwned
+    }
+
+    fun unlockDevOptions() {
+        prefs.devOptions = true
+        devOptions = true
+    }
+
+    fun setNsfw(enabled: Boolean) {
+        prefs.nsfwEnabled = enabled
+        nsfwEnabled = enabled
+        Shop.showNsfw = enabled
+        if (!enabled && Themes.byId(activeTheme).nsfw) equipTheme("auto")
+    }
+
+    fun isOwned(id: String): Boolean {
+        val t = Themes.byId(id)
+        if (t.nsfw && !nsfwEnabled) return false
+        return (t.rarity == null && t.shopPrice == null) || (owned[id] ?: 0) > 0 || id in shopOwned
+    }
 
     fun equipTheme(id: String) {
+        refreshShopOwned()
         if (!isOwned(id)) return
         prefs.activeTheme = id
         activeTheme = id

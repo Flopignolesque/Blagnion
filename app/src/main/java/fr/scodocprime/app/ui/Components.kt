@@ -202,6 +202,40 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
             }
         }
         Pill.Flower -> plain(cs.primaryContainer, cs.primary, "🌸 $txt", RoundedCornerShape(50))
+        Pill.Bevel -> Box(
+            Modifier.background(androidx.compose.ui.graphics.Color(0xFFC0C0C0))
+                .drawBehind {
+                    val w = 3f
+                    drawRect(androidx.compose.ui.graphics.Color.White, size = androidx.compose.ui.geometry.Size(size.width, w))
+                    drawRect(androidx.compose.ui.graphics.Color.White, size = androidx.compose.ui.geometry.Size(w, size.height))
+                    drawRect(androidx.compose.ui.graphics.Color(0xFF404040), topLeft = Offset(0f, size.height - w), size = androidx.compose.ui.geometry.Size(size.width, w))
+                    drawRect(androidx.compose.ui.graphics.Color(0xFF404040), topLeft = Offset(size.width - w, 0f), size = androidx.compose.ui.geometry.Size(w, size.height))
+                }
+                .padding(horizontal = padH, vertical = padV),
+            contentAlignment = Alignment.Center,
+        ) { Text(txt, color = if ((v ?: 0.0) < 10) androidx.compose.ui.graphics.Color(0xFF800000) else androidx.compose.ui.graphics.Color.Black, fontWeight = FontWeight.Bold, fontSize = fs) }
+        Pill.PixelBox -> plain(cs.onSurface, cs.background.takeIf { it.alpha > 0f } ?: cs.surface, txt, RoundedCornerShape(0.dp),
+            androidx.compose.foundation.BorderStroke(2.dp, cs.onSurface))
+        Pill.Bubble -> {
+            val d = if (big) 62.dp else 46.dp
+            Box(
+                Modifier.size(d).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(c.copy(alpha = 0.15f), c.copy(alpha = 0.45f))))
+                    .border(1.5.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text(txt, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Black, fontSize = if (big) 18.sp else 13.sp) }
+        }
+        Pill.Gold -> plain(androidx.compose.ui.graphics.Color.Black, cs.primary, txt, RoundedCornerShape(2.dp),
+            androidx.compose.foundation.BorderStroke(1.5.dp, cs.primary))
+        Pill.Holo -> Box(
+            Modifier.clip(RoundedCornerShape(50))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                    androidx.compose.ui.graphics.Color(0xFFFFC2F0), androidx.compose.ui.graphics.Color(0xFFB2FFF2),
+                    androidx.compose.ui.graphics.Color(0xFFE0E0FF), androidx.compose.ui.graphics.Color(0xFFFFF5B2),
+                )))
+                .padding(horizontal = padH, vertical = padV),
+            contentAlignment = Alignment.Center,
+        ) { Text(txt, color = androidx.compose.ui.graphics.Color(0xFF1A1A2E), fontWeight = FontWeight.Black, fontSize = fs) }
         Pill.Glitch -> Box(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
             Text(txt, color = androidx.compose.ui.graphics.Color(0xCCFF2BD6), fontSize = fs, fontWeight = FontWeight.Black,
                 modifier = Modifier.offset(x = (-2).dp, y = 1.dp))

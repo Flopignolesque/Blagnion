@@ -30,18 +30,19 @@ enum class Rarity(val label: String, val prob: Double, val testProb: Double, val
 }
 
 /** Style de la pastille qui affiche une note. */
-enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower, Glitch }
+enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower, Glitch, Bevel, PixelBox, Bubble, Gold, Holo }
 
 /** Forme / bordure des cartes. */
 enum class CardKind { Rounded, Square, Paper, Strong, Neon, Ticket, Pillow, Term }
 
 /** Fond animé ou décoré derrière l'appli. */
-enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch }
+enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch, PixelGrid, Aurora, Vapor, Cosmos, Aquarium, Marble, Holo, Hearts, Steam, Footprints }
 
 /** Tous les textes que le thème peut réécrire. */
 class Vocab(
     val appTitle: String = "ScoDoc Prime",
     val tabs: List<String> = listOf("Accueil", "Notes", "Nouveautés", "Absences"),
+    val parisTab: String = "Paris",
     val moyenne: String = "Moyenne générale",
     val rang: String = "Rang",
     val newBadge: String = "NOUVEAU",
@@ -77,6 +78,12 @@ class ThemeSpec(
     val deco: Deco = Deco.None,
     val vocab: Vocab = Vocab(),
     val upsideDown: Boolean = false,
+    /** Thème de la boutique (jamais dans le gacha) : prix en Scoins. */
+    val shopPrice: Int? = null,
+    /** Contenu 18+ : visible seulement si l'option cachée est activée. */
+    val nsfw: Boolean = false,
+    /** Fond = images importées par l'utilisateur depuis sa galerie (restent sur le téléphone). */
+    val userImages: Boolean = false,
     /** Couleurs de l'aperçu dans la collection. */
     val preview: List<Color>,
 )
@@ -93,6 +100,7 @@ private val TYPEWRITER = FontFamily(Font(R.font.special_elite))
 private val AUDIOWIDE = FontFamily(Font(R.font.audiowide))
 private val BEBAS = FontFamily(Font(R.font.bebas_neue))
 private val LIMELIGHT = FontFamily(Font(R.font.limelight))
+private val PRESS = FontFamily(Font(R.font.press_start))
 
 private fun f(d: Double?) = d?.let { fmt(it) } ?: "?"
 
@@ -641,11 +649,298 @@ object Themes {
                 notifText = { d, v -> "$d : $v/20 [données corrompues… ou pas]" },
             ),
         ),
+
+        // ================= Boutique (exclusifs, achetables en Scoins) =================
+        ThemeSpec(
+            id = "bureau98", name = "Bureau 98", emoji = "🖥️", rarity = Rarity.EPIQUE, shopPrice = 150,
+            description = "Voulez-vous vraiment afficher vos notes ?",
+            light = lightS(
+                bg = 0xFF008080, surface = 0xFFC0C0C0, primary = 0xFF000080, onPrimary = 0xFFFFFFFF,
+                tertiary = 0xFF1084D0, onSurface = 0xFF000000, onVariant = 0xFF333333,
+                container = 0xFFC0C0C0, outline = 0xFF808080, primaryContainer = 0xFFDFDFDF,
+            ),
+            force = false, pill = Pill.Bevel, card = CardKind.Strong,
+            preview = listOf(Color(0xFF008080), Color(0xFF000080), Color(0xFFC0C0C0)),
+            vocab = Vocab(
+                appTitle = "ScoDoc Prime.exe", tabs = listOf("Poste de travail", "Mes documents", "Messagerie", "Corbeille"),
+                parisTab = "Démineur", moyenne = "Propriétés de la moyenne", rang = "Rang (lecture seule)", newBadge = "NOUVEAU.TXT",
+                emptyNews = "Aucun nouvel élément. Cliquez sur OK pour continuer.",
+                offline = "Le réseau est introuvable. Réessayer / Annuler / Ignorer",
+                comment = { m ->
+                    when {
+                        m == null -> "Une erreur inattendue s'est produite."
+                        m >= 14 -> "L'opération s'est terminée avec succès. ✔"
+                        m >= 10 -> "Installation terminée. Redémarrage conseillé."
+                        else -> "Ce programme va être fermé car il a effectué une opération non conforme."
+                    }
+                },
+                notifTitle = { c, _ -> "📨 Nouveau message : $c" },
+                notifText = { d, v -> "$d.doc — $v/20 (1 pièce jointe)" },
+            ),
+        ),
+        ThemeSpec(
+            id = "pixel", name = "Pixel console", emoji = "🕹️", rarity = Rarity.EPIQUE, shopPrice = 150,
+            description = "4 nuances de vert, 8 bits de nostalgie",
+            light = lightS(
+                bg = 0xFF9BBC0F, surface = 0xFF8BAC0F, primary = 0xFF0F380F, onPrimary = 0xFF9BBC0F,
+                tertiary = 0xFF306230, onSurface = 0xFF0F380F, onVariant = 0xFF306230,
+                container = 0xFF8BAC0F, outline = 0xFF0F380F, primaryContainer = 0xFF8BAC0F,
+            ),
+            force = false, bodyFont = PRESS, titleFont = PRESS, fontScale = 0.72f,
+            pill = Pill.PixelBox, card = CardKind.Strong, deco = Deco.PixelGrid,
+            preview = listOf(Color(0xFF9BBC0F), Color(0xFF0F380F)),
+            vocab = Vocab(
+                appTitle = "SCODOC QUEST", tabs = listOf("MONDE 1", "INVENTAIRE", "QUÊTES", "PIÈGES"), parisTab = "ARCADE",
+                moyenne = "POINTS DE VIE", rang = "HIGH SCORE", newBadge = "1UP",
+                emptyNews = "AUCUNE QUÊTE. APPUIE SUR START.", offline = "NO SIGNAL — INSERT COIN",
+                comment = { m ->
+                    when {
+                        m == null -> "PRESS START"
+                        m >= 14 -> "★ NIVEAU TERMINÉ ★"
+                        m >= 10 -> "CHECKPOINT ATTEINT"
+                        else -> "GAME OVER — CONTINUE ? 9…8…7…"
+                    }
+                },
+                notifTitle = { c, _ -> "★ OBJET OBTENU : $c ★" },
+                notifText = { d, v -> "$d : $v/20 PTS" },
+            ),
+        ),
+        ThemeSpec(
+            id = "aurore", name = "Aurore boréale", emoji = "🌌", rarity = Rarity.EPIQUE, shopPrice = 150,
+            description = "Des rubans de lumière dansent au-dessus de tes notes",
+            dark = darkS(
+                bg = 0xFF050B1A, surface = 0xCC0B1630, primary = 0xFF5CFFC8, onPrimary = 0xFF002B1F,
+                tertiary = 0xFFB18CFF, onSurface = 0xFFE6F7FF, onVariant = 0xFF9FB7D6,
+                container = 0xCC10203D, outline = 0xFF3A5F8F, secondary = 0xFF6EC8FF,
+            ),
+            force = true, pill = Pill.Neon, card = CardKind.Neon, deco = Deco.Aurora,
+            preview = listOf(Color(0xFF050B1A), Color(0xFF5CFFC8), Color(0xFFB18CFF)),
+            vocab = Vocab(
+                appTitle = "ScoDoc Prime", tabs = listOf("Ciel", "Étoiles", "Lueurs", "Nuits blanches"), parisTab = "Paris",
+                moyenne = "Moyenne sous les étoiles", rang = "Constellation", newBadge = "LUEUR",
+                comment = { m ->
+                    when {
+                        m == null -> "Le ciel est couvert ce soir."
+                        m >= 14 -> "Une aurore rare illumine ton semestre."
+                        m >= 10 -> "Ciel dégagé, quelques lueurs à l'horizon."
+                        else -> "Nuit polaire… le jour finira par revenir."
+                    }
+                },
+            ),
+        ),
+        ThemeSpec(
+            id = "vaporwave", name = "Vaporwave", emoji = "🌴", rarity = Rarity.EPIQUE, shopPrice = 150,
+            description = "ＡＥＳＴＨＥＴＩＣ",
+            dark = darkS(
+                bg = 0xFF2B1055, surface = 0xCC3A1670, primary = 0xFFFF71CE, onPrimary = 0xFF2B1055,
+                tertiary = 0xFF01CDFE, onSurface = 0xFFFFFBFF, onVariant = 0xFFB967FF,
+                container = 0xCC40197A, outline = 0xFF05FFA1, secondary = 0xFFFFFB96,
+            ),
+            force = true, bodyFont = FontFamily.Monospace, titleFont = FontFamily.Monospace,
+            pill = Pill.Neon, card = CardKind.Neon, deco = Deco.Vapor,
+            preview = listOf(Color(0xFFFF71CE), Color(0xFF01CDFE), Color(0xFFB967FF)),
+            vocab = Vocab(
+                appTitle = "ＳＣＯＤＯＣ　ＰＲＩＭＥ", tabs = listOf("ＨＯＭＥ", "ＮＯＴＥＳ", "ＮＥＷＳ", "ＡＢＳ"), parisTab = "ＰＡＲＩＳ",
+                moyenne = "ｍｏｙｅｎｎｅ　ｇｅｎｅｒａｌｅ", rang = "ＲＡＮＧ", newBadge = "ＮＥＷ",
+                comment = { m ->
+                    when {
+                        m == null -> "ｎｏ　ｓｉｇｎａｌ"
+                        m >= 14 -> "ｅｓｔｈｅｔｉｑｕｅ　ｐａｒｆａｉｔｅ　🌴"
+                        m >= 10 -> "ｃｈｉｌｌ　ｖｉｂｅｓ　ｏｎｌｙ"
+                        else -> "ｓａｄ　ｂｏｉ　ｈｏｕｒｓ"
+                    }
+                },
+            ),
+        ),
+        ThemeSpec(
+            id = "cosmos", name = "Cosmos", emoji = "🪐", rarity = Rarity.LEGENDAIRE, shopPrice = 400,
+            description = "Tes UE en orbite autour de ta moyenne",
+            dark = darkS(
+                bg = 0xFF02030A, surface = 0xCC0C1022, primary = 0xFF9DB4FF, onPrimary = 0xFF07103A,
+                tertiary = 0xFFFFB86B, onSurface = 0xFFEEF1FF, onVariant = 0xFF9AA3C7,
+                container = 0xCC131A36, outline = 0xFF39426B, secondary = 0xFFFF7EB6,
+            ),
+            force = true, titleFont = AUDIOWIDE, pill = Pill.Emoji, pillEmojis = Triple("🌟", "🪐", "☄️"),
+            card = CardKind.Neon, deco = Deco.Cosmos,
+            preview = listOf(Color(0xFF02030A), Color(0xFF9DB4FF), Color(0xFFFFB86B)),
+            vocab = Vocab(
+                appTitle = "Station ScoDoc", tabs = listOf("Orbite", "Planètes", "Signaux", "Trous noirs"), parisTab = "Paris",
+                moyenne = "Masse de la moyenne", rang = "Position dans la galaxie", newBadge = "SIGNAL",
+                emptyNews = "Silence radio dans la galaxie.", offline = "Perte de contact avec la Terre",
+                comment = { m ->
+                    when {
+                        m == null -> "Houston, on a un problème."
+                        m >= 14 -> "Vitesse de libération atteinte 🚀"
+                        m >= 10 -> "Orbite stable autour de la validation."
+                        else -> "Attiré par le trou noir du rattrapage…"
+                    }
+                },
+                notifTitle = { c, _ -> "📡 Signal reçu de $c" },
+                notifText = { d, v -> "$d : $v/20 (transmission terminée)" },
+            ),
+        ),
+        ThemeSpec(
+            id = "aquarium", name = "Aquarium", emoji = "🐠", rarity = Rarity.LEGENDAIRE, shopPrice = 400,
+            description = "Poissons, bulles et notes qui flottent",
+            dark = darkS(
+                bg = 0xFF012A4A, surface = 0xCC013A63, primary = 0xFF7FDBFF, onPrimary = 0xFF00243D,
+                tertiary = 0xFFFF9F5A, onSurface = 0xFFE8F8FF, onVariant = 0xFFA6D8F0,
+                container = 0xCC01497C, outline = 0xFF2A7FB0, secondary = 0xFFFFD166,
+            ),
+            force = true, pill = Pill.Bubble, card = CardKind.Pillow, deco = Deco.Aquarium,
+            preview = listOf(Color(0xFF012A4A), Color(0xFF7FDBFF), Color(0xFFFF9F5A)),
+            vocab = Vocab(
+                appTitle = "ScoDoc Aquarium", tabs = listOf("Récif", "Bancs", "Bulles", "Abysses"), parisTab = "Pêche",
+                moyenne = "Profondeur moyenne", rang = "Taille du poisson", newBadge = "BLOUP",
+                emptyNews = "Rien ne mord pour l'instant 🎣", offline = "Le filtre de l'aquarium est débranché",
+                comment = { m ->
+                    when {
+                        m == null -> "Bloup ?"
+                        m >= 14 -> "Gros poisson ! 🐋"
+                        m >= 10 -> "Ça nage tranquillement 🐟"
+                        else -> "On touche le fond… 🦀"
+                    }
+                },
+                notifTitle = { c, _ -> "🫧 Une bulle remonte : $c" },
+                notifText = { d, v -> "$d : $v/20" },
+            ),
+        ),
+        ThemeSpec(
+            id = "noiror", name = "Noir & or", emoji = "🖤", rarity = Rarity.LEGENDAIRE, shopPrice = 400,
+            description = "Marbre noir et filets d'or",
+            dark = darkS(
+                bg = 0xFF0A0A0A, surface = 0xE6121212, primary = 0xFFD4AF37, onPrimary = 0xFF1A1300,
+                tertiary = 0xFFF5E6B3, onSurface = 0xFFF5F0E1, onVariant = 0xFFBFAF7F,
+                container = 0xE6171717, outline = 0xFFD4AF37, secondary = 0xFFB8860B,
+            ),
+            force = true, titleFont = LIMELIGHT, bodyFont = OLD_STANDARD,
+            pill = Pill.Gold, card = CardKind.Ticket, deco = Deco.Marble,
+            preview = listOf(Color(0xFF0A0A0A), Color(0xFFD4AF37)),
+            vocab = Vocab(
+                appTitle = "ScoDoc Privé", tabs = listOf("Salon", "Collection", "Courrier", "Absences"), parisTab = "Salon privé",
+                moyenne = "Cote de la moyenne", rang = "Rang du cercle", newBadge = "EXCLUSIF",
+                emptyNews = "Aucune correspondance, Monsieur ou Madame.", offline = "Le majordome n'a pas pu joindre le serveur",
+                comment = { m ->
+                    when {
+                        m == null -> "Le dossier est en cours d'expertise."
+                        m >= 14 -> "Une performance digne des grandes maisons."
+                        m >= 10 -> "Respectable. Le cercle approuve."
+                        else -> "Une petite baisse de valeur. Rien d'irréversible."
+                    }
+                },
+            ),
+        ),
+        ThemeSpec(
+            id = "hologramme", name = "Hologramme", emoji = "💿", rarity = Rarity.LEGENDAIRE, shopPrice = 400,
+            description = "Irisé, il change de couleur quand tu inclines ton téléphone",
+            dark = darkS(
+                bg = 0xFF0D0D14, surface = 0xB31A1A26, primary = 0xFFE0E0FF, onPrimary = 0xFF101020,
+                tertiary = 0xFFFFC2F0, onSurface = 0xFFFFFFFF, onVariant = 0xFFC9C9E6,
+                container = 0xB3202030, outline = 0xFFE0E0FF, secondary = 0xFFB2FFF2,
+            ),
+            force = true, pill = Pill.Holo, card = CardKind.Neon, deco = Deco.Holo,
+            preview = listOf(Color(0xFFFFC2F0), Color(0xFFB2FFF2), Color(0xFFE0E0FF)),
+            vocab = Vocab(
+                appTitle = "ScoDoc Prime ✧", newBadge = "✧ NEW",
+                comment = { m ->
+                    when {
+                        m == null -> "Projection en cours…"
+                        m >= 14 -> "✧ Éclat maximal ✧"
+                        m >= 10 -> "Reflets stables"
+                        else -> "Signal holographique faible"
+                    }
+                },
+            ),
+        ),
+
+        // ================= Boutique 18+ (option cachée, images importées par l'utilisateur) =================
+        ThemeSpec(
+            id = "hentai", name = "Hentai", emoji = "💕", rarity = Rarity.LEGENDAIRE, shopPrice = 400, nsfw = true, userImages = true,
+            description = "Senpai… ne regarde pas mes notes comme ça~",
+            dark = darkS(
+                bg = 0xFF1A0614, surface = 0xB32A0B22, primary = 0xFFFF5FA2, onPrimary = 0xFF3A0020,
+                tertiary = 0xFFB86BFF, onSurface = 0xFFFFE6F2, onVariant = 0xFFF2A6CC,
+                container = 0xB33A1030, outline = 0xFFFF5FA2, secondary = 0xFFB86BFF,
+            ),
+            force = true, bodyFont = FontFamily.Cursive, titleFont = FontFamily.Cursive,
+            pill = Pill.Emoji, pillEmojis = Triple("💕", "😳", "💔"), card = CardKind.Pillow, deco = Deco.Hearts,
+            preview = listOf(Color(0xFFFF5FA2), Color(0xFFB86BFF)),
+            vocab = Vocab(
+                appTitle = "ScoDoc-senpai~", tabs = listOf("Ma chambre", "Mes secrets", "Mots doux", "Fugues"), parisTab = "Jeux interdits",
+                moyenne = "Ta moyenne… elle est si grande~ (⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)", rang = "Rang dans mon cœur", newBadge = "KYAAA~",
+                emptyNews = "Pas encore de note… je t'attends, senpai~", offline = "Le réseau me fuit… comme toi, senpai (｡•́︿•̀｡)",
+                comment = { m ->
+                    when {
+                        m == null -> "N-ne me fixe pas comme ça… (〃▽〃)"
+                        m >= 14 -> "S-sugoi… tu m'impressionnes tellement, senpai~ 💕"
+                        m >= 10 -> "Hmm~ pas mal… mais je sais que tu peux aller plus loin 😳"
+                        else -> "Baka ! Tu vas devoir te faire pardonner… 💔"
+                    }
+                },
+                notifTitle = { c, _ -> "💕 Senpai, une note t'attend en $c…" },
+                notifText = { d, v -> "$d : $v/20… viens voir vite~" },
+            ),
+        ),
+        ThemeSpec(
+            id = "armpit", name = "Armpit", emoji = "💦", rarity = Rarity.LEGENDAIRE, shopPrice = 400, nsfw = true, userImages = true,
+            description = "Pour les connaisseurs des creux bien chauds",
+            dark = darkS(
+                bg = 0xFF1C1512, surface = 0xB32A201B, primary = 0xFFFFB38A, onPrimary = 0xFF3A1A08,
+                tertiary = 0xFF9FD8FF, onSurface = 0xFFFFEFE6, onVariant = 0xFFE6C3B0,
+                container = 0xB3352820, outline = 0xFFFFB38A, secondary = 0xFF9FD8FF,
+            ),
+            force = true, pill = Pill.Emoji, pillEmojis = Triple("💦", "🧼", "🥵"), card = CardKind.Pillow, deco = Deco.Steam,
+            preview = listOf(Color(0xFFFFB38A), Color(0xFF9FD8FF)),
+            vocab = Vocab(
+                appTitle = "ScoDoc Moite", tabs = listOf("L'aisselle", "Les creux", "Les effluves", "Le déo oublié"), parisTab = "Paris humides",
+                moyenne = "Taux de transpiration académique", rang = "Classement des aisselles", newBadge = "TOUT CHAUD",
+                emptyNews = "Rien de neuf… lève un peu le bras ?", offline = "Pas de réseau, juste une légère moiteur",
+                comment = { m ->
+                    when {
+                        m == null -> "Bras levés, on attend les résultats…"
+                        m >= 14 -> "Cette note mérite qu'on lève les bras bien haut 🥵"
+                        m >= 10 -> "Une moyenne tiède et légèrement humide 💦"
+                        else -> "Ça sent le stress… et le rattrapage 🧼"
+                    }
+                },
+                notifTitle = { _, _ -> "💦 Ça transpire : nouvelle note" },
+                notifText = { d, v -> "$d : $v/20… lève les bras pour fêter ça" },
+            ),
+        ),
+        ThemeSpec(
+            id = "feet", name = "Feet lover", emoji = "🦶", rarity = Rarity.LEGENDAIRE, shopPrice = 400, nsfw = true, userImages = true,
+            description = "Tes notes, aussi belles que des orteils vernis",
+            light = lightS(
+                bg = 0xFFFFF0EC, surface = 0xB3FFF8F5, primary = 0xFFD9627A, onPrimary = 0xFFFFFFFF,
+                tertiary = 0xFFB07A5A, onSurface = 0xFF4A2A2E, onVariant = 0xFF8A5A62,
+                container = 0xB3FFE6E0, outline = 0xFFE9A3AF, primaryContainer = 0xFFFFDDE3,
+            ),
+            force = false, bodyFont = FontFamily.Serif, titleFont = FontFamily.Serif,
+            pill = Pill.Emoji, pillEmojis = Triple("👣", "🦶", "🧦"), card = CardKind.Pillow, deco = Deco.Footprints,
+            preview = listOf(Color(0xFFFFF0EC), Color(0xFFD9627A)),
+            vocab = Vocab(
+                appTitle = "ScoDoc Petons", tabs = listOf("Les petons", "Les orteils", "Les traces", "Pieds nus"), parisTab = "Paris pieds nus",
+                moyenne = "Pointure de ta moyenne", rang = "Classement des voûtes plantaires", newBadge = "TOUT FRAIS",
+                emptyNews = "Aucune trace de pas pour l'instant 👣", offline = "Le réseau a pris ses jambes à son cou",
+                comment = { m ->
+                    when {
+                        m == null -> "On attend… en se massant les orteils."
+                        m >= 14 -> "Ce ${f(m)} est aussi beau que des orteils fraîchement vernis 🦶✨"
+                        m >= 10 -> "Une moyenne douce comme une voûte plantaire 👣"
+                        else -> "Aïe… ça sent la chaussette du rattrapage 🧦"
+                    }
+                },
+                notifTitle = { _, _ -> "👣 Une nouvelle trace de pas…" },
+                notifText = { d, v -> "$d : $v/20, à croquer jusqu'au bout des orteils" },
+            ),
+        ),
     )
 
-    val gacha: List<ThemeSpec> = all.filter { it.rarity != null }
+    val gacha: List<ThemeSpec> = all.filter { it.rarity != null && it.shopPrice == null }
+    val shop: List<ThemeSpec> = all.filter { it.shopPrice != null }
     val baseThemes: List<ThemeSpec> = all.filter { it.rarity == null }
     private val byId = all.associateBy { it.id }
 
     fun byId(id: String?): ThemeSpec = byId[id] ?: all.first()
+    fun byIdOrNull(id: String?): ThemeSpec? = byId[id]
 }
