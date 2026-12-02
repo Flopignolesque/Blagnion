@@ -822,7 +822,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "cosmos", name = "Cosmos", emoji = "🪐", rarity = Rarity.LEGENDAIRE, shopPrice = 400,
-            description = "Tes UE en orbite autour de ta moyenne",
+            description = "Tes UE en orbite autour de ta moyenne · ton doigt courbe l'espace, un tap = supernova",
             dark = darkS(
                 bg = 0xFF02030A, surface = 0xCC0C1022, primary = 0xFF9DB4FF, onPrimary = 0xFF07103A,
                 tertiary = 0xFFFFB86B, onSurface = 0xFFEEF1FF, onVariant = 0xFF9AA3C7,
@@ -849,7 +849,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "aquarium", name = "Aquarium", emoji = "🐠", rarity = Rarity.LEGENDAIRE, shopPrice = 400,
-            description = "Poissons, bulles et notes qui flottent",
+            description = "Des poissons qui fuient ton doigt · tape pour les nourrir",
             dark = darkS(
                 bg = 0xFF012A4A, surface = 0xCC013A63, primary = 0xFF7FDBFF, onPrimary = 0xFF00243D,
                 tertiary = 0xFFFF9F5A, onSurface = 0xFFE8F8FF, onVariant = 0xFFA6D8F0,
@@ -875,7 +875,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "noiror", name = "Noir & or", emoji = "🖤", rarity = Rarity.LEGENDAIRE, shopPrice = 400,
-            description = "Marbre noir et filets d'or",
+            description = "Marbre noir, Art déco et poussière d'or qui suit ton doigt",
             dark = darkS(
                 bg = 0xFF0A0A0A, surface = 0xE6121212, primary = 0xFFD4AF37, onPrimary = 0xFF1A1300,
                 tertiary = 0xFFF5E6B3, onSurface = 0xFFF5F0E1, onVariant = 0xFFBFAF7F,
@@ -900,7 +900,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "hologramme", name = "Hologramme", emoji = "💿", rarity = Rarity.LEGENDAIRE, shopPrice = 400,
-            description = "Irisé, il change de couleur quand tu inclines ton téléphone",
+            description = "Chaque carte devient une carte holo : le reflet suit ton doigt, la moyenne pivote en 3D",
             dark = darkS(
                 bg = 0xFF0D0D14, surface = 0xB31A1A26, primary = 0xFFE0E0FF, onPrimary = 0xFF101020,
                 tertiary = 0xFFFFC2F0, onSurface = 0xFFFFFFFF, onVariant = 0xFFC9C9E6,

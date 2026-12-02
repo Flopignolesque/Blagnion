@@ -158,8 +158,10 @@ fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {
     Box(
         Modifier
             .fillMaxWidth()
+            .then(if (spec.legendary) legendHeaderModifier(spec.id) else Modifier)
             .graphicsLayer { rotationZ = wobble },
     ) {
+        if (spec.legendary) LegendHeaderBackdrop(spec.id, r, Modifier.matchParentSize())
         if (kawaii) Sparkles(Modifier.matchParentSize())
         val portraitMod = Modifier.align(Alignment.TopEnd).padding(12.dp).width(96.dp).height(128.dp)
             .graphicsLayer { rotationZ = 4f - wobble * 3 }
@@ -183,10 +185,12 @@ fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {
                     .graphicsLayer { scaleX = scale; scaleY = scale }
                     .clickable(interactionSource = null, indication = null) { pressed++; onMoyenneTap() },
             ) {
+                val moyBrush = if (spec.legendary) legendMoyenneBrush(spec.id) else null
+                val moyStyle = st(androidx.compose.ui.text.TextStyle(color = big, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 60.sp,
+                    fontFamily = MaterialTheme.typography.displaySmall.fontFamily))
                 AnimatedMoyenne(
                     r.moyenne?.value,
-                    st(androidx.compose.ui.text.TextStyle(color = big, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 60.sp,
-                        fontFamily = MaterialTheme.typography.displaySmall.fontFamily)),
+                    if (moyBrush != null) moyStyle.copy(brush = moyBrush) else moyStyle,
                 )
                 Text(" /20", color = soft, fontSize = 20.sp, style = st(MaterialTheme.typography.bodyLarge), modifier = Modifier.padding(bottom = 8.dp))
             }
