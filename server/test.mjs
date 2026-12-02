@@ -82,6 +82,8 @@ ok((await call(c, "POST", `/bets/${bet1.bet.id}/wager`, { prediction: 13, stake:
 const w3 = await call(b, "POST", `/bets/${bet3.bet.id}/wager`, { prediction: 1, stake: 10 });
 ok(Math.abs(w3.bet.mine.odds - 3.15) < 0.01, "pari libre à 3 choix : cote 1,05 × 3 = 3,15");
 
+ok((await call(c, "POST", `/bets/${bet2.bet.id}/wager`, { prediction: 11, stake: 5 })).bet, "mise de Chloé sur la stat de promo");
+NOW += 4 * H; // le résultat tombe 4 h plus tard
 console.log("Résolution");
 const pendB = await call(b, "GET", "/me/pending");
 ok(pendB.reports.some((r) => r.betId === bet1.bet.id), "Bob doit envoyer sa note (pari sur lui)");
@@ -101,6 +103,22 @@ await call(a, "POST", `/bets/${bet3.bet.id}/resolve`, { choice: 1 });
 ok((await call(b, "GET", `/bets/${bet3.bet.id}`)).mine.payout === Math.floor(10 * 3.15), "pari libre gagné");
 const evB = await call(b, "GET", "/me/events?since=0");
 ok(evB.events.some((e) => e.type === "bet_won"), "événement « pari gagné »");
+
+console.log("Anti-triche");
+await call(c, "POST", `/bets/${bet2.bet.id}/report`, { value: 11.2 });
+ok((await call(a, "GET", `/bets/${bet2.bet.id}`)).status === "open", "un seul rapport de stat de promo ne règle pas le pari");
+ok((await call(a, "POST", `/bets/${bet2.bet.id}/wager`, { prediction: 11.2, stake: 5 })).status === 400, "plus de mise une fois un résultat envoyé");
+await call(b, "POST", `/bets/${bet2.bet.id}/report`, { value: 15 });
+ok((await call(a, "GET", `/bets/${bet2.bet.id}`)).status === "open", "deux rapports différents : toujours en attente");
+await call(a, "POST", `/bets/${bet2.bet.id}/report`, { value: 11.2 });
+const r2 = await call(c, "GET", `/bets/${bet2.bet.id}`);
+ok(r2.status === "resolved" && r2.result === "11.2", "2 membres d'accord : pari promo réglé");
+const bet4 = await call(b, "POST", "/bets", { groupId: g.id, kind: "note", targetId: meA, evalId: "601", moduleCode: "S3.01", evalLabel: "Rendu", tolerance: 2, closesAt: NOW + 86400000 });
+const snipe = await call(c, "POST", `/bets/${bet4.bet.id}/wager`, { prediction: 8, stake: 10 });
+const balSnipe = (await call(c, "GET", "/me")).balance;
+NOW += 60 * 1000;
+await call(a, "POST", `/bets/${bet4.bet.id}/report`, { value: 8 });
+ok(snipe.bet && (await call(c, "GET", "/me")).balance === balSnipe + 10, "mise placée juste avant le résultat : remboursée, pas gagnée");
 
 console.log("Roulette");
 const r0 = await call(c, "POST", "/roulette/spin", { bets: [{ type: "red", amount: 151 }] });
