@@ -30,13 +30,13 @@ enum class Rarity(val label: String, val prob: Double, val testProb: Double, val
 }
 
 /** Style de la pastille qui affiche une note. */
-enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower }
+enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower, Glitch }
 
 /** Forme / bordure des cartes. */
 enum class CardKind { Rounded, Square, Paper, Strong, Neon, Ticket, Pillow, Term }
 
 /** Fond animé ou décoré derrière l'appli. */
-enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii }
+enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch }
 
 /** Tous les textes que le thème peut réécrire. */
 class Vocab(
@@ -614,18 +614,31 @@ object Themes {
             ),
         ),
         ThemeSpec(
-            id = "australie", name = "Australie", emoji = "🦘", rarity = Rarity.LEGENDAIRE, goofy = true,
-            description = "Toute l'appli à l'envers",
-            upsideDown = true,
-            preview = listOf(Color(0xFFFFCD00), Color(0xFF00843D)),
+            id = "glitch", name = "Glitch", emoji = "👾", rarity = Rarity.LEGENDAIRE, goofy = true,
+            description = "L'appli a l'air de bugger. Ou pas.",
+            dark = darkS(
+                bg = 0xFF07070B, surface = 0xFF101018, primary = 0xFFFF2BD6, onPrimary = 0xFF07070B,
+                tertiary = 0xFF00F0FF, onSurface = 0xFFF2F2F7, onVariant = 0xFF9EA3B5,
+                container = 0xE6141420, outline = 0xFF00F0FF, secondary = 0xFF00F0FF,
+            ),
+            force = true, bodyFont = FontFamily.Monospace, titleFont = FontFamily.Monospace,
+            pill = Pill.Glitch, card = CardKind.Neon, deco = Deco.Glitch,
+            preview = listOf(Color(0xFF07070B), Color(0xFFFF2BD6), Color(0xFF00F0FF)),
             vocab = Vocab(
-                appTitle = "ɐɯᴉɹd ɔopoɔS", tabs = listOf("Accueil 🙃", "Notes 🙃", "Nouveautés 🙃", "Absences 🙃"),
-                moyenne = "Moyenne (G'day mate)", rang = "Rang (vu d'en bas)", newBadge = "CRIKEY",
-                emptyNews = "Rien de neuf, no worries mate 🦘",
-                offline = "Un kangourou a mangé le câble",
-                comment = { _ -> "Tout va bien, c'est juste l'hémisphère sud 🦘" },
-                notifTitle = { _, _ -> "🦘 G'day ! Nouvelle note" },
-                notifText = { d, v -> "$d : $v/20, no worries mate" },
+                appTitle = "ScoD̷oc P̸rime", tabs = listOf("Accueil.exe", "N0tes", "Nouveaut€s", "Abs3nces"),
+                moyenne = "M0YENNE_GÉNÉRALE.dat", rang = "R4NG", newBadge = "NEW_ENTRY",
+                emptyNews = "ERREUR 404 : nouveautés introuvables",
+                offline = "ERREUR 418 : je suis une théière (pas de réseau)",
+                comment = { m ->
+                    when {
+                        m == null -> "NullPointerException : moyenne introuvable"
+                        m >= 14 -> "SYSTÈME STABLE ▓▓▓▓▓▓▓▓ 100 %"
+                        m >= 10 -> "S̷Y̸S̶T̵È̷M̶E̴ ̴O̷K̸ (probablement)"
+                        else -> "FATAL ERROR : semestre.corrupted"
+                    }
+                },
+                notifTitle = { c, _ -> "⚠ GLITCH DÉTECTÉ · $c" },
+                notifText = { d, v -> "$d : $v/20 [données corrompues… ou pas]" },
             ),
         ),
     )

@@ -80,7 +80,7 @@ class Prefs(context: Context) {
     // Collection de thèmes (tirages)
     /** Thème équipé. Migre l'ancienne palette au premier lancement. */
     var activeTheme: String
-        get() = sp.getString("activeTheme", null) ?: when (palette) {
+        get() = sp.getString("activeTheme", null)?.let { if (it == "australie") "glitch" else it } ?: when (palette) {
             99 -> "kawaii"
             1 -> "bleu"
             2 -> "violet"
@@ -98,6 +98,8 @@ class Prefs(context: Context) {
         if (s != null) {
             val o = JSONObject(s)
             o.keys().forEach { map[it] = o.optInt(it) }
+            // Le thème Australie a été remplacé par Glitch.
+            map.remove("australie")?.let { map["glitch"] = it }
         } else if (secretUnlocked) {
             map["kawaii"] = 1 // débloqué avec l'ancien système des 1000 clics
         }

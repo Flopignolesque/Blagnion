@@ -39,6 +39,7 @@ fun ThemeDecoration(deco: Deco, modifier: Modifier = Modifier.fillMaxSize()) {
         Deco.Casino -> CasinoCoins(modifier)
         Deco.Doily -> Doily(modifier)
         Deco.Kawaii -> KawaiiBackground(modifier)
+        Deco.Glitch -> GlitchNoise(modifier)
     }
 }
 
@@ -224,5 +225,35 @@ private fun Doily(modifier: Modifier) {
             y += step * 0.87f
             row++
         }
+    }
+}
+
+/** Glitch : lignes de balayage + barres colorées qui « buggent » par moments. */
+@Composable
+private fun GlitchNoise(modifier: Modifier) {
+    val p = phase(2400, "glitch")
+    Canvas(modifier) {
+        // Lignes de balayage façon vieil écran
+        var y = 0f
+        while (y < size.height) {
+            drawRect(Color(0x10FFFFFF), Offset(0f, y), Size(size.width, 1.5f))
+            y += 4f
+        }
+        // Une « crise » de glitch environ un tiers du temps
+        val frame = (p * 20).toInt()
+        val rnd = Random(frame * 7919)
+        if (rnd.nextFloat() < 0.35f) {
+            repeat(3 + rnd.nextInt(5)) {
+                val by = rnd.nextFloat() * size.height
+                val bh = 2f + rnd.nextFloat() * 18f
+                val bx = rnd.nextFloat() * size.width * 0.6f
+                val bw = size.width * (0.2f + rnd.nextFloat() * 0.7f)
+                val c = if (rnd.nextBoolean()) Color(0x55FF2BD6) else Color(0x5500F0FF)
+                drawRect(c, Offset(bx, by), Size(bw, bh))
+            }
+        }
+        // Bord légèrement teinté RVB
+        drawRect(Color(0x18FF2BD6), Offset(0f, 0f), Size(3f, size.height))
+        drawRect(Color(0x1800F0FF), Offset(size.width - 3f, 0f), Size(3f, size.height))
     }
 }
