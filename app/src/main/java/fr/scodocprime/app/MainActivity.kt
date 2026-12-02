@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.ui.screenTexts
+import fr.scodocprime.app.ui.legendary
+import fr.scodocprime.app.ui.trackTouches
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
@@ -71,16 +73,23 @@ class MainActivity : FragmentActivity() {
                 val nsfwActive = Themes.byId(themeId).nsfw
                 LaunchedEffect(vm.lockEnabled, nsfwActive) { applySecure(vm.lockEnabled || nsfwActive) }
                 val spec = fr.scodocprime.app.ui.LocalAppTheme.current
+                val touch = androidx.compose.runtime.remember { fr.scodocprime.app.ui.TouchState() }
+                val tilt = fr.scodocprime.app.ui.rememberTilt(spec.legendary && !locked)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fr.scodocprime.app.ui.LocalTouch provides touch,
+                    fr.scodocprime.app.ui.LocalTilt provides tilt,
+                ) {
                 // Fond du thème + décor animé, puis l'appli par-dessus (à l'envers pour « Australie »).
                 androidx.compose.foundation.layout.Box(
                     Modifier
                         .fillMaxSize()
                         .background(fr.scodocprime.app.ui.LocalRootBackground.current)
                         .graphicsLayer { rotationZ = if (spec.upsideDown && !locked) 180f else 0f },
+                        .then(if (spec.legendary) Modifier.trackTouches(touch) else Modifier),
                 ) {
                 if (!locked) {
                     if (spec.userImages) fr.scodocprime.app.ui.UserImagesBackground(spec.id, Modifier.fillMaxSize())
-                    fr.scodocprime.app.ui.ThemeDecoration(spec.deco)
+                    fr.scodocprime.app.ui.LegendDecor(if (spec.legendary) spec.id else "") { fr.scodocprime.app.ui.ThemeDecoration(spec.deco) }
                 }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (locked) {
@@ -94,6 +103,7 @@ class MainActivity : FragmentActivity() {
                 }
                 if (!locked) fr.scodocprime.app.ui.FireOverlay(vm.fireMult)
                 if (intro && !locked) fr.scodocprime.app.ui.IntroSplash { intro = false }
+                }
                 }
             }
         }

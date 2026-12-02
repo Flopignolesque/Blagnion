@@ -50,11 +50,15 @@ import kotlin.random.Random
 // Stylisation niveau 2 : transitions, moyenne animée, chargement, écrans
 // =====================================================================
 
-enum class Trans { Slide, Vertical, Zoom, Fade, Glitch }
+enum class Trans { Slide, Vertical, Zoom, Fade, Glitch, Warp, Bubble, Curtain, Prism }
 enum class MoyAnim { CountUp, Slot, Type }
 
 val ThemeSpec.transition: Trans
     get() = when (id) {
+        "cosmos" -> Trans.Warp
+        "aquarium" -> Trans.Bubble
+        "noiror" -> Trans.Curtain
+        "hologramme" -> Trans.Prism
         "glitch", "terminal", "arcenciel" -> Trans.Glitch
         "casino", "pixel", "bureau98", "sport" -> Trans.Vertical
         "cosmos", "aurore", "vaporwave", "synthwave", "hologramme", "divin", "neant", "aquarium" -> Trans.Zoom
@@ -101,6 +105,18 @@ fun AnimatedContentTransitionScope<*>.themedTransition(t: Trans, forward: Boolea
         Trans.Zoom -> (scaleIn(tween(380), initialScale = 0.85f) + fadeIn(tween(380))) togetherWith
             (scaleOut(tween(260), targetScale = 1.1f) + fadeOut(tween(260)))
         Trans.Fade -> fadeIn(tween(420)) togetherWith fadeOut(tween(300))
+        // Cosmos : saut en hyperespace (la page arrive du fond, l'ancienne file vers nous)
+        Trans.Warp -> (scaleIn(tween(480, easing = FastOutSlowInEasing), initialScale = 0.55f) + fadeIn(tween(420))) togetherWith
+            (scaleOut(tween(320), targetScale = 1.7f) + fadeOut(tween(260)))
+        // Aquarium : la page remonte comme une bulle, avec un petit rebond
+        Trans.Bubble -> (slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 260f)) { it / 2 } + fadeIn(tween(300))) togetherWith
+            (slideOutVertically(tween(260)) { -it / 4 } + fadeOut(tween(220)))
+        // Noir & or : fondu lent et feutré, la page se pose
+        Trans.Curtain -> (fadeIn(tween(520)) + scaleIn(tween(520, easing = FastOutSlowInEasing), initialScale = 1.05f)) togetherWith
+            (fadeOut(tween(320)) + scaleOut(tween(320), targetScale = 0.97f))
+        // Hologramme : la carte glisse et se rétracte comme un reflet
+        Trans.Prism -> (slideInHorizontally(tween(380, easing = FastOutSlowInEasing)) { it * dir / 2 } + scaleIn(tween(380), initialScale = 0.9f) + fadeIn(tween(300))) togetherWith
+            (slideOutHorizontally(tween(300)) { -it * dir / 2 } + scaleOut(tween(300), targetScale = 0.9f) + fadeOut(tween(240)))
         Trans.Glitch -> (fadeIn(tween(60)) + slideInHorizontally(tween(140)) { (it * 0.04f * dir).toInt() }) togetherWith fadeOut(tween(60))
     }
 }

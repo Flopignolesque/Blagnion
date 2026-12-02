@@ -92,7 +92,9 @@ fun AppCard(
     border: androidx.compose.foundation.BorderStroke? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    Card(modifier = modifier, colors = colors, border = border ?: themeBorder(), content = content)
+    val spec = LocalAppTheme.current
+    val fx = if (spec.legendary) legendCardModifier(spec.id) else Modifier
+    Card(modifier = modifier.then(fx), colors = colors, border = border ?: themeBorder(), content = content)
 }
 
 /**
