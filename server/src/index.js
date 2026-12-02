@@ -943,7 +943,7 @@ async function route(req, env) {
   const user = await auth(req, env, now);
 
   if (p === "/me" && m === "GET") return me(env, user, now);
-  if (p === "/me" && m === "PATCH") return patchMe(req, env, user, now);
+  if (p === "/me" && (m === "PATCH" || m === "POST")) return patchMe(req, env, user, now);
   if (p === "/daily" && m === "POST") return daily(env, user, now);
   if (p === "/me/pending" && m === "GET") return pending(env, user);
   if (p === "/me/events" && m === "GET") return events(env, user, Number(url.searchParams.get("since") || 0));

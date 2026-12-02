@@ -39,6 +39,7 @@ import fr.scodocprime.app.ui.LoginScreen
 import fr.scodocprime.app.ui.MainScreen
 import fr.scodocprime.app.ui.MainViewModel
 import fr.scodocprime.app.ui.Screen
+import fr.scodocprime.app.ui.Themes
 import fr.scodocprime.app.work.Notifier
 
 class MainActivity : FragmentActivity() {
@@ -59,8 +60,10 @@ class MainActivity : FragmentActivity() {
         handleIntent(intent)
 
         setContent {
-            AppTheme(vm.theme, vm.activeTheme) {
-                LaunchedEffect(vm.lockEnabled) { applySecure(vm.lockEnabled) }
+            val themeId = Themes.byId(vm.activeTheme).let { if (it.nsfw && !vm.nsfwEnabled) "auto" else it.id }
+            AppTheme(vm.theme, themeId) {
+                val nsfwActive = Themes.byId(themeId).nsfw
+                LaunchedEffect(vm.lockEnabled, nsfwActive) { applySecure(vm.lockEnabled || nsfwActive) }
                 val spec = fr.scodocprime.app.ui.LocalAppTheme.current
                 // Fond du thème + décor animé, puis l'appli par-dessus (à l'envers pour « Australie »).
                 androidx.compose.foundation.layout.Box(
@@ -69,7 +72,10 @@ class MainActivity : FragmentActivity() {
                         .background(fr.scodocprime.app.ui.LocalRootBackground.current)
                         .graphicsLayer { rotationZ = if (spec.upsideDown && !locked) 180f else 0f },
                 ) {
-                if (!locked) fr.scodocprime.app.ui.ThemeDecoration(spec.deco)
+                if (!locked) {
+                    if (spec.userImages) fr.scodocprime.app.ui.UserImagesBackground(spec.id, Modifier.fillMaxSize())
+                    fr.scodocprime.app.ui.ThemeDecoration(spec.deco)
+                }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (locked) {
                         LockScreen()

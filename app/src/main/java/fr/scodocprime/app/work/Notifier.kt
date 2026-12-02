@@ -22,6 +22,7 @@ import fr.scodocprime.app.ui.fmt
 object Notifier {
     private const val CHANNEL_NOTES = "notes"
     private const val CHANNEL_INFO = "info"
+    private const val CHANNEL_ONLINE = "paris"
     private const val ID_AUTH = 1
     private const val ID_SUMMARY = 2
     const val EXTRA_OPEN_NEWS = "open_news"
@@ -31,6 +32,11 @@ object Notifier {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_NOTES, "Nouvelles notes", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Prévient dès qu'une note apparaît sur ScoDoc"
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ONLINE, "Paris et casino", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Paris gagnés ou perdus, échanges, tables de blackjack"
             }
         )
         nm.createNotificationChannel(
@@ -106,5 +112,20 @@ object Notifier {
             .setContentIntent(openApp(ctx, false))
             .build()
         NotificationManagerCompat.from(ctx).notify(ID_AUTH, notif)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun notifyOnline(ctx: Context, id: Int, title: String, text: String) {
+        if (!canPost(ctx)) return
+        ensureChannels(ctx)
+        val notif = NotificationCompat.Builder(ctx, CHANNEL_ONLINE)
+            .setSmallIcon(R.drawable.ic_stat_note)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx, false))
+            .build()
+        NotificationManagerCompat.from(ctx).notify(100_000 + id, notif)
     }
 }

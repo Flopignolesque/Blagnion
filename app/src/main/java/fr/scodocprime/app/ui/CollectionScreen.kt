@@ -175,7 +175,10 @@ private fun StatsCard(vm: MainViewModel) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            Button(onClick = { vm.goHome() }, modifier = Modifier.fillMaxWidth()) { Text("🎰 Aller tirer") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { vm.goHome() }, modifier = Modifier.weight(1f)) { Text("🎰 Aller tirer") }
+                androidx.compose.material3.OutlinedButton(onClick = { vm.open(Route.Shop) }, modifier = Modifier.weight(1f)) { Text("🛍️ Boutique") }
+            }
         }
     }
 }

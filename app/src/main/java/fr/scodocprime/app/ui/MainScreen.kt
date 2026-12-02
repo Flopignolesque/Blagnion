@@ -43,6 +43,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +55,7 @@ import androidx.core.content.ContextCompat
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
+    val ovm: OnlineViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled)
 
@@ -60,10 +64,17 @@ fun MainScreen(vm: MainViewModel) {
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
         Route.Settings -> SettingsScreen(vm)
         Route.Collection -> CollectionScreen(vm)
-        null -> Tabs(vm)
+        Route.Shop -> ShopScreen(vm, ovm)
+        is Route.BetDetail -> BetDetailScreen(vm, ovm)
+        Route.CreateBet -> CreateBetScreen(vm, ovm)
+        Route.Roulette -> RouletteScreen(vm, ovm)
+        Route.Blackjack -> BlackjackScreen(vm, ovm)
+        is Route.Table -> TableScreen(vm, ovm, r.id)
+        null -> Tabs(vm, ovm)
     }
 
     vm.reveal?.let { RevealOverlay(it, vm) }
+    ovm.coinPop?.let { n -> CoinPop(n) { ovm.coinPop = null } }
 
     vm.askSaveCreds?.let { c ->
         AlertDialog(
@@ -83,12 +94,18 @@ fun MainScreen(vm: MainViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Tabs(vm: MainViewModel) {
+private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         vm.message?.let {
             snackbar.showSnackbar(it)
             vm.message = null
+        }
+    }
+    LaunchedEffect(ovm.toast) {
+        ovm.toast?.let {
+            snackbar.showSnackbar(it)
+            ovm.toast = null
         }
     }
     Scaffold(
@@ -102,6 +119,7 @@ private fun Tabs(vm: MainViewModel) {
                             Tab.Notes -> v.tabs[1]
                             Tab.News -> v.tabs[2]
                             Tab.Absences -> v.tabs[3]
+                            Tab.Paris -> v.parisTab
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -141,10 +159,19 @@ private fun Tabs(vm: MainViewModel) {
                     selected = vm.tab == Tab.Absences, onClick = { vm.tab = Tab.Absences },
                     icon = { Icon(Icons.Default.DateRange, null) }, label = { Text(tabs[3], maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
+                NavigationBarItem(
+                    selected = vm.tab == Tab.Paris, onClick = { vm.tab = Tab.Paris },
+                    icon = { Text("🎲", fontSize = 20.sp) },
+                    label = { Text(LocalAppTheme.current.vocab.parisTab, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
+        if (vm.tab == Tab.Paris) {
+            Box(Modifier.padding(pad).fillMaxSize()) { ParisTab(vm, ovm) }
+            return@Scaffold
+        }
         PullToRefreshBox(
             isRefreshing = vm.loading,
             onRefresh = { vm.refresh() },
@@ -162,6 +189,7 @@ private fun Tabs(vm: MainViewModel) {
                     Tab.Notes -> notesTab(vm)
                     Tab.News -> newsTab(vm)
                     Tab.Absences -> absencesTab(vm)
+                    Tab.Paris -> {}
                 }
             }
         }
@@ -192,5 +220,28 @@ private fun NotificationPermission(enabled: Boolean) {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+}
+
+/** « +10 🪙 » qui monte et disparaît (récompense quotidienne). */
+@Composable
+fun CoinPop(amount: Int, onDone: () -> Unit) {
+    val anim = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(amount) {
+        anim.animateTo(1f, androidx.compose.animation.core.tween(1800))
+        onDone()
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Text(
+            "+$amount 🪙",
+            fontSize = 44.sp, fontWeight = FontWeight.Black,
+            color = androidx.compose.ui.graphics.Color(0xFFFFC94A),
+            modifier = Modifier.graphicsLayer {
+                translationY = -220f * anim.value
+                alpha = 1f - anim.value * anim.value
+                scaleX = 0.8f + anim.value * 0.6f
+                scaleY = scaleX
+            },
+        )
     }
 }
