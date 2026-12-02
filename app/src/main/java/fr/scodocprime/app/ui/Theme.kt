@@ -56,22 +56,22 @@ private fun kawaiiScheme(dark: Boolean): ColorScheme = if (dark) {
         primary = Color(0xFFFF8CC6), onPrimary = Color(0xFF3D0024),
         primaryContainer = Color(0xFF6B1E4C), onPrimaryContainer = Color(0xFFFFD6EC),
         secondary = Color(0xFFC9A3FF), tertiary = Color(0xFF7FE7FF),
-        background = Color(0xFF2A0A20), onBackground = Color(0xFFFFE3F2),
-        surface = Color(0xFF34102A), onSurface = Color(0xFFFFE3F2),
-        surfaceVariant = Color(0xFF4A1A3C), onSurfaceVariant = Color(0xFFF5BFDD),
-        surfaceContainer = Color(0xFF3C1232), surfaceContainerHigh = Color(0xFF461840),
-        surfaceContainerHighest = Color(0xFF52204A), surfaceContainerLow = Color(0xFF34102A),
+        background = Color.Transparent, onBackground = Color(0xFFFFE3F2),
+        surface = Color(0xB834102A), onSurface = Color(0xFFFFE3F2),
+        surfaceVariant = Color(0xFF2A0A20), onSurfaceVariant = Color(0xFFF5BFDD),
+        surfaceContainer = Color(0xD93C1232), surfaceContainerHigh = Color(0xF0461840),
+        surfaceContainerHighest = Color(0xD952204A), surfaceContainerLow = Color(0xD934102A),
     )
 } else {
     lightColorScheme(
         primary = Color(0xFFFF2E93), onPrimary = Color.White,
         primaryContainer = Color(0xFFFFD6EC), onPrimaryContainer = Color(0xFF6B0039),
         secondary = Color(0xFF9B5DE5), tertiary = Color(0xFF00B7F0),
-        background = Color(0xFFFFF0F8), onBackground = Color(0xFF4A1030),
-        surface = Color(0xFFFFF5FB), onSurface = Color(0xFF4A1030),
+        background = Color.Transparent, onBackground = Color(0xFF4A1030),
+        surface = Color(0xB8FFF5FB), onSurface = Color(0xFF4A1030),
         surfaceVariant = Color(0xFFFFE0F0), onSurfaceVariant = Color(0xFF8A3A66),
-        surfaceContainer = Color(0xFFFFE6F3), surfaceContainerHigh = Color(0xFFFFDDEE),
-        surfaceContainerHighest = Color(0xFFFFD3E9), surfaceContainerLow = Color(0xFFFFEEF7),
+        surfaceContainer = Color(0xD9FFE6F3), surfaceContainerHigh = Color(0xF2FFDDEE),
+        surfaceContainerHighest = Color(0xD9FFD3E9), surfaceContainerLow = Color(0xD9FFEEF7),
     )
 }
 

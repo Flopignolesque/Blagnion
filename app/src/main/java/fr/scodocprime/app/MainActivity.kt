@@ -59,6 +59,10 @@ class MainActivity : FragmentActivity() {
         setContent {
             AppTheme(vm.theme, vm.palette) {
                 LaunchedEffect(vm.lockEnabled) { applySecure(vm.lockEnabled) }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                if (vm.palette == fr.scodocprime.app.ui.PALETTE_KAWAII && !locked) {
+                    fr.scodocprime.app.ui.KawaiiBackground(Modifier.fillMaxSize())
+                }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (locked) {
                         LockScreen()
@@ -68,6 +72,7 @@ class MainActivity : FragmentActivity() {
                             Screen.Main -> MainScreen(vm)
                         }
                     }
+                }
                 }
             }
         }

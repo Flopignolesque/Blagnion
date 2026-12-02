@@ -155,13 +155,14 @@ fun relTime(ts: Long): String {
     }
 }
 
-/** Histogramme de la répartition des notes (20 tranches d'un point), ta tranche en couleur. */
+/** Histogramme de la répartition des notes (une colonne par point, 0 à 20), ta colonne en couleur. */
 @Composable
 fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
     val total = bins.sum()
     if (total <= 0) return
     val maxC = (bins.maxOrNull() ?: 1).coerceAtLeast(1)
-    val myIdx = mine?.toInt()?.coerceIn(0, 19)
+    val n = bins.size
+    val myIdx = mine?.toInt()?.coerceIn(0, n - 1)
     val base = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
     val hi = noteColor(mine)
     val axis = MaterialTheme.colorScheme.outlineVariant
@@ -174,7 +175,7 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(6.dp))
         Canvas(Modifier.fillMaxWidth().height(80.dp)) {
             val gap = 3f
-            val w = size.width / 20f
+            val w = size.width / n
             bins.forEachIndexed { i, c ->
                 if (c > 0) {
                     val h = (c.toFloat() / maxC) * (size.height - 4f)
@@ -188,7 +189,8 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
             }
             drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2f)
             // Repère à 10/20
-            drawLine(axis, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2f,
+            val x10 = if (n == 21) w * 10 else size.width / 2
+            drawLine(axis, Offset(x10, 0f), Offset(x10, size.height), strokeWidth = 2f,
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

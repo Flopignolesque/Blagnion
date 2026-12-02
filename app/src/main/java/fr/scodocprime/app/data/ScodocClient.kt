@@ -49,6 +49,17 @@ class ScodocClient(
             ?: throw IOException("Réponse inattendue du serveur")
     }
 
+    /**
+     * Notes de toute la promo pour une évaluation (même requête que le bouton histogramme du site).
+     * @return la liste des notes, ou null s'il y a trop peu d'étudiants ("too low").
+     */
+    suspend fun listeNotes(evalId: String): List<Double>? = withContext(Dispatchers.IO) {
+        val arr = getData("listeNotes", "&eval=" + enc(evalId)) as? JSONArray
+            ?: throw IOException("Réponse inattendue du serveur")
+        if (arr.length() > 0 && arr.opt(0).toString() == "too low") return@withContext null
+        (0 until arr.length()).mapNotNull { arr.opt(it)?.toString()?.replace(',', '.')?.toDoubleOrNull() }
+    }
+
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     private fun parseJson(body: String): Any? {

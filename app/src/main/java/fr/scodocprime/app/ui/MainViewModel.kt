@@ -70,6 +70,32 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     val unreadCount: Int get() = events.count { !it.read && it.semId == selected }
     val highlights: Set<String> get() = events.filter { !it.read }.map { it.key }.toSet()
 
+    // Histogrammes (chargés à la demande, par id d'évaluation)
+    val repartitions = androidx.compose.runtime.mutableStateMapOf<String, Repart>()
+
+    fun loadRepartition(evalId: String) {
+        when (repartitions[evalId]) {
+            is Repart.Data, Repart.TooFew, Repart.Loading -> return
+            else -> {}
+        }
+        repartitions[evalId] = Repart.Loading
+        viewModelScope.launch {
+            repartitions[evalId] = try {
+                val notes = ScodocClient(app, prefs.baseUrl, creds.forAutoLogin()).listeNotes(evalId)
+                if (notes == null || notes.size < 5) {
+                    Repart.TooFew
+                } else {
+                    // 21 colonnes comme sur le site : 0, 1, …, 20
+                    val bins = IntArray(21)
+                    notes.forEach { bins[it.toInt().coerceIn(0, 20)]++ }
+                    Repart.Data(bins.toList())
+                }
+            } catch (e: Exception) {
+                Repart.Error(e.message ?: "erreur réseau")
+            }
+        }
+    }
+
     // Onglet Notes
     var query by mutableStateOf("")
     var filter by mutableStateOf("all")
@@ -184,6 +210,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     val r = Parser.releve(json)
                     withContext(Dispatchers.IO) { Tracker.update(prefs, semId, r, seenByUser = true) }
                     releve = r
+                    repartitions.clear()
                 } else {
                     releve = null
                 }
@@ -509,3 +536,10 @@ val KAWAII_LINES = listOf(
     "Baka ! Va réviser (╬ Ò﹏Ó)",
     "Sugoi... sugoi desu ne ✧٩(•́⌄•́๑)و",
 )
+
+sealed interface Repart {
+    data object Loading : Repart
+    data object TooFew : Repart
+    data class Data(val bins: List<Int>) : Repart
+    data class Error(val msg: String) : Repart
+}
