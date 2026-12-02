@@ -153,19 +153,22 @@ fun HeaderCard(r: Releve, onMoyenneTap: () -> Unit = {}) {
     ) {
         if (kawaii) {
             Sparkles(Modifier.matchParentSize())
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(fr.scodocprime.app.R.drawable.kawaii_mascot), null,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(96.dp).graphicsLayer { rotationZ = -wobble * 6 },
+            KawaiiPortrait(
+                Modifier.align(Alignment.TopEnd).padding(12.dp).width(96.dp).height(128.dp)
+                    .graphicsLayer { rotationZ = 4f - wobble * 3 },
             )
         }
         Column(Modifier.padding(22.dp)) {
-            r.nom?.let { Text(it, color = cs.onPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+            // En kawaii, on laisse la place au portrait en haut à droite.
+            val endGap = if (kawaii) Modifier.padding(end = 104.dp) else Modifier
+            r.nom?.let { Text(it, color = cs.onPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = endGap) }
             val sub = listOfNotNull(r.titreSemestre, r.formation).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            if (sub.isNotEmpty()) Text(sub, color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, modifier = endGap)
             Spacer(Modifier.height(16.dp))
             Text(
                 if (kawaii) "Ta moyenne-chan ✨ (◕‿◕✿)" else "Moyenne générale",
                 color = cs.onPrimary.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
+                modifier = endGap,
             )
             Row(
                 verticalAlignment = Alignment.Bottom,

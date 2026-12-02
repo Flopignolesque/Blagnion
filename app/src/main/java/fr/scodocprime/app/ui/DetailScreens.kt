@@ -146,13 +146,17 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
             if (m.evaluations.isEmpty()) {
                 item { InfoCard("Aucune évaluation pour l'instant.") }
             }
-            items(m.evaluations, key = { it.key }) { e -> EvaluationCard(e, e.key in hl) }
+            items(m.evaluations, key = { it.key }) { e ->
+                // Histogramme de la promo : chargé automatiquement pour les évaluations notées.
+                if (e.hasNote) LaunchedEffect(e.id) { vm.loadRepartition(e.id) }
+                EvaluationCard(e, e.key in hl, if (e.hasNote) vm.repartitions[e.id] else null) { vm.loadRepartition(e.id) }
+            }
         }
     }
 }
 
 @Composable
-private fun EvaluationCard(e: Evaluation, isNew: Boolean) {
+private fun EvaluationCard(e: Evaluation, isNew: Boolean, repart: Repart?, onRetry: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -178,9 +182,28 @@ private fun EvaluationCard(e: Evaluation, isNew: Boolean) {
                 Spacer(Modifier.height(12.dp))
                 PromoBar(n)
             }
-            e.repartition?.let { bins ->
-                Spacer(Modifier.height(12.dp))
-                Histogram(bins, if (e.hasNote) n?.numeric else null)
+            when (repart) {
+                is Repart.Data -> {
+                    Spacer(Modifier.height(14.dp))
+                    Histogram(repart.bins, n?.numeric)
+                }
+                Repart.Loading -> {
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                Repart.TooFew -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Pas assez d'étudiants pour afficher la répartition.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is Repart.Error -> {
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(onClick = onRetry) { Text("Répartition indisponible · Réessayer") }
+                }
+                null -> e.repartition?.let { bins ->
+                    Spacer(Modifier.height(12.dp))
+                    Histogram(bins, n?.numeric)
+                }
             }
         }
     }

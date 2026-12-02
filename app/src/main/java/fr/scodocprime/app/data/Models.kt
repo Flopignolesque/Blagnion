@@ -13,6 +13,8 @@ data class NoteVal(val value: String, val min: String?, val max: String?, val mo
 
 data class Evaluation(
     val key: String,
+    /** Identifiant ScoDoc de l'évaluation (sert à charger l'histogramme). */
+    val id: String,
     val description: String,
     val date: String?,
     val coef: String?,
@@ -24,6 +26,8 @@ data class Evaluation(
 }
 
 data class Module(
+    /** moduleimpl_id ScoDoc (sert à nommer les absences). */
+    val id: String?,
     val code: String,
     val titre: String,
     val evaluations: List<Evaluation>,
@@ -171,10 +175,22 @@ object Parser {
             obj.keys().asSequence().mapNotNull { k -> obj.optJSONObject(k)?.let { ue(k, it) } }.toList()
         } ?: emptyList()
 
-        val absList = sequenceOf(
+        val ressources = modules(r.optJSONObject("ressources"), false)
+        val saes = modules(r.optJSONObject("saes"), true)
+        val byId = (ressources + saes).filter { it.id != null }.associateBy { it.id!! }
+        val absRaw = sequenceOf(
             root.opt("absences"), r.opt("absences"), root.opt("assiduites"), r.opt("assiduites"),
             root.opt("absencesDetail"),
         ).map { parseAbs(it) }.firstOrNull { it.isNotEmpty() } ?: emptyList()
+        // La passerelle donne le moduleimpl_id comme "matière" : on le remplace par "R1.01 · Titre".
+        val absList = absRaw.map { a ->
+            val m = a.matiere?.let { byId[it] }
+            when {
+                m != null -> a.copy(matiere = "${m.code} · ${m.titre}")
+                a.matiere.equals("Non défini", true) -> a.copy(matiere = null)
+                else -> a
+            }
+        }
 
         return Releve(
             nom = nom,
@@ -188,8 +204,8 @@ object Parser {
             situation = sem?.s("situation"),
             ects = fraction(sem?.optJSONObject("ECTS"), "acquis", "total"),
             ues = ues,
-            ressources = modules(r.optJSONObject("ressources"), false),
-            saes = modules(r.optJSONObject("saes"), true),
+            ressources = ressources,
+            saes = saes,
             absences = absList.sortedByDescending { it.sortKey },
         )
     }
@@ -227,6 +243,7 @@ object Parser {
                 val id = e.s("id") ?: "$i"
                 Evaluation(
                     key = "$code|$id",
+                    id = id,
                     description = e.s("description") ?: "Évaluation ${i + 1}",
                     date = e.s("date"),
                     coef = e.s("coef"),
@@ -234,7 +251,7 @@ object Parser {
                     repartition = repartition(e),
                 )
             }
-            Module(code, m.s("titre") ?: code, list, sae)
+            Module(m.s("id") ?: m.s("moduleimpl_id"), code, m.s("titre") ?: code, list, sae)
         }.toList()
     }
 
@@ -334,7 +351,7 @@ object Parser {
             matiere = matiere,
             statut = statut,
             justifie = justif,
-            enseignant = o.s("enseignant"),
+            enseignant = o.s("enseignant")?.takeUnless { it.equals("Non défini", true) },
             sortKey = (dateRaw ?: "") + " " + (debut ?: ""),
         )
     }

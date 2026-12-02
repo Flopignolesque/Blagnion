@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,8 +67,9 @@ fun MainScreen(vm: MainViewModel) {
             onDismissRequest = { vm.answerUnlock(false) },
             icon = {
                 androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(fr.scodocprime.app.R.drawable.kawaii_mascot), null,
-                    modifier = Modifier.size(96.dp),
+                    androidx.compose.ui.res.painterResource(KAWAII_GIRLS[0]), null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(140.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
                 )
             },
             title = { Text("✨ THÈME SECRET DÉBLOQUÉ ✨") },
