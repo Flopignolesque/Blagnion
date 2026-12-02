@@ -101,6 +101,8 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
+                if (!locked && spec.legendary) fr.scodocprime.app.ui.LegendOverlay(spec.id)
+                if (!locked) fr.scodocprime.app.ui.LegendSounds(spec.id, vm, androidx.compose.runtime.remember { ViewModelProvider(this@MainActivity)[fr.scodocprime.app.ui.OnlineViewModel::class.java] })
                 if (!locked) fr.scodocprime.app.ui.FireOverlay(vm.fireMult)
                 if (intro && !locked) fr.scodocprime.app.ui.IntroSplash { intro = false }
                 }
