@@ -114,6 +114,10 @@ class Prefs(context: Context) {
     var totalRolls: Int
         get() = sp.getInt("totalRolls", 0)
         set(v) = sp.edit { putInt("totalRolls", v) }
+    /** Tirages depuis le dernier Légendaire (garantie Légendaire). */
+    var pityLeg: Int
+        get() = sp.getInt("pityLeg", 0)
+        set(v) = sp.edit { putInt("pityLeg", v) }
     /** Tirages depuis le dernier Rare ou mieux (garantie). */
     var pity: Int
         get() = sp.getInt("pity", 0)

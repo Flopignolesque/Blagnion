@@ -96,6 +96,7 @@ fun CollectionScreen(vm: MainViewModel) {
                 vm.equipTheme(t.id)
                 say("${t.emoji} ${t.name} équipé")
             }
+            rar == Rarity.SECRET -> say("Un secret… personne ne sait vraiment comment l'obtenir 👀")
             rar != null -> say("Pas encore obtenu · ${rar.pct} par tirage")
         }
     }
@@ -128,7 +129,7 @@ fun CollectionScreen(vm: MainViewModel) {
                     Row(Modifier.padding(top = 12.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(rar.label, color = rar.color, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
                         Text(
-                            "  ·  ${rar.pct} par tirage",
+                            if (rar == Rarity.SECRET) "  ·  ???" else "  ·  ${rar.pct} par tirage",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -165,6 +166,7 @@ private fun StatsCard(vm: MainViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 MiniStat("Tirages", "${vm.totalRolls}", Modifier.weight(1f))
                 MiniStat("Rare garanti", "dans ${(Gacha.pityLimit - vm.pity).coerceAtLeast(0)}", Modifier.weight(1f))
+                MiniStat("Légendaire", "dans ${(Gacha.legLimit - vm.pityLeg).coerceAtLeast(0)}", Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
             val chance = String.format(Locale.FRANCE, "%.2f", Gacha.hitChance(vm.owned) * 100).trimEnd('0').trimEnd(',')
@@ -243,7 +245,7 @@ private fun ThemeCell(t: ThemeSpec, owned: Boolean, equipped: Boolean, onClick: 
             textAlign = TextAlign.Center, minLines = 2,
         )
         Text(
-            t.rarity?.label ?: "De base", style = MaterialTheme.typography.labelSmall,
+            if (t.rarity == Rarity.SECRET && !owned) "Secret" else t.rarity?.label ?: "De base", style = MaterialTheme.typography.labelSmall,
             color = t.rarity?.color ?: MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
         )
     }
@@ -256,69 +258,164 @@ private fun ThemeCell(t: ThemeSpec, owned: Boolean, equipped: Boolean, onClick: 
 @Composable
 fun RevealOverlay(r: Gacha.Result, vm: MainViewModel) {
     val t = r.theme ?: return
-    val color = t.rarity?.color ?: MaterialTheme.colorScheme.primary
-    val flip = remember(r) { Animatable(180f) }
-    LaunchedEffect(r) { flip.animateTo(0f, tween(1100, easing = FastOutSlowInEasing)) }
+    val rar = t.rarity
+    val color = rar?.color ?: MaterialTheme.colorScheme.primary
+    val legendary = rar == Rarity.LEGENDAIRE
+    val secret = rar == Rarity.SECRET
+    // Chronologie (ms) : intro, montée de la carte, retournement, titre.
+    val dur = when {
+        secret -> 4300f
+        legendary -> 3400f
+        rar == Rarity.EPIQUE -> 1500f
+        else -> 1100f
+    }
+    val flipStart = when {
+        secret -> 1500f
+        legendary -> 1500f
+        else -> 0f
+    }
+    val flipEnd = flipStart + if (legendary || secret) 900f else 1100f
+    val tl = remember(r) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(r) { tl.animateTo(dur, tween(dur.toInt(), easing = LinearEasing)) }
     BackHandler { vm.dismissReveal(false) }
+    val now = tl.value
+    fun seg(a: Float, b: Float) = ((now - a) / (b - a)).coerceIn(0f, 1f)
+    val flip = 180f * (1f - FastOutSlowInEasing.transform(seg(flipStart, flipEnd)))
+    val shown = now >= flipEnd
+    val rainbow = Color.hsv((now / 6f) % 360f, 0.8f, 1f)
+    val accent = if (secret) rainbow else color
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xEB000000))
+            .background(Color(0xF2000000))
             .clickable(interactionSource = null, indication = null) {},
         contentAlignment = Alignment.Center,
     ) {
-        if (t.rarity == Rarity.EPIQUE || t.rarity == Rarity.LEGENDAIRE) Confetti(Modifier.fillMaxSize(), color)
+        // Rayons tournants derrière la carte (Légendaire : or, Secret : arc-en-ciel)
+        if (legendary || secret) {
+            val raysAlpha = seg(if (secret) 1500f else 400f, if (secret) 2000f else 1200f)
+            Canvas(Modifier.fillMaxSize()) {
+                val c = Offset(size.width / 2, size.height * 0.42f)
+                val rr = size.maxDimension
+                val n = 16
+                for (i in 0 until n) {
+                    val a = (i * 2 * Math.PI / n).toFloat() + now / 1400f
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(c.x, c.y)
+                        lineTo(c.x + kotlin.math.cos(a) * rr, c.y + kotlin.math.sin(a) * rr)
+                        lineTo(c.x + kotlin.math.cos(a + 0.13f) * rr, c.y + kotlin.math.sin(a + 0.13f) * rr)
+                        close()
+                    }
+                    val rc = if (secret) Color.hsv((i * 22.5f + now / 8f) % 360f, 0.8f, 1f) else color
+                    drawPath(path, Brush.radialGradient(listOf(rc.copy(alpha = 0.55f * raysAlpha), Color.Transparent), center = c, radius = rr * 0.6f))
+                }
+            }
+        }
+        if (rar == Rarity.EPIQUE || (legendary && shown) || (secret && shown)) Confetti(Modifier.fillMaxSize(), accent)
+        // Explosion de pièces (Légendaire)
+        if (legendary && now > flipEnd) {
+            val k = seg(flipEnd, flipEnd + 900f)
+            Canvas(Modifier.fillMaxSize()) {
+                val c = Offset(size.width / 2, size.height * 0.42f)
+                for (i in 0 until 26) {
+                    val a = i * 0.2417f * 2 * Math.PI.toFloat()
+                    val d = 80f + k * (260f + (i % 5) * 40f)
+                    drawCircle(Color(0xFFFFC94A).copy(alpha = 1f - k), 9f, Offset(c.x + kotlin.math.cos(a) * d, c.y + kotlin.math.sin(a) * d + k * k * 120f))
+                }
+            }
+        }
+
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-            Text(
-                if (r.fromPity) "GARANTIE ATTEINTE !" else "TIRAGE N°${r.rollNumber}",
-                color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge,
-            )
+            val intro = when {
+                secret && now < 1200f -> "▓▒░ S̷I̸G̵N̶A̷L̸ ̴I̵N̷C̵O̷N̸N̶U̴ ░▒▓"
+                legendary && now < flipStart -> "Quelque chose de rare arrive…"
+                r.fromPity -> "GARANTIE ATTEINTE !"
+                else -> "TIRAGE N°${r.rollNumber}"
+            }
+            Text(intro, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(16.dp))
             val shape = RoundedCornerShape(24.dp)
+            // Montée de la carte + tremblement pendant l'intro
+            val rise = if (legendary || secret) (1f - FastOutSlowInEasing.transform(seg(500f, flipStart))) * 700f else 0f
+            val shakeAmp = when {
+                legendary -> (1f - seg(0f, flipStart)) * 14f
+                secret -> if (now < 1200f) 18f else 0f
+                else -> 0f
+            }
+            val shakeX = kotlin.math.sin(now / 17f) * shakeAmp
+            val shakeY = kotlin.math.cos(now / 23f) * shakeAmp * 0.6f
             Box(
                 Modifier
                     .size(width = 200.dp, height = 260.dp)
                     .graphicsLayer {
-                        rotationY = flip.value
+                        rotationY = flip
                         cameraDistance = 14 * density
+                        translationY = rise + shakeY
+                        translationX = shakeX
                     },
             ) {
-                if (flip.value > 90f) {
-                    // Dos de la carte
+                if (flip > 90f) {
                     Box(
                         Modifier.fillMaxSize().graphicsLayer { scaleX = -1f }.clip(shape)
-                            .background(Brush.linearGradient(listOf(color, Color.Black)))
-                            .border(3.dp, color, shape),
+                            .background(Brush.linearGradient(listOf(accent, Color.Black)))
+                            .border(3.dp, accent, shape),
                         contentAlignment = Alignment.Center,
-                    ) { Text("?", fontSize = 96.sp, color = Color.White, fontWeight = FontWeight.Black) }
+                    ) {
+                        if (secret && now < 1200f) {
+                            // Glitch : copies décalées magenta / cyan
+                            Text("???", fontSize = 64.sp, color = Color(0xCCFF2BD6), fontWeight = FontWeight.Black,
+                                modifier = Modifier.graphicsLayer { translationX = shakeX * 0.6f })
+                            Text("???", fontSize = 64.sp, color = Color(0xCC00F0FF), fontWeight = FontWeight.Black,
+                                modifier = Modifier.graphicsLayer { translationX = -shakeX * 0.6f })
+                        }
+                        Text("?", fontSize = 96.sp, color = Color.White, fontWeight = FontWeight.Black)
+                    }
                 } else {
-                    ThemePreview(t, true, Modifier.fillMaxSize().clip(shape).border(4.dp, color, shape), emojiSize = 90)
+                    ThemePreview(t, true, Modifier.fillMaxSize().clip(shape).border(4.dp, accent, shape), emojiSize = 90)
                 }
             }
             Spacer(Modifier.height(20.dp))
-            if (flip.value < 20f) {
-                Text(t.rarity?.label?.uppercase() ?: "", color = color, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            if (shown) {
+                // Le titre « claque » : grossit puis revient à sa taille
+                val slam = 1f + 2f * (1f - FastOutSlowInEasing.transform(seg(flipEnd, flipEnd + 350f)))
                 Text(
-                    t.name, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black,
+                    if (secret) "SECRET DÉCOUVERT" else rar?.label?.uppercase() ?: "",
+                    color = accent, fontSize = 22.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.graphicsLayer { scaleX = slam; scaleY = slam },
+                )
+                val name = if (secret) t.name.take((seg(flipEnd + 200f, flipEnd + 1400f) * t.name.length).toInt().coerceAtLeast(1)) else t.name
+                Text(
+                    name, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black,
                     fontFamily = t.titleFont, textAlign = TextAlign.Center,
                 )
-                if (t.description.isNotEmpty()) {
+                if (t.description.isNotEmpty() && now >= dur - 300f) {
                     Text(t.description, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("✨ NOUVEAU THÈME ✨", color = color, fontWeight = FontWeight.Bold)
+                Text("✨ NOUVEAU THÈME ✨", color = accent, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (vm.activeTheme != t.id) {
                         Button(
                             onClick = { vm.dismissReveal(true) },
-                            colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.Black),
                         ) { Text("Équiper") }
                     }
                     TextButton(onClick = { vm.dismissReveal(false) }) { Text("Continuer", color = Color.White) }
                 }
             }
+        }
+        // Flash blanc (Secret)
+        if (secret && now in 1200f..1700f) {
+            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 1f - seg(1200f, 1700f))))
+        }
+        if (now < dur) {
+            TextButton(
+                onClick = { scope.launch { tl.snapTo(dur) } },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
+            ) { Text("Passer ›", color = Color.White.copy(alpha = 0.8f)) }
         }
     }
 }

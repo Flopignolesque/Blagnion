@@ -18,7 +18,8 @@ enum class Rarity(val label: String, val prob: Double, val testProb: Double, val
     COMMUN("Commun", 0.01, 0.08, Color(0xFF9E9E9E)),
     RARE("Rare", 0.001, 0.04, Color(0xFF2F80ED)),
     EPIQUE("Épique", 0.0003, 0.03, Color(0xFF9B51E0)),
-    LEGENDAIRE("Légendaire", 0.0001, 0.02, Color(0xFFF2B01E));
+    LEGENDAIRE("Légendaire", 0.0001, 0.02, Color(0xFFF2B01E)),
+    SECRET("Secret", 0.00001, 0.01, Color(0xFFFF4FD8));
 
     /** "1 %", "0,1 %", "0,03 %"… */
     val pct: String
@@ -36,7 +37,7 @@ enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, T
 enum class CardKind { Rounded, Square, Paper, Strong, Neon, Ticket, Pillow, Term }
 
 /** Fond animé ou décoré derrière l'appli. */
-enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch, PixelGrid, Aurora, Vapor, Cosmos, Aquarium, Marble, Holo, Hearts, Steam, Footprints }
+enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch, Rainbow, Void, Divine, PixelGrid, Aurora, Vapor, Cosmos, Aquarium, Marble, Holo, Hearts, Steam, Footprints }
 
 /** Tous les textes que le thème peut réécrire. */
 class Vocab(
@@ -647,6 +648,73 @@ object Themes {
                 },
                 notifTitle = { c, _ -> "⚠ GLITCH DÉTECTÉ · $c" },
                 notifText = { d, v -> "$d : $v/20 [données corrompues… ou pas]" },
+            ),
+        ),
+
+        // ================= Secrets (ultra rares, « ??? » tant qu'ils ne sont pas trouvés) =================
+        ThemeSpec(
+            id = "arcenciel", name = "Arc-en-ciel", emoji = "🌈", rarity = Rarity.SECRET,
+            description = "Toutes les couleurs à la fois, tout le temps",
+            dark = darkS(
+                bg = 0xFF0B0B12, surface = 0xCC15151F, primary = 0xFFFFFFFF, onPrimary = 0xFF0B0B12,
+                tertiary = 0xFFFF4FD8, onSurface = 0xFFFFFFFF, onVariant = 0xFFD6D6E6,
+                container = 0xCC1C1C28, outline = 0xFFFFFFFF, secondary = 0xFF4FD8FF,
+            ),
+            force = true, pill = Pill.Holo, card = CardKind.Neon, deco = Deco.Rainbow,
+            preview = listOf(Color(0xFFFF4F4F), Color(0xFFFFD84F), Color(0xFF4FFF8A), Color(0xFF4FB4FF), Color(0xFFD84FFF)),
+            vocab = Vocab(
+                appTitle = "✦ ScoDoc Prime ✦", newBadge = "✦ NEW ✦",
+                comment = { m ->
+                    when {
+                        m == null -> "Le prisme attend la lumière."
+                        m >= 14 -> "Toutes les couleurs te sourient ✦"
+                        m >= 10 -> "Un arc-en-ciel après la pluie."
+                        else -> "Même les nuages ont des couleurs."
+                    }
+                },
+            ),
+        ),
+        ThemeSpec(
+            id = "neant", name = "Le Néant", emoji = "🕳️", rarity = Rarity.SECRET,
+            description = "Rien. Absolument rien. Ou presque.",
+            dark = darkS(
+                bg = 0xFF000000, surface = 0xFF000000, primary = 0xFFFFFFFF, onPrimary = 0xFF000000,
+                tertiary = 0xFF6E6E6E, onSurface = 0xFFE6E6E6, onVariant = 0xFF7A7A7A,
+                container = 0xFF050505, outline = 0xFF2A2A2A,
+            ),
+            force = true, bodyFont = FontFamily.Serif, titleFont = FontFamily.Serif,
+            pill = Pill.Mono, card = CardKind.Paper, deco = Deco.Void,
+            preview = listOf(Color(0xFF000000), Color(0xFF1A1A1A)),
+            vocab = Vocab(
+                appTitle = "·", tabs = listOf("·", "··", "···", "····"), parisTab = "∅",
+                moyenne = "moyenne", rang = "rang", newBadge = "·",
+                emptyNews = "…", offline = "Le néant ne répond pas.",
+                comment = { _ -> "Tout finit par disparaître. Même les rattrapages." },
+            ),
+        ),
+        ThemeSpec(
+            id = "divin", name = "Divin", emoji = "👼", rarity = Rarity.SECRET,
+            description = "Les correcteurs t'ont béni",
+            light = lightS(
+                bg = 0xFFFFFDF5, surface = 0xE6FFFFFF, primary = 0xFFC9A227, onPrimary = 0xFFFFFFFF,
+                tertiary = 0xFFE8C766, onSurface = 0xFF3A3020, onVariant = 0xFF8A7A50,
+                container = 0xE6FFFBEA, outline = 0xFFE8C766, primaryContainer = 0xFFFFF3CC,
+            ),
+            force = false, bodyFont = FontFamily.Serif, titleFont = LIMELIGHT,
+            pill = Pill.Gold, card = CardKind.Ticket, deco = Deco.Divine,
+            preview = listOf(Color(0xFFFFFDF5), Color(0xFFC9A227)),
+            vocab = Vocab(
+                appTitle = "ScoDoc Céleste", tabs = listOf("Paradis", "Tables de la loi", "Révélations", "Péchés"), parisTab = "Offrandes",
+                moyenne = "Moyenne bénie", rang = "Place au paradis", newBadge = "RÉVÉLATION",
+                emptyNews = "Les cieux sont silencieux.", offline = "Même le ciel n'a pas de réseau ici",
+                comment = { m ->
+                    when {
+                        m == null -> "Les voies des correcteurs sont impénétrables."
+                        m >= 14 -> "Alléluia ! Une note divine. 👼"
+                        m >= 10 -> "Tu es dans la grâce. Amen."
+                        else -> "Repens-toi, et révise."
+                    }
+                },
             ),
         ),
 

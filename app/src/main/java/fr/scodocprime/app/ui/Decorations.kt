@@ -41,6 +41,9 @@ fun ThemeDecoration(deco: Deco, modifier: Modifier = Modifier.fillMaxSize()) {
         Deco.Doily -> Doily(modifier)
         Deco.Kawaii -> KawaiiBackground(modifier)
         Deco.Glitch -> GlitchNoise(modifier)
+        Deco.Rainbow -> Rainbow(modifier)
+        Deco.Void -> VoidParticles(modifier)
+        Deco.Divine -> Divine(modifier)
         Deco.PixelGrid -> PixelGrid(modifier)
         Deco.Aurora -> Aurora(modifier)
         Deco.Vapor -> Vapor(modifier)
@@ -522,5 +525,56 @@ private fun Footprints(modifier: Modifier) {
             drawOval(c, Offset(x - 10f, y - 18f), Size(20f, 34f))
             for (k in 0 until 5) drawCircle(c, 3.2f - k * 0.3f, Offset(x - 9f + k * 4.5f, y - 24f + kotlin.math.abs(k - 1.5f) * 1.2f))
         }
+    }
+}
+
+// =====================================================================
+// Décors des thèmes secrets
+// =====================================================================
+
+/** Arc-en-ciel : teintes qui tournent en continu sur tout l'écran. */
+@Composable
+private fun Rainbow(modifier: Modifier) {
+    val p = phase(8000, "rainbow")
+    Canvas(modifier) {
+        val colors = (0..6).map { k -> Color.hsv(((p * 360f) + k * 60f) % 360f, 0.75f, 1f, 0.32f) }
+        drawRect(Brush.linearGradient(colors, start = Offset(0f, 0f), end = Offset(size.width, size.height)))
+    }
+}
+
+/** Le Néant : quelques particules qui dérivent dans le noir. */
+@Composable
+private fun VoidParticles(modifier: Modifier) {
+    val p = phase(40000, "void")
+    val dots = remember { List(40) { listOf(Random.nextFloat(), Random.nextFloat(), Random.nextFloat()) } }
+    Canvas(modifier) {
+        dots.forEach { (x0, y0, s) ->
+            val x = ((x0 + p * (0.05f + s * 0.1f)) % 1f) * size.width
+            val y = ((y0 + sin(p * 6.283f + s * 10f) * 0.02f) % 1f) * size.height
+            drawCircle(Color.White.copy(alpha = 0.05f + 0.2f * s), 0.6f + s * 1.4f, Offset(x, y))
+        }
+    }
+}
+
+/** Divin : rayons de lumière dorés qui tournent lentement. */
+@Composable
+private fun Divine(modifier: Modifier) {
+    val p = phase(30000, "divine")
+    Canvas(modifier) {
+        val c = Offset(size.width / 2, size.height * 0.18f)
+        val r = size.maxDimension * 1.2f
+        val rays = 14
+        for (i in 0 until rays) {
+            val a = (i * 2 * PI / rays + p * 2 * PI).toFloat()
+            val a2 = a + 0.12f
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(c.x, c.y)
+                lineTo(c.x + cos(a) * r, c.y + sin(a) * r)
+                lineTo(c.x + cos(a2) * r, c.y + sin(a2) * r)
+                close()
+            }
+            drawPath(path, Brush.radialGradient(listOf(Color(0x55FFE9A8), Color.Transparent), center = c, radius = r * 0.7f))
+        }
+        drawCircle(Brush.radialGradient(listOf(Color(0xAAFFFFFF), Color.Transparent), center = c, radius = 220f), 220f, c)
     }
 }
