@@ -59,7 +59,15 @@ fun MainScreen(vm: MainViewModel) {
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled)
 
-    when (val r = vm.stack.lastOrNull()) {
+    // Transition entre les pages, selon le thème (glissé, rouleau, zoom, fondu, glitch).
+    val trans = LocalAppTheme.current.transition
+    androidx.compose.animation.AnimatedContent(
+        targetState = vm.stack,
+        transitionSpec = { themedTransition(trans, forward = targetState.size >= initialState.size) },
+        contentKey = { it.lastOrNull() },
+        label = "pages",
+    ) { stack ->
+    when (val r = stack.lastOrNull()) {
         is Route.ModuleDetail -> ModuleDetailScreen(vm, r.code)
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
         Route.Settings -> SettingsScreen(vm)
@@ -71,6 +79,7 @@ fun MainScreen(vm: MainViewModel) {
         Route.Blackjack -> BlackjackScreen(vm, ovm)
         is Route.Table -> TableScreen(vm, ovm, r.id)
         null -> Tabs(vm, ovm)
+    }
     }
 
     vm.reveal?.let { RevealOverlay(it, vm) }
@@ -168,14 +177,26 @@ private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
-        if (vm.tab == Tab.Paris) {
-            Box(Modifier.padding(pad).fillMaxSize()) { ParisTab(vm, ovm) }
-            return@Scaffold
+        val trans = LocalAppTheme.current.transition
+        androidx.compose.animation.AnimatedContent(
+            targetState = vm.tab,
+            transitionSpec = { themedTransition(trans, forward = targetState.ordinal >= initialState.ordinal) },
+            label = "onglets",
+            modifier = Modifier.padding(pad).fillMaxSize(),
+        ) { tab ->
+        if (tab == Tab.Paris) {
+            Box(Modifier.fillMaxSize()) { ParisTab(vm, ovm) }
+            return@AnimatedContent
         }
+        val prState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = vm.loading,
             onRefresh = { vm.refresh() },
-            modifier = Modifier.padding(pad).fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
+            state = prState,
+            indicator = {
+                ThemedRefreshIndicator(vm.loading, prState.distanceFraction, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
+            },
         ) {
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
@@ -183,8 +204,8 @@ private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
                 modifier = Modifier.fillMaxSize(),
             ) {
                 vm.error?.let { msg -> item { ErrorCard(msg) } }
-                if (vm.tab != Tab.News) semestreChips(vm)
-                when (vm.tab) {
+                if (tab != Tab.News) semestreChips(vm)
+                when (tab) {
                     Tab.Home -> homeTab(vm)
                     Tab.Notes -> notesTab(vm)
                     Tab.News -> newsTab(vm)
@@ -192,6 +213,7 @@ private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
                     Tab.Paris -> {}
                 }
             }
+        }
         }
     }
 }

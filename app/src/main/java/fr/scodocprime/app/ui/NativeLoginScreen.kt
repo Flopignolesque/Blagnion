@@ -99,8 +99,9 @@ private fun NativeLoginScreen(vm: MainViewModel) {
             Icon(painterResource(R.drawable.ic_stat_note), null, tint = cs.onPrimary, modifier = Modifier.size(40.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text("ScoDoc Prime", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = cs.primary)
-        Text("Tes notes de l'IUT de Blagnac", style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
+        val texts = LocalAppTheme.current.screenTexts
+        Text(texts.loginTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = cs.primary)
+        Text(texts.loginSubtitle, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
         Spacer(Modifier.height(32.dp))
 
         vm.loginMessage?.let {

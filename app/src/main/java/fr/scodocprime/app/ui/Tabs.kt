@@ -175,7 +175,11 @@ fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {
                     .graphicsLayer { scaleX = scale; scaleY = scale }
                     .clickable(interactionSource = null, indication = null) { pressed++; onMoyenneTap() },
             ) {
-                Text(fmt(r.moyenne?.value), color = cs.onPrimary, fontSize = 52.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp)
+                AnimatedMoyenne(
+                    r.moyenne?.value,
+                    androidx.compose.ui.text.TextStyle(color = cs.onPrimary, fontSize = 52.sp, fontWeight = FontWeight.Black, lineHeight = 56.sp,
+                        fontFamily = MaterialTheme.typography.displaySmall.fontFamily),
+                )
                 Text(" /20", color = cs.onPrimary.copy(alpha = 0.8f), fontSize = 20.sp, modifier = Modifier.padding(bottom = 8.dp))
             }
             vocab.comment?.let { comment ->
