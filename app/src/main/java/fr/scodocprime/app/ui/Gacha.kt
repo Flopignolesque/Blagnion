@@ -33,6 +33,10 @@ object Gacha {
 
     fun isComplete(owned: Map<String, Int>) = missing(owned).isEmpty()
 
+    /** Reste-t-il un Rare/Épique (ou un Légendaire) à obtenir ? Sinon la garantie n'a plus d'objet. */
+    fun rareLeft(owned: Map<String, Int>) = missing(owned).any { it.rarity == Rarity.RARE || it.rarity == Rarity.EPIQUE || it.rarity == Rarity.COMMUN }
+    fun legLeft(owned: Map<String, Int>) = missing(owned).any { it.rarity == Rarity.LEGENDAIRE }
+
     fun roll(prefs: Prefs, rnd: Random = Random.Default): Result {
         val n = prefs.totalRolls + 1
         prefs.totalRolls = n
@@ -79,6 +83,10 @@ object Gacha {
             if (pick.rarity == Rarity.RARE || pick.rarity == Rarity.EPIQUE) pityR = 0
             if (pick.rarity == Rarity.LEGENDAIRE) pityL = 0
         }
+        // Plus rien à garantir dans une catégorie : son compteur ne doit pas continuer à monter.
+        val after = if (pick != null) owned + (pick.id to 1) else owned
+        if (!rareLeft(after)) pityR = 0
+        if (!legLeft(after)) pityL = 0
         prefs.pity = pityR
         prefs.pityLeg = pityL
         if (pick == null) return Result(null, rollNumber = n)

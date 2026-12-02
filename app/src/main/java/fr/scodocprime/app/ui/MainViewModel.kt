@@ -542,9 +542,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (r.theme == null && Gacha.isComplete(owned)) {
             lastRoll = "Collection complète 🎉 (${Themes.gacha.size} / ${Themes.gacha.size})"
         } else if (r.theme == null) {
-            val left = Gacha.pityLimit - pity
-            lastRoll = "Tirage n°${r.rollNumber} · raté" + if (left <= 50) " · Rare garanti dans $left" else ""
-            if (r.rollNumber % 50 == 0) message = "${r.rollNumber} tirages… Rare ou mieux garanti dans $left tirages"
+            val left = (Gacha.pityLimit - pity).coerceAtLeast(0)
+            val rareLeft = Gacha.rareLeft(owned)
+            lastRoll = "Tirage n°${r.rollNumber} · raté" + if (rareLeft && left <= 50) " · Rare garanti dans $left" else ""
+            if (r.rollNumber % 50 == 0 && rareLeft) message = "${r.rollNumber} tirages… Rare ou mieux garanti dans $left tirages"
         } else {
             lastRoll = "Tirage n°${r.rollNumber} · ${r.theme.rarity?.label} !"
             reveal = r

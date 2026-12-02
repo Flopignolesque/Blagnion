@@ -11,6 +11,8 @@ const H12 = 12 * 3600 * 1000;
 const DAILY = 10;
 const TABLE_IDLE = 5 * 60 * 1000;
 const TURN_MS = 20 * 1000;
+// Anti « je connais déjà la note » : une mise placée moins de 3 h avant le résultat est remboursée.
+const SNIPE_MS = 3 * 3600 * 1000;
 
 // =====================================================================
 // Contexte de requête
@@ -328,6 +330,8 @@ async function wager(req, env, user, betId, now) {
   if (bet.status !== "open" || now >= bet.closes_at) throw new HttpError(400, "Ce pari est fermé");
   if (bet.kind === "note" && bet.target_id === user.id) throw new HttpError(403, "Tu ne peux pas parier sur ta propre note");
   if (bet.kind === "libre" && bet.creator_id === user.id) throw new HttpError(403, "Tu ne peux pas parier sur ta propre question");
+  const reported = await env.DB.prepare("SELECT 1 FROM reports WHERE bet_id = ? LIMIT 1").bind(bet.id).first();
+  if (reported) throw new HttpError(400, "Le résultat est déjà connu : les mises sont fermées");
   const b = await body(req);
   const stake = Number(b.stake);
   if (!Number.isInteger(stake) || stake < 1 || stake > MAX_STAKE) throw new HttpError(400, `Mise entre 1 et ${MAX_STAKE}`);
@@ -349,14 +353,23 @@ async function wager(req, env, user, betId, now) {
   return { bet: await betView(env, bet, user.id), balance: u.balance };
 }
 
-/** Règle un pari : paie les gagnants (mise × cote), les mises perdues sont détruites, le créateur ne touche rien. */
-async function settle(env, bet, result, now) {
+/**
+ * Règle un pari : paie les gagnants (mise × cote), les mises perdues sont détruites, le créateur ne touche rien.
+ * Les mises placées moins de 3 h avant le résultat (`knownAt`) sont remboursées : on ne parie pas sur une note déjà publiée.
+ */
+async function settle(env, bet, result, now, knownAt = now) {
   const wagers = (await env.DB.prepare("SELECT * FROM wagers WHERE bet_id = ?").bind(bet.id).all()).results;
   const stmts = [
     env.DB.prepare("UPDATE bets SET status = 'resolved', result = ? WHERE id = ? AND status = 'open'").bind(String(result), bet.id),
     env.DB.prepare(GUARD),
   ];
   for (const w of wagers) {
+    if (bet.kind !== "libre" && w.created > knownAt - SNIPE_MS) {
+      stmts.push(env.DB.prepare("UPDATE wagers SET payout = ? WHERE bet_id = ? AND user_id = ?").bind(w.stake, bet.id, w.user_id));
+      stmts.push(env.DB.prepare("UPDATE users SET balance = balance + ? WHERE id = ?").bind(w.stake, w.user_id));
+      stmts.push(ev(env, w.user_id, "bet_refund", { betId: bet.id, question: bet.question, stake: w.stake }, now));
+      continue;
+    }
     const win = bet.kind === "libre"
       ? Number(w.prediction) === Number(result)
       : Math.abs(Number(w.prediction) - Number(result)) <= Number(bet.tolerance) + 1e-9;
@@ -376,8 +389,40 @@ async function report(req, env, user, betId, now) {
   const b = await body(req);
   const value = parseNote(b.value);
   await env.DB.prepare("INSERT OR IGNORE INTO reports(bet_id, user_id, value, created) VALUES(?,?,?,?)").bind(bet.id, user.id, String(value), now).run();
-  await settle(env, bet, value, now);
-  return { ok: true };
+  const reports = (await env.DB.prepare("SELECT user_id, value, created FROM reports WHERE bet_id = ?").bind(bet.id).all()).results;
+  const knownAt = Math.min(...reports.map((r) => r.created));
+  if (bet.kind === "note") {
+    // Seule la personne concernée peut envoyer sa note.
+    await settle(env, bet, value, now, knownAt);
+    return { ok: true };
+  }
+  // Stat de promo : il faut 2 membres différents qui envoient la même valeur (anti-triche).
+  const agree = reports.filter((r) => r.value === String(value));
+  if (agree.length >= 2) {
+    await settle(env, bet, value, now, knownAt);
+    return { ok: true };
+  }
+  return { ok: true, waiting: true };
+}
+
+/** Stat de promo avec un seul rapport depuis 24 h : réglée si personne ne contredit, remboursée sinon. */
+async function settleLonelyReports(env, now) {
+  const rows = (await env.DB.prepare(
+    "SELECT b.*, MIN(r.created) AS first, COUNT(DISTINCT r.value) AS vals, MIN(r.value) AS v FROM bets b JOIN reports r ON r.bet_id = b.id WHERE b.status = 'open' AND b.kind = 'promo' GROUP BY b.id HAVING MIN(r.created) < ?",
+  ).bind(now - 86400000).all()).results;
+  for (const b of rows) {
+    if (b.vals === 1) {
+      await settle(env, b, b.v, now, b.first).catch(() => {});
+    } else {
+      const ws = (await env.DB.prepare("SELECT user_id, stake FROM wagers WHERE bet_id = ?").bind(b.id).all()).results;
+      await env.DB.batch([
+        env.DB.prepare("UPDATE bets SET status = 'cancelled' WHERE id = ? AND status = 'open'").bind(b.id),
+        env.DB.prepare(GUARD),
+        ...ws.map((w) => env.DB.prepare("UPDATE users SET balance = balance + ? WHERE id = ?").bind(w.stake, w.user_id)),
+        ...ws.map((w) => ev(env, w.user_id, "bet_refund", { betId: b.id, question: b.question, stake: w.stake }, now)),
+      ]).catch(() => {});
+    }
+  }
 }
 
 async function resolveLibre(req, env, user, betId, now) {
@@ -902,6 +947,7 @@ async function leaderboard(env, user) {
 }
 
 async function maintenance(env, now) {
+  await settleLonelyReports(env, now);
   // Paris jamais réglés 30 jours après leur date limite : remboursés.
   const stale = (await env.DB.prepare("SELECT id FROM bets WHERE status = 'open' AND closes_at < ?").bind(now - 30 * 86400000).all()).results;
   for (const b of stale) {

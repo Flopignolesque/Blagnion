@@ -469,6 +469,7 @@ object OnlineSync {
         return when (e.type) {
             "bet_won" -> "Pari gagné : +${p.optInt("payout")} 🪙" to p.optString("question")
             "bet_lost" -> "Pari perdu (−${p.optInt("stake")} 🪙)" to "${p.optString("question")} — résultat : ${p.optString("result")}"
+            "bet_refund" -> "Mise remboursée (${p.optInt("stake")} 🪙)" to "${p.optString("question")} — placée trop près du résultat, ou pari annulé"
             "bet_new" -> "Nouveau pari de ${p.optString("by")}" to p.optString("question")
             "trade_offer" -> "Proposition d'échange" to "${p.optString("from")} te propose un échange"
             "trade_accepted" -> "Échange accepté" to "${p.optString("by")} a accepté ton échange"

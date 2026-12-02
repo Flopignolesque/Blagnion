@@ -165,8 +165,8 @@ private fun StatsCard(vm: MainViewModel) {
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 MiniStat("Tirages", "${vm.totalRolls}", Modifier.weight(1f))
-                MiniStat("Rare garanti", "dans ${(Gacha.pityLimit - vm.pity).coerceAtLeast(0)}", Modifier.weight(1f))
-                MiniStat("Légendaire", "dans ${(Gacha.legLimit - vm.pityLeg).coerceAtLeast(0)}", Modifier.weight(1f))
+                MiniStat("Rare garanti", if (Gacha.rareLeft(vm.owned)) "dans ${(Gacha.pityLimit - vm.pity).coerceAtLeast(0)}" else "tous ✓", Modifier.weight(1f))
+                MiniStat("Légendaire", if (Gacha.legLeft(vm.owned)) "dans ${(Gacha.legLimit - vm.pityLeg).coerceAtLeast(0)}" else "tous ✓", Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
             val chance = String.format(Locale.FRANCE, "%.2f", Gacha.hitChance(vm.owned) * 100).trimEnd('0').trimEnd(',')
