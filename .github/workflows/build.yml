@@ -40,4 +40,5 @@ jobs:
           files: |
             ScodocPrime.apk
             ScodocPrime-test-chances-boostees.apk
+            ios/ScoDocPrime.js
           body: Télécharge ScodocPrime.apk depuis ton téléphone et installe-le.
