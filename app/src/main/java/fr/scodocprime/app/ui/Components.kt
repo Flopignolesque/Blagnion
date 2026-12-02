@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
@@ -201,6 +202,13 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
             }
         }
         Pill.Flower -> plain(cs.primaryContainer, cs.primary, "🌸 $txt", RoundedCornerShape(50))
+        Pill.Glitch -> Box(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
+            Text(txt, color = androidx.compose.ui.graphics.Color(0xCCFF2BD6), fontSize = fs, fontWeight = FontWeight.Black,
+                modifier = Modifier.offset(x = (-2).dp, y = 1.dp))
+            Text(txt, color = androidx.compose.ui.graphics.Color(0xCC00F0FF), fontSize = fs, fontWeight = FontWeight.Black,
+                modifier = Modifier.offset(x = 2.dp, y = (-1).dp))
+            Text(txt, color = c, fontSize = fs, fontWeight = FontWeight.Black)
+        }
     }
 }
 
