@@ -174,7 +174,7 @@ fun WebLoginScreen(vm: MainViewModel) {
                 LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
             vm.loginMessage?.let { msg ->
-                Card(
+                AppCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
                     modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth(),
                 ) {

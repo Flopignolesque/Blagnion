@@ -109,7 +109,7 @@ private fun NativeLoginScreen(vm: MainViewModel) {
         }
 
         if (vm.hasCreds) {
-            Card(
+            AppCard(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = cs.primaryContainer),
             ) {

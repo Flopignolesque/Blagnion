@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat
 import fr.scodocprime.app.MainActivity
 import fr.scodocprime.app.R
 import fr.scodocprime.app.data.NoteEvent
+import fr.scodocprime.app.data.Prefs
+import fr.scodocprime.app.ui.Themes
 import fr.scodocprime.app.ui.fmt
 
 object Notifier {
@@ -55,14 +57,17 @@ object Notifier {
         ensureChannels(ctx)
         val nm = NotificationManagerCompat.from(ctx)
         val group = "fr.scodocprime.NOTES"
+        // Textes de la notif selon le thème équipé (Sport, Mamie, Trader…).
+        val vocab = Themes.byId(Prefs(ctx).activeTheme).vocab
         notes.take(6).forEach { n ->
+            val v = fmt(n.value)
             val text = buildString {
-                append(n.description).append(" : ").append(fmt(n.value)).append("/20")
+                append(vocab.notifText(n.description, v))
                 n.moy?.let { append("  (moy. promo ").append(fmt(it)).append(")") }
             }
             val notif = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
                 .setSmallIcon(R.drawable.ic_stat_note)
-                .setContentTitle("Nouvelle note · ${n.moduleCode}")
+                .setContentTitle(vocab.notifTitle(n.moduleCode, v))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText("${n.moduleTitre}\n$text"))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)

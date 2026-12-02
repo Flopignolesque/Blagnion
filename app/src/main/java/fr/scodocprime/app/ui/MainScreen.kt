@@ -59,25 +59,11 @@ fun MainScreen(vm: MainViewModel) {
         is Route.ModuleDetail -> ModuleDetailScreen(vm, r.code)
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
         Route.Settings -> SettingsScreen(vm)
+        Route.Collection -> CollectionScreen(vm)
         null -> Tabs(vm)
     }
 
-    if (vm.showUnlockDialog) {
-        AlertDialog(
-            onDismissRequest = { vm.answerUnlock(false) },
-            icon = {
-                androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(KAWAII_GIRLS[0]), null,
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier.size(140.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
-                )
-            },
-            title = { Text("✨ THÈME SECRET DÉBLOQUÉ ✨") },
-            text = { Text("Kyaaa~ t'as appuyé jusqu'au bout senpai (≧◡≦) ♡\n\nTu veux activer le thème kawaii maintenant ? Tu peux le changer à tout moment dans Paramètres > Apparence.") },
-            confirmButton = { TextButton(onClick = { vm.answerUnlock(true) }) { Text("OUI UwU") } },
-            dismissButton = { TextButton(onClick = { vm.answerUnlock(false) }) { Text("Plus tard") } },
-        )
-    }
+    vm.reveal?.let { RevealOverlay(it, vm) }
 
     vm.askSaveCreds?.let { c ->
         AlertDialog(
@@ -109,15 +95,16 @@ private fun Tabs(vm: MainViewModel) {
         topBar = {
             TopAppBar(
                 title = {
-                    val kawaii = LocalKawaii.current
+                    val v = LocalAppTheme.current.vocab
                     Text(
                         when (vm.tab) {
-                            Tab.Home -> if (kawaii) "ScoDoc-chan UwU" else "ScoDoc Prime"
-                            Tab.Notes -> if (kawaii) "Mes nowotes OwO" else "Notes"
-                            Tab.News -> if (kawaii) "Nouveautés kyaa~" else "Nouveautés"
-                            Tab.Absences -> if (kawaii) "Absences (｡•́︿•̀｡)" else "Absences"
+                            Tab.Home -> v.appTitle
+                            Tab.Notes -> v.tabs[1]
+                            Tab.News -> v.tabs[2]
+                            Tab.Absences -> v.tabs[3]
                         },
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Bold, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 actions = {
@@ -130,14 +117,15 @@ private fun Tabs(vm: MainViewModel) {
             )
         },
         bottomBar = {
+            val tabs = LocalAppTheme.current.vocab.tabs
             NavigationBar {
                 NavigationBarItem(
                     selected = vm.tab == Tab.Home, onClick = { vm.tab = Tab.Home },
-                    icon = { Icon(Icons.Default.Home, null) }, label = { Text("Accueil") },
+                    icon = { Icon(Icons.Default.Home, null) }, label = { Text(tabs[0], maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 NavigationBarItem(
                     selected = vm.tab == Tab.Notes, onClick = { vm.tab = Tab.Notes },
-                    icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { Text("Notes") },
+                    icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { Text(tabs[1], maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 NavigationBarItem(
                     selected = vm.tab == Tab.News, onClick = { vm.tab = Tab.News },
@@ -147,11 +135,11 @@ private fun Tabs(vm: MainViewModel) {
                             if (n > 0) Badge { Text(if (n > 99) "99+" else "$n") }
                         }) { Icon(Icons.Default.Notifications, null) }
                     },
-                    label = { Text("Nouveautés") },
+                    label = { Text(tabs[2], maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 NavigationBarItem(
                     selected = vm.tab == Tab.Absences, onClick = { vm.tab = Tab.Absences },
-                    icon = { Icon(Icons.Default.DateRange, null) }, label = { Text("Absences") },
+                    icon = { Icon(Icons.Default.DateRange, null) }, label = { Text(tabs[3], maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
         },

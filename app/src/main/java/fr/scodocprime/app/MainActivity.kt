@@ -26,6 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -57,12 +59,17 @@ class MainActivity : FragmentActivity() {
         handleIntent(intent)
 
         setContent {
-            AppTheme(vm.theme, vm.palette) {
+            AppTheme(vm.theme, vm.activeTheme) {
                 LaunchedEffect(vm.lockEnabled) { applySecure(vm.lockEnabled) }
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-                if (vm.palette == fr.scodocprime.app.ui.PALETTE_KAWAII && !locked) {
-                    fr.scodocprime.app.ui.KawaiiBackground(Modifier.fillMaxSize())
-                }
+                val spec = fr.scodocprime.app.ui.LocalAppTheme.current
+                // Fond du thème + décor animé, puis l'appli par-dessus (à l'envers pour « Australie »).
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(fr.scodocprime.app.ui.LocalRootBackground.current)
+                        .graphicsLayer { rotationZ = if (spec.upsideDown && !locked) 180f else 0f },
+                ) {
+                if (!locked) fr.scodocprime.app.ui.ThemeDecoration(spec.deco)
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (locked) {
                         LockScreen()

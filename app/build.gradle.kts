@@ -5,8 +5,8 @@ plugins {
 }
 
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-// Nombre d'appuis sur la moyenne pour débloquer le thème secret (-PsecretTaps=1 pour la version test).
-val secretTaps = (project.findProperty("secretTaps") as String?)?.toIntOrNull() ?: 1000
+// Version test des tirages : chances boostées (-PgachaTest=true).
+val gachaTest = (project.findProperty("gachaTest") as String?) == "true"
 
 android {
     namespace = "fr.scodocprime.app"
@@ -17,8 +17,8 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber" + if (secretTaps != 1000) "-test$secretTaps" else ""
-        buildConfigField("int", "SECRET_TAPS", secretTaps.toString())
+        versionName = "1.0.$buildNumber" + if (gachaTest) "-test" else ""
+        buildConfigField("boolean", "GACHA_TEST", gachaTest.toString())
     }
 
     signingConfigs {

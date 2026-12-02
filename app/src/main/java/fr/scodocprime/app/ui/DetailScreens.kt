@@ -98,7 +98,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                AppCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (m.sae) "SAÉ" else "Ressource", style = MaterialTheme.typography.labelMedium,
@@ -124,7 +124,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
                 item { SectionTitle("Compte dans") }
                 items(ues, key = { "u_" + it.first.code }) { (ue, um) ->
                     val color = parseColor(ue.color, MaterialTheme.colorScheme.primary)
-                    Card(Modifier.fillMaxWidth().clickable { vm.open(Route.UeDetail(ue.code)) }) {
+                    AppCard(Modifier.fillMaxWidth().clickable { vm.open(Route.UeDetail(ue.code)) }) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(6.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(color))
                             Spacer(Modifier.width(12.dp))
@@ -157,7 +157,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
 
 @Composable
 private fun EvaluationCard(e: Evaluation, isNew: Boolean, repart: Repart?, onRetry: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -175,7 +175,7 @@ private fun EvaluationCard(e: Evaluation, isNew: Boolean, repart: Repart?, onRet
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                NotePill(e.note?.value, e.hasNote, big = true)
+                NotePill(e.note?.value, e.hasNote, big = true, moy = e.note?.moy)
             }
             val n = e.note
             if (e.hasNote && n != null && (n.min != null || n.moy != null || n.max != null)) {
@@ -244,7 +244,7 @@ fun UeDetailScreen(vm: MainViewModel, code: String) {
             if (mods.isNotEmpty()) {
                 item { SectionTitle("Ce qui compte dans cette UE") }
                 item {
-                    Card(Modifier.fillMaxWidth()) {
+                    AppCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(vertical = 8.dp)) {
                             mods.sortedByDescending { it.coef ?: 0.0 }.forEachIndexed { i, um ->
                                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
@@ -290,7 +290,7 @@ private fun Simulator(mods: List<UeModule>, totalCoef: Double, color: androidx.c
     val knownSum = known.sumOf { (it.coef ?: 0.0) * (it.moyenne ?: 0.0) }
     val remCoef = remaining.sumOf { it.coef ?: 0.0 }
 
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text("Objectif : ${fmt(target.toDouble())}/20", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Slider(value = target, onValueChange = { target = (it * 2).roundToInt() / 2f }, valueRange = 0f..20f)

@@ -2,6 +2,10 @@ package fr.scodocprime.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +52,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun ErrorCard(msg: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+    AppCard(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
             Spacer(Modifier.width(12.dp))
@@ -59,7 +63,7 @@ fun ErrorCard(msg: String) {
 
 @Composable
 fun InfoCard(msg: String) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    AppCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(12.dp))
@@ -72,31 +76,131 @@ fun InfoCard(msg: String) {
 fun NewBadge() {
     Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(50)) {
         Text(
-            if (LocalKawaii.current) "NYAA NEW ✨" else "NOUVEAU", color = MaterialTheme.colorScheme.onPrimary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+            LocalAppTheme.current.vocab.newBadge, color = MaterialTheme.colorScheme.onPrimary, fontSize = 10.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
 }
 
-/** Pastille colorée avec la note. */
+/** Carte qui suit la forme et la bordure du thème actif. */
 @Composable
-fun NotePill(value: String?, real: Boolean, big: Boolean = false) {
+fun AppCard(
+    modifier: Modifier = Modifier,
+    colors: androidx.compose.material3.CardColors = CardDefaults.cardColors(),
+    border: androidx.compose.foundation.BorderStroke? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Card(modifier = modifier, colors = colors, border = border ?: themeBorder(), content = content)
+}
+
+/**
+ * Pastille qui affiche une note, stylée selon le thème.
+ * @param moy moyenne de la promo (pour le thème Trader : flèche haut/bas).
+ */
+@Composable
+fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? = null) {
+    val spec = LocalAppTheme.current
+    val cs = MaterialTheme.colorScheme
     val v = value.toD()
-    val c = if (real) noteColor(v) else MaterialTheme.colorScheme.outline
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(c.copy(alpha = 0.15f))
-            .padding(horizontal = if (big) 16.dp else 12.dp, vertical = if (big) 8.dp else 6.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        val emoji = if (!LocalKawaii.current || !real) "" else when {
-            v == null -> " 🤔"
-            v >= 14 -> " ✨"
-            v >= 10 -> " 💖"
-            else -> " 💀"
+    val c = if (real) noteColor(v) else cs.outline
+    val fs = if (big) 26.sp else 18.sp
+    val padH = if (big) 16.dp else 12.dp
+    val padV = if (big) 8.dp else 6.dp
+    val txt = if (real) fmt(value) else "—"
+
+    @Composable
+    fun plain(bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, label: String,
+              shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
+              border: androidx.compose.foundation.BorderStroke? = null, mod: Modifier = Modifier) {
+        Box(
+            mod.clip(shape).background(bg)
+                .then(if (border != null) Modifier.border(border, shape) else Modifier)
+                .padding(horizontal = padH, vertical = padV),
+            contentAlignment = Alignment.Center,
+        ) { Text(label, color = fg, fontWeight = FontWeight.Black, fontSize = fs, maxLines = 1) }
+    }
+
+    if (!real) {
+        plain(c.copy(alpha = 0.15f), c, "—")
+        return
+    }
+    when (spec.pill) {
+        Pill.Default -> plain(c.copy(alpha = 0.15f), c, txt)
+        Pill.RedCircle -> {
+            // Note entourée au stylo rouge, un peu penchée
+            val red = androidx.compose.ui.graphics.Color(0xFFD32F2F)
+            Box(
+                Modifier.graphicsLayer { rotationZ = -6f }
+                    .border(2.dp, red, androidx.compose.foundation.shape.CircleShape)
+                    .padding(horizontal = padH, vertical = padV),
+                contentAlignment = Alignment.Center,
+            ) { Text("$txt/20", color = red, fontSize = fs, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
-        Text(if (real) fmt(value) + emoji else "—", color = c, fontWeight = FontWeight.Black, fontSize = if (big) 26.sp else 18.sp)
+        Pill.Terminal -> Text("[ $txt ]", color = c, fontSize = fs, fontWeight = FontWeight.Bold, maxLines = 1)
+        Pill.Boxed -> plain(cs.onSurface, cs.surface, txt, RoundedCornerShape(0.dp))
+        Pill.Scoreboard -> plain(
+            androidx.compose.ui.graphics.Color(0xFF0A0A0A), cs.tertiary, txt, RoundedCornerShape(4.dp),
+            androidx.compose.foundation.BorderStroke(2.dp, cs.tertiary),
+        )
+        Pill.Neon -> plain(c.copy(alpha = 0.12f), c, txt, RoundedCornerShape(50), androidx.compose.foundation.BorderStroke(2.dp, c))
+        Pill.Mono -> plain(
+            androidx.compose.ui.graphics.Color.Transparent, cs.onSurface, txt, RoundedCornerShape(0.dp),
+            androidx.compose.foundation.BorderStroke(1.dp, cs.onSurface),
+        )
+        Pill.Ticker -> {
+            val ref = moy.toD() ?: 10.0
+            val up = (v ?: 0.0) >= ref
+            val col = if (up) cs.primary else cs.tertiary
+            val delta = v?.let { it - ref }
+            val d = delta?.let { (if (it >= 0) "+" else "−") + fmt(kotlin.math.abs(it)) } ?: ""
+            plain(col.copy(alpha = 0.15f), col, (if (up) "▲ " else "▼ ") + txt + if (big && d.isNotEmpty()) "  $d" else "",
+                RoundedCornerShape(4.dp))
+        }
+        Pill.Weather -> {
+            val w = when {
+                v == null -> "🌫️"
+                v >= 16 -> "☀️"
+                v >= 12 -> "🌤️"
+                v >= 10 -> "⛅"
+                v >= 8 -> "🌧️"
+                else -> "⛈️"
+            }
+            plain(c.copy(alpha = 0.15f), c, "$w $txt", RoundedCornerShape(50))
+        }
+        Pill.Emoji -> {
+            val (hi, mid, lo) = spec.pillEmojis
+            val e = when {
+                v == null -> "🤔"
+                v >= 14 -> hi
+                v >= 10 -> mid
+                else -> lo
+            }
+            plain(c.copy(alpha = 0.15f), c, "$txt $e", RoundedCornerShape(50))
+        }
+        Pill.Roman -> plain(cs.primaryContainer, cs.primary, v?.let { roman(it) } ?: txt, RoundedCornerShape(2.dp))
+        Pill.Chip -> {
+            // Jeton de casino : disque coloré, bord pointillé blanc
+            val d = if (big) 64.dp else 48.dp
+            Box(
+                Modifier.size(d).clip(androidx.compose.foundation.shape.CircleShape).background(c)
+                    .drawBehind {
+                        val r = size.minDimension / 2
+                        drawCircle(
+                            androidx.compose.ui.graphics.Color.White, radius = r * 0.82f,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = r * 0.16f,
+                                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(r * 0.35f, r * 0.25f)),
+                            ),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(txt, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Black,
+                    fontSize = if (big) 18.sp else 13.sp, maxLines = 1)
+            }
+        }
+        Pill.Flower -> plain(cs.primaryContainer, cs.primary, "🌸 $txt", RoundedCornerShape(50))
     }
 }
 
