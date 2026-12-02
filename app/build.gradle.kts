@@ -8,7 +8,10 @@ val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 // Version test des tirages : chances boostées (-PgachaTest=true).
 val gachaTest = (project.findProperty("gachaTest") as String?) == "true"
 // Adresse du serveur des paris (fournie par la CI après déploiement, vide sinon).
-val parisUrl = ((project.findProperty("parisUrl") as String?) ?: "").trim().trimEnd('/')
+// Sinon, adresse du serveur déjà déployé (server/deployed-url.txt).
+val parisUrl = ((project.findProperty("parisUrl") as String?)?.takeIf { it.isNotBlank() }
+    ?: rootProject.file("server/deployed-url.txt").takeIf { it.exists() }?.readText()
+    ?: "").trim().trimEnd('/')
 
 android {
     namespace = "fr.scodocprime.app"
