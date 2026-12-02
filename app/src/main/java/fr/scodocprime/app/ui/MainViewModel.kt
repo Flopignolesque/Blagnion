@@ -516,8 +516,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (equip && t != null) equipTheme(t.id)
     }
 
-    }
-
     fun setUrl(input: String) {
         var u = input.trim().ifEmpty { DEFAULT_URL }
         // HTTPS obligatoire : on ne parle jamais au serveur en clair.
