@@ -149,6 +149,10 @@ private const val HL_RINGS = 8
 private const val HL_TRAIL = 40
 private const val HL_AMBIENT = 18
 
+private val HL_BLOB_X = floatArrayOf(0.15f, 0.85f, 0.55f, 0.3f)
+private val HL_BLOB_Y = floatArrayOf(0.2f, 0.35f, 0.8f, 0.6f)
+private val HL_BLOB_DEPTH = floatArrayOf(1f, 0.6f, 1.3f, 0.8f)
+
 private class HlFx {
     // Étincelles ✦ (éclats de prisme au tap)
     val sx = FloatArray(HL_SPARKS)
@@ -281,15 +285,15 @@ fun HoloDecor() {
         drawRect(HL_BG)
 
         // Reflets irisés doux qui glissent avec l'inclinaison (parallaxe).
-        val bxs = floatArrayOf(0.15f, 0.85f, 0.55f, 0.3f)
-        val bys = floatArrayOf(0.2f, 0.35f, 0.8f, 0.6f)
-        val depth = floatArrayOf(1f, 0.6f, 1.3f, 0.8f)
+        val bxs = HL_BLOB_X
+        val bys = HL_BLOB_Y
+        val depth = HL_BLOB_DEPTH
         for (i in 0 until 4) {
             val c = Offset(
                 w * (bxs[i] + tx * 0.18f * depth[i]) + sin(t * 0.21f + i * 2f) * w * 0.06f,
                 h * (bys[i] + ty * 0.12f * depth[i]) + cos(t * 0.17f + i * 1.3f) * h * 0.04f,
             )
-            val rad = w * (0.55f + 0.1f * i % 2)
+            val rad = w * (0.55f + 0.1f * (i % 2))
             drawCircle(Brush.radialGradient(blobs[i], center = c, radius = rad), radius = rad, center = c)
         }
 
