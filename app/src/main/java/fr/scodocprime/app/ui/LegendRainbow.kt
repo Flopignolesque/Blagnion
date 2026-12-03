@@ -516,7 +516,7 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
         // Reflet qui glisse le long de l'arc.
         if (p >= 1f) {
             val sh = (t * 45f) % 260f - 40f
-            if (sh > -20f && sh < 180f) {
+            if (sh > -20f && sh < 162f) {
                 drawArc(
                     Color.White.copy(alpha = 0.13f), 180f + sh.coerceAtLeast(0f), 18f, false,
                     topLeft = Offset(cx - rMid, cy - rMid), size = Size(rMid * 2f, rMid * 2f),
