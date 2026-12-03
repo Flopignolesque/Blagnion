@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DetailScaffold(vm: MainViewModel, title: String, subtitle: String?, content: @Composable (PaddingValues) -> Unit) {
+internal fun DetailScaffold(vm: MainViewModel, title: String, subtitle: String?, content: @Composable (PaddingValues) -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -253,8 +253,7 @@ fun UeDetailScreen(vm: MainViewModel, code: String) {
                         }
                     }
                 }
-                item { SectionTitle("Simulateur") }
-                item { Simulator(mods, totalCoef, color) }
+                item { SimulatorButton("🧮 Simuler ${ue.code}", "Ce qu'il te faut sur les évals restantes pour valider") { vm.open(Route.Simulator(ue.code)) } }
             }
         }
     }
@@ -277,71 +276,5 @@ private fun ContributionRow(vm: MainViewModel, um: UeModule, totalCoef: Double, 
         }
         Text(um.moyenne?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, fontSize = 18.sp,
             color = um.moyenne?.let { noteColor(it) } ?: MaterialTheme.colorScheme.outline)
-    }
-}
-
-@Composable
-private fun Simulator(mods: List<UeModule>, totalCoef: Double, color: androidx.compose.ui.graphics.Color) {
-    var target by remember { mutableFloatStateOf(10f) }
-    val sim = remember(mods) { mutableStateMapOf<String, Float>().apply { mods.forEach { put(it.code, (it.moyenne ?: 10.0).toFloat()) } } }
-
-    val known = mods.filter { it.moyenne != null }
-    val remaining = mods.filter { it.moyenne == null }
-    val knownSum = known.sumOf { (it.coef ?: 0.0) * (it.moyenne ?: 0.0) }
-    val remCoef = remaining.sumOf { it.coef ?: 0.0 }
-
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text("Objectif : ${fmt(target.toDouble())}/20", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Slider(value = target, onValueChange = { target = (it * 2).roundToInt() / 2f }, valueRange = 0f..20f)
-            val msg = when {
-                remaining.isEmpty() -> {
-                    val cur = if (totalCoef > 0) knownSum / totalCoef else 0.0
-                    "Tous les modules sont notés : estimation ${fmt(cur)}/20" +
-                        if (cur >= target) " — objectif atteint." else " — objectif pas atteint."
-                }
-                else -> {
-                    val need = (target * totalCoef - knownSum) / remCoef
-                    when {
-                        need <= 0 -> "Objectif déjà assuré, même avec 0 dans les ${remaining.size} module(s) pas encore noté(s)."
-                        need > 20 -> "Objectif impossible : il faudrait ${fmt(need)} de moyenne sur ce qui reste."
-                        else -> "Il te faut au moins ${fmt(need)} de moyenne sur les ${remaining.size} module(s) pas encore noté(s) " +
-                            "(${remaining.joinToString(", ") { it.code }})."
-                    }
-                }
-            }
-            Text(msg, style = MaterialTheme.typography.bodyMedium)
-
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider()
-            Spacer(Modifier.height(12.dp))
-            val simAvg = if (totalCoef > 0) mods.sumOf { (it.coef ?: 0.0) * (sim[it.code] ?: 10f) } / totalCoef else 0.0
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Simulation libre", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("Bouge les moyennes pour voir le résultat", style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(fmt(simAvg), fontSize = 28.sp, fontWeight = FontWeight.Black, color = noteColor(simAvg))
-            }
-            mods.forEach { um ->
-                val v = sim[um.code] ?: 10f
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Text(um.code, style = MaterialTheme.typography.labelMedium, color = color, modifier = Modifier.width(72.dp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Slider(
-                        value = v, onValueChange = { sim[um.code] = (it * 2).roundToInt() / 2f }, valueRange = 0f..20f,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(fmt(v.toDouble()), modifier = Modifier.width(44.dp), fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            TextButton(onClick = { mods.forEach { sim[it.code] = (it.moyenne ?: 10.0).toFloat() } }) { Text("Réinitialiser") }
-            Text(
-                "Estimation à partir des coefs de l'UE, sans bonus/malus. La moyenne officielle reste celle de ScoDoc.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }

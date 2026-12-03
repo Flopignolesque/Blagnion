@@ -78,6 +78,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         val fire = if (vm.fireMult > 1) "🔥 ON FIRE ×${vm.fireMult} (${vm.fireStreak}) · " else if (vm.fireStreak >= 100) "🔥 ${vm.fireStreak}/${Gacha.FIRE_STEP} · " else ""
         HeaderCard(r, vm.lastRoll?.let { fire + it }) { vm.onGachaTap() }
     }
+    item(key = "sim_btn") { SimulatorButton { vm.open(Route.Simulator()) } }
 
     val hl = vm.highlights
     val recentEvents = vm.events.filter { it.semId == vm.selected }.take(3)
@@ -321,6 +322,7 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
         )
     }
     if (r == null) return
+    item(key = "sim_btn") { SimulatorButton { vm.open(Route.Simulator(vm.filter.takeIf { f -> r.ue(f) != null })) } }
     item(key = "filters") {
         val opts = listOf("all" to "Tout", "res" to "Ressources", "sae" to "SAÉ") + r.ues.map { it.code to it.code }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -78,6 +78,7 @@ fun MainScreen(vm: MainViewModel) {
         Route.Roulette -> RouletteScreen(vm, ovm)
         Route.Blackjack -> BlackjackScreen(vm, ovm)
         is Route.Table -> TableScreen(vm, ovm, r.id)
+        is Route.Simulator -> SimulatorScreen(vm, r.ueCode)
         null -> Tabs(vm, ovm)
     }
     }
