@@ -84,7 +84,7 @@ class MainActivity : FragmentActivity() {
                     Modifier
                         .fillMaxSize()
                         .background(fr.scodocprime.app.ui.LocalRootBackground.current)
-                        .graphicsLayer { rotationZ = if (spec.upsideDown && !locked) 180f else 0f },
+                        .graphicsLayer { rotationZ = if (spec.upsideDown && !locked) 180f else 0f }
                         .then(if (spec.legendary) Modifier.trackTouches(touch) else Modifier),
                 ) {
                 if (!locked) {
