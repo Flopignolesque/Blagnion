@@ -323,7 +323,7 @@ fun VoidOverlay() {
                     0f to Color.Transparent,
                     0.55f to Color.Transparent,
                     1f to Color.Black.copy(alpha = 0.32f),
-                    center = center,
+                    center = Offset(size.width / 2f, size.height / 2f),
                     radius = size.maxDimension * 0.72f,
                 )
                 val holeR = 140.dp.toPx()
@@ -498,7 +498,7 @@ fun voidCardModifier(): Modifier {
             }
         }
         // Le contenu de la carte dans sa propre couche : redessiner le contour ne redessine pas le texte.
-        .graphicsLayer()
+        .graphicsLayer {}
 }
 
 // ---------------------------------------------------------------------
