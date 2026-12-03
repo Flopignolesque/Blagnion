@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.webkit.CookieManager
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -44,6 +45,8 @@ sealed interface Route {
     data object Roulette : Route
     data object Blackjack : Route
     data class Table(val id: Long) : Route
+    /** Simulateur de moyennes, éventuellement centré sur une UE. */
+    data class Simulator(val ueCode: String? = null) : Route
 }
 
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -66,6 +69,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var releve by mutableStateOf<Releve?>(null)
         private set
+
+    /** Notes simulées (clé d'éval → note), gardées tant qu'on reste sur le même semestre. */
+    val simNotes = mutableStateMapOf<String, Double>()
     var events by mutableStateOf(prefs.events())
         private set
     var loading by mutableStateOf(false)
@@ -261,6 +267,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         selected = id
         prefs.selectedSem = id
         stack = emptyList()
+        simNotes.clear()
         releve = try {
             prefs.cachedReleve(id)?.let { Parser.releve(JSONObject(it)) }
         } catch (_: Exception) {
@@ -582,6 +589,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         selected = null
         semestres = emptyList()
         releve = null
+        simNotes.clear()
         logout()
     }
 
