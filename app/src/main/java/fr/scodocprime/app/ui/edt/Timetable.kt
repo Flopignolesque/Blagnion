@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -118,12 +119,15 @@ fun TimetableView(
     onChangeTarget: (() -> Unit)?,
     onOpenTimetable: (fr.scodocprime.app.edt.Target, IsoWeek) -> Unit,
     onOpenLister: (fr.scodocprime.app.edt.Target) -> Unit,
+    onSearch: () -> Unit,
 ) {
     val target = evm.target ?: return
     val dept = evm.dept ?: return
     val now = rememberNow()
     val today = now.toLocalDate()
     val compact = remember { evm.prefs.edtCompactWeek }
+    val showMenu = remember { evm.prefs.edtShowMenu }
+    val menu = if (showMenu) evm.menu else emptyList()
     var open by remember { mutableStateOf<Course?>(null) }
     val dark = LocalEdtDark.current
 
@@ -141,6 +145,7 @@ fun TimetableView(
             isCurrentWeek = evm.week == current,
             onWeek = { evm.goWeek(addWeeks(evm.week, it)) },
             onToday = { evm.goWeek(current) },
+            onSearch = onSearch,
         )
         if (!isGroup) {
             OutlinedButton(onClick = { onOpenLister(target) }, modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -185,7 +190,7 @@ fun TimetableView(
                     courses.isEmpty() -> EmptyWeek { evm.goWeek(addWeeks(evm.week, 1)) }
                     weekMode -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         WeekGrid(evm.week, evm.days, courses, showGroups = false, now = now, onOpen = { open = it })
-                        val m = menuFor(evm.menu, today)
+                        val m = menuFor(menu, today)
                         if (m != null && fr.scodocprime.app.edt.isoWeekOf(today) == evm.week) {
                             Box(Modifier.padding(16.dp)) { MenuCard(m) }
                         }
@@ -196,7 +201,7 @@ fun TimetableView(
                         showGroups = !isGroup,
                         now = now,
                         onOpen = { open = it },
-                        menu = menuFor(evm.menu, dateOf(evm.week, evm.day)),
+                        menu = menuFor(menu, dateOf(evm.week, evm.day)),
                     )
                 }
             }
@@ -215,7 +220,7 @@ fun TimetableView(
 }
 
 @Composable
-private fun TopBar(title: String, onTitle: (() -> Unit)?, week: IsoWeek, isCurrentWeek: Boolean, onWeek: (Int) -> Unit, onToday: () -> Unit) {
+private fun TopBar(title: String, onTitle: (() -> Unit)?, week: IsoWeek, isCurrentWeek: Boolean, onWeek: (Int) -> Unit, onToday: () -> Unit, onSearch: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
@@ -228,6 +233,7 @@ private fun TopBar(title: String, onTitle: (() -> Unit)?, week: IsoWeek, isCurre
                 if (onTitle != null) Icon(Icons.Default.KeyboardArrowDown, "Changer")
             }
             if (!isCurrentWeek) TextButton(onClick = onToday) { Text("Aujourd'hui") }
+            IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Chercher un prof, un module ou une salle") }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onWeek(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Semaine précédente") }
@@ -341,6 +347,7 @@ fun CourseCard(c: Course, showGroups: Boolean, state: CourseState?, modifier: Mo
         modifier
             .alpha(if (state == CourseState.Past) 0.6f else 1f)
             .then(if (state == CourseState.Now) Modifier.border(2.dp, EdtPalette.now(dark), shape) else Modifier)
+            .then(if (!compact) Modifier.height(IntrinsicSize.Min) else Modifier)
             .clip(shape)
             .background(bg)
             .clickable { onOpen(c) },

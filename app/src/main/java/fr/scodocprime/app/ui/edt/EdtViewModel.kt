@@ -169,7 +169,7 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         if (meta.status == LoadStatus.Error) loadMeta()
         if (data.status == LoadStatus.Error) load(week, silent = false)
         else if (System.currentTimeMillis() - loadedAt > FlopClient.CACHE_TTL_MS) load(week, silent = true)
-        if (menu.isEmpty()) loadMenu()
+        if (menu.isEmpty() && prefs.edtShowMenu) loadMenu()
     }
 
     companion object {

@@ -43,6 +43,8 @@ sealed interface Route {
     data class Simulator(val ueCode: String? = null) : Route
     /** Emploi du temps d'un·e prof, d'une salle, d'un module ou d'un autre groupe. */
     data class EdtTimetable(val dept: String, val target: fr.scodocprime.app.edt.Target, val week: fr.scodocprime.app.edt.IsoWeek? = null) : Route
+    /** Recherche d'un·e prof, d'un module ou d'une salle. */
+    data object EdtSearch : Route
     /** Liste des prochains cours d'une cible. */
     data class EdtLister(val dept: String, val target: fr.scodocprime.app.edt.Target) : Route
 }

@@ -61,4 +61,10 @@ class DirectoryTest {
     fun decodesEntities() {
         assertEquals("Génie & \"Maint\" 'x' <y>", decodeEntities("G&#233;nie &amp; &quot;Maint&quot; &#x27;x&apos; &lt;y&gt;"))
     }
+
+    @Test
+    fun foldSearchIgnoresAccentsAndCase() {
+        assertEquals("eloise", foldSearch(" Éloïse "))
+        assertEquals("cafe creme", foldSearch("Café CRÈME"))
+    }
 }

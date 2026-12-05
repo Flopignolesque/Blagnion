@@ -237,6 +237,10 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
 
+            // ---------------- Emploi du temps ----------------
+            item { SectionTitle("Emploi du temps") }
+            item { AppCard(Modifier.fillMaxWidth()) { fr.scodocprime.app.ui.edt.EdtSettingsCard() } }
+
             // ---------------- Apparence ----------------
             item { SectionTitle("Apparence") }
             item {

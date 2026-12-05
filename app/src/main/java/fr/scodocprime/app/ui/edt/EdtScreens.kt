@@ -1,8 +1,6 @@
 package fr.scodocprime.app.ui.edt
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -65,6 +63,7 @@ fun EdtTab(vm: MainViewModel) {
                 onChangeTarget = { picking = true },
                 onOpenTimetable = { t, w -> evm.dept?.let { vm.open(Route.EdtTimetable(it, t, w)) } },
                 onOpenLister = { t -> evm.dept?.let { vm.open(Route.EdtLister(it, t)) } },
+                onSearch = { vm.open(Route.EdtSearch) },
             )
         }
     }
@@ -83,15 +82,34 @@ fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: Is
             onChangeTarget = null,
             onOpenTimetable = { t, w -> vm.open(Route.EdtTimetable(dept, t, w)) },
             onOpenLister = { t -> vm.open(Route.EdtLister(dept, t)) },
+            onSearch = { vm.open(Route.EdtSearch) },
         )
     }
 }
 
-/** Liste des prochains cours d'une cible (complétée à la tâche 8). */
+/** Liste des prochains cours d'une cible. */
 @Composable
 fun EdtListerScreen(vm: MainViewModel, dept: String, target: Target) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val client = remember { EdtViewModel.sharedClient(ctx) }
     EdtScaffold(vm, "Prochains cours") {
-        Box(Modifier.fillMaxSize()) { Skeletons() }
+        EdtLister(
+            client, dept, target,
+            onWeek = { vm.open(Route.EdtTimetable(dept, target, null)) },
+            onTimetable = { t, w -> vm.open(Route.EdtTimetable(dept, t, w)) },
+            onLister = { t -> vm.open(Route.EdtLister(dept, t)) },
+        )
+    }
+}
+
+/** Recherche (prof, module, salle). */
+@Composable
+fun EdtSearchScreen(vm: MainViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val client = remember { EdtViewModel.sharedClient(ctx) }
+    val prefs = remember { fr.scodocprime.app.data.Prefs(ctx) }
+    EdtScaffold(vm, "Chercher") {
+        EdtSearch(client, prefs.edtDept) { d, t -> vm.open(Route.EdtTimetable(d, t, null)) }
     }
 }
 

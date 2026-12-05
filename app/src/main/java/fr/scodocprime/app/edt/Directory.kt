@@ -94,3 +94,8 @@ fun parseIcsLinks(html: String): IcsLinks {
     }
     return IcsLinks(maps.getValue("structural_group"), maps.getValue("tutor"), maps.getValue("room"))
 }
+
+private val MARKS = Regex("\\p{M}+")
+
+/** Pour la recherche : sans accents, en minuscules, sans espaces autour. */
+fun foldSearch(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(MARKS, "").lowercase().trim()
