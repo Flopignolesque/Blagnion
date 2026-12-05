@@ -38,7 +38,7 @@ sealed interface Route {
     data class ModuleDetail(val code: String) : Route
     data class UeDetail(val code: String) : Route
     data object Settings : Route
-    data object Collection : Route
+    data object Themes : Route
     /** Simulateur de moyennes, éventuellement centré sur une UE. */
     data class Simulator(val ueCode: String? = null) : Route
 }

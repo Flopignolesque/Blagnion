@@ -249,12 +249,12 @@ fun SettingsScreen(vm: MainViewModel) {
                             supportingContent = { Text("${current.emoji} ${current.name}") },
                             leadingContent = {
                                 ThemePreview(
-                                    current, true,
+                                    current,
                                     Modifier.size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
                                     emojiSize = 20,
                                 )
                             },
-                            modifier = Modifier.clickable { vm.open(Route.Collection) },
+                            modifier = Modifier.clickable { vm.open(Route.Themes) },
                             colors = transparent(),
                         )
                     }

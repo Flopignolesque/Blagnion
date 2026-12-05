@@ -71,7 +71,7 @@ fun MainScreen(vm: MainViewModel) {
         is Route.ModuleDetail -> ModuleDetailScreen(vm, r.code)
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
         Route.Settings -> SettingsScreen(vm)
-        Route.Collection -> CollectionScreen(vm)
+        Route.Themes -> ThemesScreen(vm)
         is Route.Simulator -> SimulatorScreen(vm, r.ueCode)
         null -> Tabs(vm)
     }

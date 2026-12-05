@@ -149,9 +149,9 @@ fun HeaderCard(r: Releve) {
     // Couleurs lisibles directement sur le fond du thème (plus de carte colorée derrière).
     val ink = cs.onBackground
     val soft = cs.onSurfaceVariant
-    val big = if (spec.rarity == null) noteColor(r.moyenne?.numeric).takeIf { r.moyenne?.numeric != null } ?: cs.primary else cs.primary
+    val big = if (spec.light == null && spec.dark == null) noteColor(r.moyenne?.numeric).takeIf { r.moyenne?.numeric != null } ?: cs.primary else cs.primary
     // Ombre douce sous le texte quand le fond est chargé (décor animé, images).
-    val shadow = if (spec.deco != Deco.None || spec.userImages)
+    val shadow = if (spec.deco != Deco.None)
         androidx.compose.ui.graphics.Shadow(LocalRootBackground.current.takeIf { it.alpha > 0f }?.copy(alpha = 0.9f) ?: cs.surface.copy(alpha = 0.9f), blurRadius = 10f)
     else null
     fun st(base: androidx.compose.ui.text.TextStyle) = if (shadow != null) base.copy(shadow = shadow) else base
@@ -165,11 +165,10 @@ fun HeaderCard(r: Releve) {
         if (kawaii) Sparkles(Modifier.matchParentSize())
         val portraitMod = Modifier.align(Alignment.TopEnd).padding(12.dp).width(96.dp).height(128.dp)
             .graphicsLayer { rotationZ = 4f - wobble * 3 }
-        val hasUserImgs = spec.userImages && rememberUserImages(spec.id).isNotEmpty()
-        if (kawaii) KawaiiPortrait(portraitMod) else if (hasUserImgs) UserPortrait(spec.id, portraitMod)
+        if (kawaii) KawaiiPortrait(portraitMod)
         Column(Modifier.padding(horizontal = 6.dp, vertical = 10.dp)) {
             // En kawaii, on laisse la place au portrait en haut à droite.
-            val endGap = if (kawaii || hasUserImgs) Modifier.padding(end = 104.dp) else Modifier
+            val endGap = if (kawaii) Modifier.padding(end = 104.dp) else Modifier
             r.nom?.let { Text(it, color = ink, style = st(MaterialTheme.typography.titleMedium), fontWeight = FontWeight.SemiBold, modifier = endGap) }
             val sub = listOfNotNull(r.titreSemestre, r.formation).joinToString(" · ")
             if (sub.isNotEmpty()) Text(sub, color = soft, style = st(MaterialTheme.typography.bodySmall), modifier = endGap)

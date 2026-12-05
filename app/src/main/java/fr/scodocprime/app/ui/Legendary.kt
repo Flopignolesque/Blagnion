@@ -64,7 +64,7 @@ val LocalTilt = staticCompositionLocalOf { TiltState() }
 
 /** Thèmes qui ont droit au traitement « de fou » (Légendaires de la boutique). */
 val ThemeSpec.legendary: Boolean get() = id in LEGEND_IDS
-private val LEGEND_IDS = setOf("cosmos", "aquarium", "noiror", "hologramme", "hentai", "armpit", "feet", "arcenciel", "neant", "divin")
+private val LEGEND_IDS = setOf("cosmos", "aquarium", "noiror", "arcenciel", "neant", "divin")
 
 /** Suit le doigt sur toute l'appli, sans gêner les clics ni le défilement. */
 fun Modifier.trackTouches(state: TouchState): Modifier = pointerInput(state) {
@@ -132,8 +132,6 @@ fun LegendDecor(id: String, fallback: @Composable () -> Unit) {
         "cosmos" -> CosmosDecor()
         "aquarium" -> AquariumDecor()
         "noiror" -> NoirOrDecor()
-        "hologramme" -> HoloDecor()
-        "hentai", "armpit", "feet" -> NsfwDecor(id)
         "arcenciel" -> RainbowDecor()
         "neant" -> VoidDecor()
         "divin" -> DivineDecor()
@@ -147,8 +145,6 @@ fun legendCardModifier(id: String): Modifier = when (id) {
     "cosmos" -> cosmosCardModifier()
     "aquarium" -> aquariumCardModifier()
     "noiror" -> noirOrCardModifier()
-    "hologramme" -> holoCardModifier()
-    "hentai", "armpit", "feet" -> nsfwCardModifier(id)
     "arcenciel" -> rainbowCardModifier()
     "neant" -> voidCardModifier()
     "divin" -> divineCardModifier()
@@ -158,7 +154,6 @@ fun legendCardModifier(id: String): Modifier = when (id) {
 /** Transformation de tout l'en-tête de l'accueil (ex. pivot 3D de l'Hologramme). */
 @Composable
 fun legendHeaderModifier(id: String): Modifier = when (id) {
-    "hologramme" -> holoHeaderModifier()
     "divin" -> divineHeaderModifier()
     else -> Modifier
 }
@@ -170,8 +165,6 @@ fun LegendHeaderBackdrop(id: String, r: Releve, modifier: Modifier) {
         "cosmos" -> CosmosHeaderBackdrop(r, modifier)
         "aquarium" -> AquariumHeaderBackdrop(r, modifier)
         "noiror" -> NoirOrHeaderBackdrop(r, modifier)
-        "hologramme" -> HoloHeaderBackdrop(r, modifier)
-        "hentai", "armpit", "feet" -> NsfwHeaderBackdrop(id, r, modifier)
         "arcenciel" -> RainbowHeaderBackdrop(r, modifier)
         "neant" -> VoidHeaderBackdrop(r, modifier)
         "divin" -> DivineHeaderBackdrop(r, modifier)
@@ -184,20 +177,17 @@ fun legendMoyenneBrush(id: String): Brush? = when (id) {
     "cosmos" -> cosmosMoyenneBrush()
     "aquarium" -> aquariumMoyenneBrush()
     "noiror" -> noirOrMoyenneBrush()
-    "hologramme" -> holoMoyenneBrush()
-    "hentai", "armpit", "feet" -> nsfwMoyenneBrush(id)
     "arcenciel" -> rainbowMoyenneBrush()
     "neant" -> voidMoyenneBrush()
     "divin" -> divineMoyenneBrush()
     else -> null
 }
 
-/** Calque dessiné PAR-DESSUS toute l'appli (ne capte aucun geste) : traînée, lampe torche, plumes… */
+/** Calque dessiné PAR-DESSUS toute l'appli (ne capte aucun geste) : traînée arc-en-ciel, plumes… */
 @Composable
 fun LegendOverlay(id: String) {
     when (id) {
         "arcenciel" -> RainbowOverlay()
-        "neant" -> VoidOverlay()
         "divin" -> DivineOverlay()
     }
 }

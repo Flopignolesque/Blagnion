@@ -31,15 +31,8 @@ val LocalKawaii = staticCompositionLocalOf { false }
 /** Couleur de fond réelle (le fond Material est rendu transparent quand le thème a un décor). */
 val LocalRootBackground = staticCompositionLocalOf { Color.Black }
 
-/** Modes : 0 système, 1 clair, 2 sombre, 3 AMOLED (noir pur). */
-val THEME_MODES = listOf(0 to "Système", 1 to "Clair", 2 to "Sombre", 3 to "AMOLED")
-
-private fun amoled(s: ColorScheme): ColorScheme = s.copy(
-    background = Color.Black, surface = Color.Black,
-    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF080808),
-    surfaceContainer = Color(0xFF101010), surfaceContainerHigh = Color(0xFF161616),
-    surfaceContainerHighest = Color(0xFF1C1C1C),
-)
+/** Modes : 0 système, 1 clair, 2 sombre (l'ancien 3 = AMOLED est lu comme sombre). */
+val THEME_MODES = listOf(0 to "Système", 1 to "Clair", 2 to "Sombre")
 
 private fun TextStyle.with(family: FontFamily?, scale: Float): TextStyle =
     copy(
@@ -99,18 +92,16 @@ fun AppTheme(mode: Int = 0, themeId: String = "auto", content: @Composable () ->
         else -> sysDark
     }
     val ctx = LocalContext.current
-    var scheme = when {
-        spec.rarity == null || (spec.light == null && spec.dark == null) -> when {
-            spec.seed in 1..5 -> seededScheme(spec.seed, dark)
+    val scheme0 = when {
+        spec.light == null && spec.dark == null -> when {
             Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-            else -> seededScheme(1, dark)
+            else -> fallbackScheme(dark)
         }
         dark -> spec.dark ?: spec.light!!
         else -> spec.light ?: spec.dark!!
     }
-    if (mode == 3 && dark && spec.force == null && spec.deco == Deco.None) scheme = amoled(scheme)
-    val rootBg = scheme.background
-    if (spec.deco != Deco.None) scheme = scheme.copy(background = Color.Transparent)
+    val rootBg = scheme0.background
+    val scheme = if (spec.deco != Deco.None) scheme0.copy(background = Color.Transparent) else scheme0
 
     CompositionLocalProvider(
         LocalAppTheme provides spec,
