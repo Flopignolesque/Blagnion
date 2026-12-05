@@ -21,7 +21,7 @@ enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, T
 enum class CardKind { Rounded, Square, Paper, Strong, Neon, Ticket, Pillow, Term }
 
 /** Fond animé ou décoré derrière l'appli. */
-enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch, Rainbow, Void, Divine, PixelGrid, Aurora, Vapor, Cosmos, Aquarium, Marble, Holo, Hearts, Steam, Footprints }
+enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch, Rainbow, Void, Divine, PixelGrid, Aurora, Vapor, Cosmos, Aquarium, Marble, Holo }
 
 /** Tous les textes que le thème peut réécrire. */
 class Vocab(
@@ -167,7 +167,7 @@ object Themes {
         ThemeSpec(id, name, emoji, description = "Le thème de base, aux couleurs de ton téléphone", preview = preview.map { Color(it) })
 
     val all: List<ThemeSpec> = listOf(
-        // ================= Boutique 18+ (option cachée, images importées par l'utilisateur) =================
+        base("auto", "Normal", "🎨", listOf(0xFF6750A4, 0xFF7D5260)),
         ThemeSpec(
             id = "kawaii", name = "Kawaii", emoji = "🎀", goofy = true,
             description = "UwU senpai ✨",
