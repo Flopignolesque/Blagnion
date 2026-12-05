@@ -15,6 +15,20 @@ class Prefs(context: Context) {
         get() = sp.getString("selectedSem", null)
         set(v) = sp.edit { putString("selectedSem", v) }
 
+    // Emploi du temps (flopEDT)
+    var edtDept: String?
+        get() = sp.getString("edtDept", null)
+        set(v) = sp.edit { putString("edtDept", v) }
+    var edtGroup: String?
+        get() = sp.getString("edtGroup", null)
+        set(v) = sp.edit { putString("edtGroup", v) }
+    var edtCompactWeek: Boolean
+        get() = sp.getBoolean("edtCompactWeek", false)
+        set(v) = sp.edit { putBoolean("edtCompactWeek", v) }
+    var edtShowMenu: Boolean
+        get() = sp.getBoolean("edtShowMenu", true)
+        set(v) = sp.edit { putBoolean("edtShowMenu", v) }
+
     // Notifications
     var notifEnabled: Boolean
         get() = sp.getBoolean("notif", true)

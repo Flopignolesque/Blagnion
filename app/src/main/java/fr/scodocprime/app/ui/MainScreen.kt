@@ -73,6 +73,8 @@ fun MainScreen(vm: MainViewModel) {
         Route.Settings -> SettingsScreen(vm)
         Route.Themes -> ThemesScreen(vm)
         is Route.Simulator -> SimulatorScreen(vm, r.ueCode)
+        is Route.EdtTimetable -> fr.scodocprime.app.ui.edt.EdtTimetableScreen(vm, r.dept, r.target, r.week)
+        is Route.EdtLister -> fr.scodocprime.app.ui.edt.EdtListerScreen(vm, r.dept, r.target)
         null -> Tabs(vm)
     }
     }
@@ -171,7 +173,7 @@ private fun Tabs(vm: MainViewModel) {
             modifier = Modifier.padding(pad).fillMaxSize(),
         ) { tab ->
         if (tab == Tab.Edt) {
-            Box(Modifier.fillMaxSize().padding(16.dp)) { InfoCard("Emploi du temps : bientôt") }
+            fr.scodocprime.app.ui.edt.EdtTab(vm)
             return@AnimatedContent
         }
         val prState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
