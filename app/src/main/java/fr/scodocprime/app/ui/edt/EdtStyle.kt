@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import fr.scodocprime.app.edt.ModuleColors
 import fr.scodocprime.app.edt.moduleColor
+import fr.scodocprime.app.ui.LocalAppTheme
 
 /** true quand le fond de l'emploi du temps est sombre. */
 val LocalEdtDark = staticCompositionLocalOf { false }
@@ -31,7 +32,7 @@ fun edtColors(abbrev: String): ModuleColors = moduleColor(abbrev, LocalEdtDark.c
 
 /**
  * Fond opaque et typographie par défaut : l'emploi du temps reste lisible quel que soit le thème.
- * Le seul effet de thème autorisé est l'effet de toucher (tâche 9).
+ * Le seul effet de thème est l'effet de toucher ([EdtTouchFx]).
  */
 @Composable
 fun EdtSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -40,7 +41,10 @@ fun EdtSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val dark = bg.luminance() < 0.5f
     MaterialTheme(colorScheme = cs.copy(background = bg), typography = Typography(), shapes = MaterialTheme.shapes) {
         CompositionLocalProvider(LocalEdtDark provides dark, LocalContentColor provides cs.onSurface) {
-            Box(modifier.fillMaxSize().background(bg)) { content() }
+            Box(modifier.fillMaxSize().background(bg)) {
+                content()
+                EdtTouchFx(LocalAppTheme.current.id, Modifier.matchParentSize())
+            }
         }
     }
 }
