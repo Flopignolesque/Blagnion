@@ -75,6 +75,7 @@ fun MainScreen(vm: MainViewModel) {
         is Route.Simulator -> SimulatorScreen(vm, r.ueCode)
         is Route.EdtTimetable -> fr.scodocprime.app.ui.edt.EdtTimetableScreen(vm, r.dept, r.target, r.week)
         is Route.EdtLister -> fr.scodocprime.app.ui.edt.EdtListerScreen(vm, r.dept, r.target)
+        Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
         null -> Tabs(vm)
     }
     }
