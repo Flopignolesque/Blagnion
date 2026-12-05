@@ -16,6 +16,8 @@ plugins { kotlin("jvm") version "2.0.21" }
 repositories { mavenCentral() }
 dependencies {
     implementation("org.json:json:20240303")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.0.21")
     testImplementation("junit:junit:4.13.2")
 }
