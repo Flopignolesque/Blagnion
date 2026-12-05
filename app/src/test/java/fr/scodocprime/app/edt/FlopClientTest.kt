@@ -1,0 +1,112 @@
+package fr.scodocprime.app.edt
+
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class FlopClientTest {
+    private val w48 = IsoWeek(2026, 48)
+
+    /** Faux réseau : sert les fixtures, compte les appels, peut tomber en panne. */
+    private class FakeFetcher : Fetcher {
+        var calls = 0
+        var fail: FlopError? = null
+        override fun get(url: String): String {
+            calls++
+            fail?.let { throw it }
+            return when {
+                "scheduledcourses" in url -> fixture("sc-RT-2026-48.json")
+                "constraints" in url -> fixture("constraints-RT.json")
+                "structural/tree" in url -> fixture("tree-RT.json")
+                "transversal" in url -> fixture("transversal-RT.json")
+                "rooms/all" in url -> fixture("rooms-RT.json")
+                else -> throw FlopError(FlopError.Kind.Http, 404)
+            }
+        }
+    }
+
+    private var now = 1_764_000_000_000L
+    private val dir: File = Files.createTempDirectory("flop").toFile()
+    private val fake = FakeFetcher()
+    private val client = FlopClient(fake, dir) { now }
+
+    @Test
+    fun secondCallWithinTtlUsesMemory() = runTest {
+        client.rooms("RT")
+        now += 4 * 60_000
+        client.rooms("RT")
+        assertEquals(1, fake.calls)
+        now += 2 * 60_000
+        client.rooms("RT")
+        assertEquals(2, fake.calls)
+    }
+
+    @Test
+    fun networkErrorServesOfflineCopy() = runTest {
+        val savedAt = now
+        val first = client.courses("RT", w48)
+        assertNull(client.offlineSince(client.scheduledCoursesPath("RT", w48)))
+        client.clearMemory()
+        now += 3_600_000
+        fake.fail = FlopError(FlopError.Kind.Network)
+        assertEquals(first, client.courses("RT", w48))
+        assertEquals(savedAt, client.offlineSince(client.scheduledCoursesPath("RT", w48)))
+    }
+
+    @Test
+    fun networkErrorWithoutCopyThrows() = runTest {
+        fake.fail = FlopError(FlopError.Kind.Network)
+        val e = assertFailsWith<FlopError> { client.groupIndex("RT") }
+        assertEquals(FlopError.Kind.Network, e.kind)
+    }
+
+    @Test
+    fun httpErrorDoesNotUseCopy() = runTest {
+        client.groupIndex("RT")
+        client.clearMemory()
+        fake.fail = FlopError(FlopError.Kind.Http, 500)
+        val e = assertFailsWith<FlopError> { client.groupIndex("RT") }
+        assertEquals(FlopError.Kind.Http, e.kind)
+        assertEquals(500, e.status)
+    }
+
+    @Test
+    fun keepsAtMost40Copies() = runTest {
+        var w = IsoWeek(2025, 40)
+        repeat(45) {
+            now += 1000
+            client.courses("RT", w)
+            w = addWeeks(w, 1)
+        }
+        assertEquals(40, dir.listFiles()!!.size)
+    }
+
+    @Test
+    fun otherEndpointsAreNotPersisted() = runTest {
+        client.rooms("RT")
+        assertTrue(dir.listFiles()!!.isEmpty())
+    }
+
+    @Test
+    fun crousFailureIsEmpty() = runTest {
+        fake.fail = FlopError(FlopError.Kind.Network)
+        assertEquals(emptyList(), client.crousMenu())
+    }
+
+    @Test
+    fun constraintsFailureFallsBackToDefaultDuration() = runTest {
+        val f = Fetcher { url -> if ("constraints" in url) throw FlopError(FlopError.Kind.Http, 500) else fixture("sc-RT-2026-48.json") }
+        val cs = FlopClient(f, dir) { now }.courses("RT", w48)
+        assertTrue(cs.all { it.end - it.start == DEFAULT_DURATION })
+    }
+
+    @Test
+    fun scheduledCoursesPathFormat() {
+        assertEquals("/fr/api/fetch/scheduledcourses/?dept=RT&week=48&year=2026&work_copy=0", client.scheduledCoursesPath("RT", w48))
+    }
+}
