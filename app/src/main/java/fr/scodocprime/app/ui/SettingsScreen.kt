@@ -83,17 +83,11 @@ fun SettingsScreen(vm: MainViewModel) {
     val snackbar = remember { SnackbarHostState() }
     var showCredDialog by remember { mutableStateOf(false) }
     var showUrlDialog by remember { mutableStateOf(false) }
-    val ovm: OnlineViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-    var versionTaps by remember { mutableStateOf(0) }
-    var confirmNsfw by remember { mutableStateOf(false) }
-    var showRecovery by remember { mutableStateOf<String?>(null) }
-    var editPseudo by remember { mutableStateOf(false) }
     var revealed by remember { mutableStateOf<String?>(null) }
 
     // Le mot de passe affiché se recache tout seul après 20 s ou en quittant l'écran.
     LaunchedEffect(revealed) { if (revealed != null) { delay(20_000); revealed = null } }
     DisposableEffect(Unit) { onDispose { revealed = null } }
-    LaunchedEffect(ovm.toast) { ovm.toast?.let { snackbar.showSnackbar(it); ovm.toast = null } }
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
     }
@@ -250,10 +244,9 @@ fun SettingsScreen(vm: MainViewModel) {
                     Column(Modifier.padding(vertical = 4.dp)) {
                         ChoiceRow("Mode", THEME_MODES, vm.theme) { vm.setThemeMode(it) }
                         val current = Themes.byId(vm.activeTheme)
-                        val got = Themes.gacha.count { (vm.owned[it.id] ?: 0) > 0 }
                         ListItem(
-                            headlineContent = { Text("Collection de thèmes") },
-                            supportingContent = { Text("Équipé : ${current.emoji} ${current.name} · $got / ${Themes.gacha.size} débloqués") },
+                            headlineContent = { Text("Thème") },
+                            supportingContent = { Text("${current.emoji} ${current.name}") },
                             leadingContent = {
                                 ThemePreview(
                                     current, true,
@@ -264,64 +257,6 @@ fun SettingsScreen(vm: MainViewModel) {
                             modifier = Modifier.clickable { vm.open(Route.Collection) },
                             colors = transparent(),
                         )
-                        var sounds by remember { mutableStateOf(vm.prefs.soundsEnabled) }
-                        ListItem(
-                            headlineContent = { Text("Sons des thèmes") },
-                            supportingContent = { Text("Thèmes Légendaires et Secrets uniquement · coupés en mode silencieux") },
-                            leadingContent = { Text("🔊", fontSize = 24.sp) },
-                            trailingContent = { Switch(checked = sounds, onCheckedChange = { sounds = it; vm.prefs.soundsEnabled = it }) },
-                            modifier = Modifier.clickable { sounds = !sounds; vm.prefs.soundsEnabled = sounds },
-                            colors = transparent(),
-                        )
-                        ListItem(
-                            headlineContent = { Text("Boutique de thèmes") },
-                            supportingContent = { Text("Thèmes exclusifs à acheter en Scoins 🪙") },
-                            leadingContent = { Text("🛍️", fontSize = 26.sp) },
-                            modifier = Modifier.clickable { vm.open(Route.Shop) },
-                            colors = transparent(),
-                        )
-                    }
-                }
-            }
-
-            // ---------------- Mode en ligne ----------------
-            if (ovm.registered) {
-                item { SectionTitle("Mode en ligne") }
-                item {
-                    AppCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            ListItem(
-                                headlineContent = { Text(ovm.me?.pseudo ?: "…") },
-                                supportingContent = { Text("Pseudo · ${coins(ovm.balance)}") },
-                                leadingContent = { Icon(Icons.Default.Person, null) },
-                                trailingContent = { IconButton(onClick = { editPseudo = true }) { Icon(Icons.Default.Edit, "Changer de pseudo") } },
-                                colors = transparent(),
-                            )
-                            SwitchRow(
-                                "Autoriser les paris sur mes notes",
-                                "Quand un pari sur toi se règle, ta note est montrée à ton groupe",
-                                ovm.me?.allowBets ?: true,
-                            ) { ovm.updateProfile(allowBets = it) }
-                            ListItem(
-                                headlineContent = { Text("Code de récupération") },
-                                supportingContent = { Text("Pour retrouver tes Scoins si tu réinstalles l'appli") },
-                                leadingContent = { Icon(Icons.Default.Lock, null) },
-                                modifier = Modifier.clickable { authThen("Afficher le code de récupération") { showRecovery = ovm.client.recoveryCode() } },
-                                colors = transparent(),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // ---------------- Options avancées (cachées : 7 appuis sur « Version ») ----------------
-            if (vm.devOptions) {
-                item { SectionTitle("Options avancées") }
-                item {
-                    AppCard(Modifier.fillMaxWidth()) {
-                        SwitchRow("Afficher le contenu 18+", "Thèmes réservés aux adultes dans la boutique", vm.nsfwEnabled) { on ->
-                            if (on) confirmNsfw = true else vm.setNsfw(false)
-                        }
                     }
                 }
             }
@@ -359,48 +294,12 @@ fun SettingsScreen(vm: MainViewModel) {
                             headlineContent = { Text("Version") },
                             supportingContent = { Text("ScoDoc Prime ${BuildConfig.VERSION_NAME}") },
                             leadingContent = { Icon(Icons.Default.Info, null) },
-                            modifier = Modifier.clickable(interactionSource = null, indication = null) {
-                                versionTaps++
-                                if (versionTaps >= 7 && !vm.devOptions) vm.unlockDevOptions()
-                            },
                             colors = transparent(),
                         )
                     }
                 }
             }
         }
-    }
-
-    if (confirmNsfw) {
-        AlertDialog(
-            onDismissRequest = { confirmNsfw = false },
-            title = { Text("Contenu 18+") },
-            text = { Text("Ces thèmes contiennent du contenu suggestif réservé aux adultes. Les images sont celles que tu importes toi-même et restent sur ton téléphone.\n\nConfirmes-tu avoir 18 ans ou plus ?") },
-            confirmButton = { TextButton(onClick = { confirmNsfw = false; vm.setNsfw(true) }) { Text("J'ai 18 ans ou plus") } },
-            dismissButton = { TextButton(onClick = { confirmNsfw = false }) { Text("Annuler") } },
-        )
-    }
-    showRecovery?.let { code ->
-        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-        AlertDialog(
-            onDismissRequest = { showRecovery = null },
-            title = { Text("Code de récupération") },
-            text = { Text("Garde-le précieusement (notes, gestionnaire de mots de passe). Quiconque l'a peut utiliser ton compte.\n\n$code", fontFamily = FontFamily.Monospace) },
-            confirmButton = {
-                TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code)); showRecovery = null }) { Text("Copier") }
-            },
-            dismissButton = { TextButton(onClick = { showRecovery = null }) { Text("Fermer") } },
-        )
-    }
-    if (editPseudo) {
-        var p by remember { mutableStateOf(ovm.me?.pseudo ?: "") }
-        AlertDialog(
-            onDismissRequest = { editPseudo = false },
-            title = { Text("Changer de pseudo") },
-            text = { OutlinedTextField(value = p, onValueChange = { p = it.take(20) }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { editPseudo = false; ovm.updateProfile(pseudo = p.trim()) }, enabled = p.trim().length >= 3) { Text("Valider") } },
-            dismissButton = { TextButton(onClick = { editPseudo = false }) { Text("Annuler") } },
-        )
     }
 
     if (showCredDialog) {

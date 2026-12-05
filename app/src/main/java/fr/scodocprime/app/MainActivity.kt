@@ -68,10 +68,9 @@ class MainActivity : FragmentActivity() {
         handleIntent(intent)
 
         setContent {
-            val themeId = Themes.byId(vm.activeTheme).let { if (it.nsfw && !vm.nsfwEnabled) "auto" else it.id }
+            val themeId = Themes.byId(vm.activeTheme).id
             AppTheme(vm.theme, themeId) {
-                val nsfwActive = Themes.byId(themeId).nsfw
-                LaunchedEffect(vm.lockEnabled, nsfwActive) { applySecure(vm.lockEnabled || nsfwActive) }
+                LaunchedEffect(vm.lockEnabled) { applySecure(vm.lockEnabled) }
                 val spec = fr.scodocprime.app.ui.LocalAppTheme.current
                 val touch = androidx.compose.runtime.remember { fr.scodocprime.app.ui.TouchState() }
                 val tilt = fr.scodocprime.app.ui.rememberTilt(spec.legendary && !locked)
@@ -85,10 +84,9 @@ class MainActivity : FragmentActivity() {
                         .fillMaxSize()
                         .background(fr.scodocprime.app.ui.LocalRootBackground.current)
                         .graphicsLayer { rotationZ = if (spec.upsideDown && !locked) 180f else 0f }
-                        .then(if (spec.legendary) Modifier.trackTouches(touch) else Modifier),
+                        .trackTouches(touch),
                 ) {
                 if (!locked) {
-                    if (spec.userImages) fr.scodocprime.app.ui.UserImagesBackground(spec.id, Modifier.fillMaxSize())
                     fr.scodocprime.app.ui.LegendDecor(if (spec.legendary) spec.id else "") { fr.scodocprime.app.ui.ThemeDecoration(spec.deco) }
                 }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -102,8 +100,6 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 if (!locked && spec.legendary) fr.scodocprime.app.ui.LegendOverlay(spec.id)
-                if (!locked) fr.scodocprime.app.ui.LegendSounds(spec.id, vm, androidx.compose.runtime.remember { ViewModelProvider(this@MainActivity)[fr.scodocprime.app.ui.OnlineViewModel::class.java] })
-                if (!locked) fr.scodocprime.app.ui.FireOverlay(vm.fireMult)
                 if (intro && !locked) fr.scodocprime.app.ui.IntroSplash { intro = false }
                 }
                 }
@@ -163,11 +159,6 @@ class MainActivity : FragmentActivity() {
         // Icône de l'appli assortie au thème : changée quand on quitte l'appli (évite une fermeture en pleine utilisation).
         runCatching { fr.scodocprime.app.ui.IconAliases.apply(this, vm.activeTheme) }
         if (!authInProgress && !isChangingConfigurations) stoppedAt = SystemClock.elapsedRealtime()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        runCatching { ViewModelProvider(this)[fr.scodocprime.app.ui.OnlineViewModel::class.java].onResume() }
     }
 
     override fun onStart() {

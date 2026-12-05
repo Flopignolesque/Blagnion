@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
@@ -55,7 +56,6 @@ import androidx.core.content.ContextCompat
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
-    val ovm: OnlineViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled)
 
@@ -72,19 +72,10 @@ fun MainScreen(vm: MainViewModel) {
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
         Route.Settings -> SettingsScreen(vm)
         Route.Collection -> CollectionScreen(vm)
-        Route.Shop -> ShopScreen(vm, ovm)
-        is Route.BetDetail -> BetDetailScreen(vm, ovm)
-        Route.CreateBet -> CreateBetScreen(vm, ovm)
-        Route.Roulette -> RouletteScreen(vm, ovm)
-        Route.Blackjack -> BlackjackScreen(vm, ovm)
-        is Route.Table -> TableScreen(vm, ovm, r.id)
         is Route.Simulator -> SimulatorScreen(vm, r.ueCode)
-        null -> Tabs(vm, ovm)
+        null -> Tabs(vm)
     }
     }
-
-    vm.reveal?.let { RevealOverlay(it, vm) }
-    ovm.coinPop?.let { n -> CoinPop(n) { ovm.coinPop = null } }
 
     vm.askSaveCreds?.let { c ->
         AlertDialog(
@@ -104,18 +95,12 @@ fun MainScreen(vm: MainViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
+private fun Tabs(vm: MainViewModel) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         vm.message?.let {
             snackbar.showSnackbar(it)
             vm.message = null
-        }
-    }
-    LaunchedEffect(ovm.toast) {
-        ovm.toast?.let {
-            snackbar.showSnackbar(it)
-            ovm.toast = null
         }
     }
     Scaffold(
@@ -129,7 +114,7 @@ private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
                             Tab.Notes -> v.tabs[1]
                             Tab.News -> v.tabs[2]
                             Tab.Absences -> v.tabs[3]
-                            Tab.Paris -> v.parisTab
+                            Tab.Edt -> v.edtTab
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -167,12 +152,12 @@ private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
                 )
                 NavigationBarItem(
                     selected = vm.tab == Tab.Absences, onClick = { vm.tab = Tab.Absences },
-                    icon = { Icon(Icons.Default.DateRange, null) }, label = { Text(tabs[3], maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    icon = { Icon(Icons.Default.Warning, null) }, label = { Text(tabs[3], maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 NavigationBarItem(
-                    selected = vm.tab == Tab.Paris, onClick = { vm.tab = Tab.Paris },
-                    icon = { Text("🎲", fontSize = 20.sp) },
-                    label = { Text(LocalAppTheme.current.vocab.parisTab, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    selected = vm.tab == Tab.Edt, onClick = { vm.tab = Tab.Edt },
+                    icon = { Icon(Icons.Default.DateRange, null) },
+                    label = { Text(LocalAppTheme.current.vocab.edtTab, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
             }
         },
@@ -185,8 +170,8 @@ private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
             label = "onglets",
             modifier = Modifier.padding(pad).fillMaxSize(),
         ) { tab ->
-        if (tab == Tab.Paris) {
-            Box(Modifier.fillMaxSize()) { ParisTab(vm, ovm) }
+        if (tab == Tab.Edt) {
+            Box(Modifier.fillMaxSize().padding(16.dp)) { InfoCard("Emploi du temps : bientôt") }
             return@AnimatedContent
         }
         val prState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
@@ -211,7 +196,7 @@ private fun Tabs(vm: MainViewModel, ovm: OnlineViewModel) {
                     Tab.Notes -> notesTab(vm)
                     Tab.News -> newsTab(vm)
                     Tab.Absences -> absencesTab(vm)
-                    Tab.Paris -> {}
+                    Tab.Edt -> {}
                 }
             }
         }
@@ -243,28 +228,5 @@ private fun NotificationPermission(enabled: Boolean) {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-}
-
-/** « +10 🪙 » qui monte et disparaît (récompense quotidienne). */
-@Composable
-fun CoinPop(amount: Int, onDone: () -> Unit) {
-    val anim = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(amount) {
-        anim.animateTo(1f, androidx.compose.animation.core.tween(1800))
-        onDone()
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-        Text(
-            "+$amount 🪙",
-            fontSize = 44.sp, fontWeight = FontWeight.Black,
-            color = androidx.compose.ui.graphics.Color(0xFFFFC94A),
-            modifier = Modifier.graphicsLayer {
-                translationY = -220f * anim.value
-                alpha = 1f - anim.value * anim.value
-                scaleX = 0.8f + anim.value * 0.6f
-                scaleY = scaleX
-            },
-        )
     }
 }

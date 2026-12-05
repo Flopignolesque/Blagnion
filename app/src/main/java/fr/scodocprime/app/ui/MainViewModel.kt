@@ -31,7 +31,7 @@ import org.json.JSONObject
 import java.io.File
 
 enum class Screen { Login, Main }
-enum class Tab { Home, Notes, News, Absences, Paris }
+enum class Tab { Home, Notes, News, Absences, Edt }
 enum class SortMode(val label: String) { Code("Code"), Moyenne("Moyenne"), Recent("Dernière note") }
 
 sealed interface Route {
@@ -39,12 +39,6 @@ sealed interface Route {
     data class UeDetail(val code: String) : Route
     data object Settings : Route
     data object Collection : Route
-    data object Shop : Route
-    data class BetDetail(val id: Long) : Route
-    data object CreateBet : Route
-    data object Roulette : Route
-    data object Blackjack : Route
-    data class Table(val id: Long) : Route
     /** Simulateur de moyennes, éventuellement centré sur une UE. */
     data class Simulator(val ueCode: String? = null) : Route
 }
@@ -139,18 +133,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     // Collection de thèmes
     var activeTheme by mutableStateOf(prefs.activeTheme)
         private set
-    var owned by mutableStateOf<Map<String, Int>>(prefs.owned())
-        private set
-    var totalRolls by mutableStateOf(prefs.totalRolls)
-        private set
-    var pity by mutableStateOf(prefs.pity)
-        private set
-    /** Résultat affiché sur l'écran de révélation. */
-    var reveal by mutableStateOf<Gacha.Result?>(null)
-        private set
-    /** Petite ligne sous la moyenne : "Tirage n°123 · raté". */
-    var lastRoll by mutableStateOf<String?>(null)
-        private set
     var baseUrl by mutableStateOf(prefs.baseUrl)
         private set
     var savedUser by mutableStateOf(creds.user())
@@ -170,10 +152,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
 
     init {
-        Shop.showNsfw = prefs.nsfwEnabled
         loadCache()
         if (screen == Screen.Main) refresh()
-        if (prefs.notifEnabled || prefs.onlineToken != null) NotesWorker.schedule(app, prefs.freqMinutes)
+        if (prefs.notifEnabled) NotesWorker.schedule(app, prefs.freqMinutes)
     }
 
     // ---------------- Navigation ----------------
@@ -237,8 +218,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     prefs.cacheReleve(semId, json.toString())
                     val r = Parser.releve(json)
                     withContext(Dispatchers.IO) { Tracker.update(prefs, semId, r, seenByUser = true) }
-                    // Paris en ligne : envoie sa note / les stats de promo si un pari les attend.
-                    viewModelScope.launch { runCatching { fr.scodocprime.app.data.OnlineSync.reportFromReleve(prefs, r) } }
                     releve = r
                     repartitions.clear()
                 } else {
@@ -466,7 +445,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun toggleNotif(v: Boolean) {
         prefs.notifEnabled = v; notifEnabled = v
-        if (v || prefs.onlineToken != null) NotesWorker.schedule(app, freq) else NotesWorker.cancel(app)
+        if (v) NotesWorker.schedule(app, freq) else NotesWorker.cancel(app)
     }
 
     fun setFrequency(m: Int) {
@@ -495,85 +474,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         prefs.theme = t; theme = t
     }
 
-    // Boutique et option cachée 18+
-    var shopOwned by mutableStateOf(prefs.shopOwned)
-        private set
-    var nsfwEnabled by mutableStateOf(prefs.nsfwEnabled)
-        private set
-    var devOptions by mutableStateOf(prefs.devOptions)
-        private set
-
-    fun refreshShopOwned() {
-        shopOwned = prefs.shopOwned
-    }
-
-    fun unlockDevOptions() {
-        prefs.devOptions = true
-        devOptions = true
-    }
-
-    fun setNsfw(enabled: Boolean) {
-        prefs.nsfwEnabled = enabled
-        nsfwEnabled = enabled
-        Shop.showNsfw = enabled
-        if (!enabled && Themes.byId(activeTheme).nsfw) equipTheme("auto")
-    }
-
-    fun isOwned(id: String): Boolean {
-        val t = Themes.byId(id)
-        if (t.nsfw && !nsfwEnabled) return false
-        return (t.rarity == null && t.shopPrice == null) || (owned[id] ?: 0) > 0 || id in shopOwned
-    }
-
+    /** Tous les thèmes sont disponibles pour tout le monde. */
     fun equipTheme(id: String) {
-        refreshShopOwned()
-        if (!isOwned(id)) return
-        prefs.activeTheme = id
-        activeTheme = id
-    }
-
-    private fun syncGacha() {
-        owned = prefs.owned()
-        totalRolls = prefs.totalRolls
-        pity = prefs.pity
-    }
-
-    /** Appui sur la moyenne générale : un tirage. */
-    // ---------------- Mode ON FIRE (appuis d'affilée) ----------------
-    var fireStreak by mutableStateOf(0)
-        private set
-    val fireMult: Int get() = Gacha.fireMultiplier(fireStreak)
-    private var fireJob: kotlinx.coroutines.Job? = null
-
-    fun onGachaTap() {
-        if (reveal != null) return
-        fireStreak++
-        fireJob?.cancel()
-        fireJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(Gacha.FIRE_TIMEOUT_MS)
-            fireStreak = 0 // pause trop longue : la série est cassée
-        }
-        val before = Gacha.fireMultiplier(fireStreak - 1)
-        if (fireMult > before) message = "🔥 ON FIRE ×$fireMult ! Continue d'appuyer pour garder le bonus"
-        val r = Gacha.roll(prefs, fireMult)
-        syncGacha()
-        if (r.theme == null && Gacha.isComplete(owned)) {
-            lastRoll = "Collection complète 🎉 (${Themes.gacha.size} / ${Themes.gacha.size})"
-        } else if (r.theme == null) {
-            val left = (Gacha.pityLimit - pity).coerceAtLeast(0)
-            val rareLeft = Gacha.rareLeft(owned)
-            lastRoll = "Tirage n°${r.rollNumber} · raté" + if (rareLeft && left <= 50) " · Rare garanti dans $left" else ""
-            if (r.rollNumber % 500 == 0 && rareLeft) message = "${r.rollNumber} tirages… Rare ou mieux garanti dans $left tirages"
-        } else {
-            lastRoll = "Tirage n°${r.rollNumber} · ${r.theme.rarity?.label} !"
-            reveal = r
-        }
-    }
-
-    fun dismissReveal(equip: Boolean) {
-        val t = reveal?.theme
-        reveal = null
-        if (equip && t != null) equipTheme(t.id)
+        val t = Themes.byId(id)
+        prefs.activeTheme = t.id
+        activeTheme = t.id
     }
 
     fun setUrl(input: String) {

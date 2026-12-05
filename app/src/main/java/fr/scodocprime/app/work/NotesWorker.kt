@@ -13,7 +13,6 @@ import androidx.work.WorkerParameters
 import fr.scodocprime.app.data.AuthRequiredException
 import fr.scodocprime.app.data.BadCredentialsException
 import fr.scodocprime.app.data.CredentialStore
-import fr.scodocprime.app.data.OnlineSync
 import fr.scodocprime.app.data.Parser
 import fr.scodocprime.app.data.Prefs
 import fr.scodocprime.app.data.ScodocClient
@@ -26,8 +25,7 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         val prefs = Prefs(ctx)
-        // Le worker tourne aussi pour régler les paris en ligne, même si les notifs de notes sont coupées.
-        if (!prefs.notifEnabled && prefs.onlineToken == null) return Result.success()
+        if (!prefs.notifEnabled) return Result.success()
         return try {
             val client = ScodocClient(ctx, prefs.baseUrl, CredentialStore(prefs).forAutoLogin())
             val (sems, raw) = client.semestres()
@@ -37,16 +35,9 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             prefs.cacheReleve(sem.id, json.toString())
             val releve = Parser.releve(json)
             Tracker.update(prefs, sem.id, releve, seenByUser = false)
-            // Mode en ligne : règle les paris qui attendaient cette note, puis notifie les événements.
-            runCatching { OnlineSync.reportFromReleve(prefs, releve) }
-            runCatching {
-                OnlineSync.newEvents(prefs).forEach { e ->
-                    OnlineSync.describe(e)?.let { (title, text) -> Notifier.notifyOnline(ctx, e.id.toInt(), title, text) }
-                }
-            }
             prefs.authExpiredNotified = false
             prefs.lastCheck = System.currentTimeMillis()
-            if (prefs.notifEnabled) flushPending(ctx, prefs)
+            flushPending(ctx, prefs)
             Result.success()
         } catch (e: AuthRequiredException) {
             if (!prefs.authExpiredNotified) {
