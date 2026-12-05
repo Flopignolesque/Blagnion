@@ -21,19 +21,19 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
-          mv app/build/outputs/apk/debug/app-debug.apk ScodocPrime.apk
+          mv app/build/outputs/apk/debug/app-debug.apk Blagnion.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ScodocPrime-apk
+          name: Blagnion-apk
           path: |
-            ScodocPrime.apk
+            Blagnion.apk
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: ScoDoc Prime v1.0.${{ github.run_number }}
+          name: Blagnion v1.0.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           files: |
-            ScodocPrime.apk
+            Blagnion.apk
             ios/ScoDocPrime.js
-          body: Télécharge ScodocPrime.apk depuis ton téléphone et installe-le.
+          body: Télécharge Blagnion.apk depuis ton téléphone et installe-le (ça met à jour ScoDoc Prime, rien n'est perdu).

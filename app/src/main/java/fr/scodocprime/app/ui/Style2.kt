@@ -83,15 +83,15 @@ val ThemeSpec.screenTexts: ScreenTexts
         "noir" -> ScreenTexts("Affaire n°20", "Montrez-moi vos papiers.", "Le dossier est sous scellés.")
         "glitch" -> ScreenTexts("ScoD̷oc P̸rime", "C̶o̷n̸n̴e̵x̶i̵o̷n̸…", "ERREUR 403 : accès verrouillé")
         "journal" -> ScreenTexts("Le Petit Scodocien", "Abonnez-vous pour lire la suite", "Article réservé aux abonnés")
-        "kawaii" -> ScreenTexts("ScoDoc-chan UwU", "Connecte-toi senpai~ (◕‿◕✿)", "C'est verrouillé… baka !")
+        "kawaii" -> ScreenTexts("Blagnion-chan UwU", "Connecte-toi senpai~ (◕‿◕✿)", "C'est verrouillé… baka !")
         "bureau98" -> ScreenTexts("Bienvenue", "Tapez votre nom d'utilisateur et mot de passe", "Ordinateur verrouillé. Appuyez sur Ctrl+Alt+Suppr.")
         "pixel" -> ScreenTexts("SCODOC QUEST", "PRESS START", "PAUSE")
         "sport" -> ScreenTexts("LIGUE DES NOTES", "Contrôle des billets à l'entrée", "VESTIAIRES FERMÉS")
         "mamie" -> ScreenTexts("Chez Mamie", "Essuie tes pieds avant d'entrer mon chéri", "Mamie fait la sieste")
         "divin" -> ScreenTexts("Les portes du ciel", "Saint Pierre vérifie ton identité", "Le paradis est fermé pour l'instant")
         "neant" -> ScreenTexts("·", "…", "·")
-        "cosmos" -> ScreenTexts("Station ScoDoc", "Séquence d'amarrage", "Sas verrouillé")
-        else -> ScreenTexts("ScoDoc Prime", "Tes notes de l'IUT de Blagnac", "ScoDoc Prime est verrouillé")
+        "cosmos" -> ScreenTexts("Station Blagnion", "Séquence d'amarrage", "Sas verrouillé")
+        else -> ScreenTexts("Blagnion", "Ton companion de l'IUT de Blagnac", "Blagnion est verrouillé")
     }
 
 /** Transition entre deux pages selon le thème. */
