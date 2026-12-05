@@ -58,7 +58,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit { putInt("lockDelay", v) }
     /** 0 = système, 1 = clair, 2 = sombre */
     var theme: Int
-        get() = sp.getInt("theme", 0)
+        get() = sp.getInt("theme", 0).let { if (it == 3) 2 else it } // ancien mode AMOLED → sombre
         set(v) = sp.edit { putInt("theme", v) }
 
     /** Hôte du CAS de la fac, appris à la première connexion réussie (seul site qui reçoit le mot de passe). */
@@ -75,17 +75,9 @@ class Prefs(context: Context) {
         set(v) = sp.edit { putInt("secretTaps", v) }
 
     // Thème équipé
-    /** Thème équipé. Migre l'ancienne palette au premier lancement. */
+    /** Thème équipé (un thème supprimé depuis est remplacé par « Normal » via Themes.byId). */
     var activeTheme: String
-        get() = sp.getString("activeTheme", null)?.let { if (it == "australie") "glitch" else it } ?: when (palette) {
-            99 -> "kawaii"
-            1 -> "bleu"
-            2 -> "violet"
-            3 -> "vert"
-            4 -> "orange"
-            5 -> "rose"
-            else -> "auto"
-        }
+        get() = sp.getString("activeTheme", null) ?: if (palette == 99) "kawaii" else "auto"
         set(v) = sp.edit { putString("activeTheme", v) }
 
     // Identifiants chiffrés (Android Keystore)
