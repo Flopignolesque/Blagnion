@@ -140,7 +140,7 @@ class MainActivity : FragmentActivity() {
         }
         authInProgress = true
         Biometric.prompt(
-            this, "Déverrouiller ScoDoc Prime",
+            this, "Déverrouiller Blagnion",
             onError = { authInProgress = false },
         ) {
             authInProgress = false

@@ -1,10 +1,10 @@
-# ScoDoc Prime
+# Blagnion
 
-Appli Android (Kotlin + Jetpack Compose) pour consulter ses notes sur la passerelle **ScoDoc étudiant**, avec une notification à chaque nouvelle note.
+Ton companion d'IUT : appli Android (Kotlin + Jetpack Compose) pour consulter ses notes sur la passerelle **ScoDoc étudiant**, avec une notification à chaque nouvelle note, et son emploi du temps flopEDT de l'IUT de Blagnac.
 
 ## Installer
 1. Va dans l'onglet **Releases** du dépôt (ou **Actions** → dernier build → artefact).
-2. Télécharge `ScodocPrime.apk` sur ton téléphone et ouvre-le (autorise l'installation depuis des sources inconnues).
+2. Télécharge `Blagnion.apk` sur ton téléphone et ouvre-le (autorise l'installation depuis des sources inconnues).
 
 Chaque push recompile l'APK via GitHub Actions. Les nouvelles versions s'installent par-dessus l'ancienne (même clé de signature).
 

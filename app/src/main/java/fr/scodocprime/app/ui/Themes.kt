@@ -25,9 +25,9 @@ enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawa
 
 /** Tous les textes que le thème peut réécrire. */
 class Vocab(
-    val appTitle: String = "ScoDoc Prime",
+    val appTitle: String = "Blagnion",
     val tabs: List<String> = listOf("Accueil", "Notes", "Nouveautés", "Absences"),
-    val edtTab: String = "Paris",
+    val edtTab: String = "EDT",
     val moyenne: String = "Moyenne générale",
     val rang: String = "Rang",
     val newBadge: String = "NOUVEAU",
@@ -176,7 +176,7 @@ object Themes {
             pill = Pill.Emoji, pillEmojis = Triple("✨", "💖", "💀"), card = CardKind.Pillow, deco = Deco.Kawaii,
             preview = listOf(Color(0xFFFF2E93), Color(0xFF9B5DE5), Color(0xFF00B7F0)),
             vocab = Vocab(
-                appTitle = "ScoDoc-chan UwU", tabs = listOf("Accueil~", "Nowotes", "Kyaa~", "Absences (｡•́︿•̀｡)"),
+                appTitle = "Blagnion-chan UwU", tabs = listOf("Accueil~", "Nowotes", "Kyaa~", "Absences (｡•́︿•̀｡)"), edtTab = "Mon planning",
                 moyenne = "Ta moyenne-chan ✨ (◕‿◕✿)", rang = "Rang UwU", newBadge = "NYAA NEW ✨",
                 emptyNews = "Pas encore de nowote senpai (・ω・)",
                 offline = "Nyaa… pas de réseau (╥﹏╥)",
@@ -204,7 +204,7 @@ object Themes {
             pill = Pill.Chip, card = CardKind.Ticket, deco = Deco.Casino,
             preview = listOf(Color(0xFF0C3B22), Color(0xFFFFC94A), Color(0xFFD32F2F)),
             vocab = Vocab(
-                appTitle = "CASINO ROYAL", tabs = listOf("Le Hall", "Les Tables", "Jackpots", "Dettes"),
+                appTitle = "CASINO ROYAL", tabs = listOf("Le Hall", "Les Tables", "Jackpots", "Dettes"), edtTab = "Planning",
                 moyenne = "Vos gains", rang = "Classement des high rollers", newBadge = "JACKPOT",
                 emptyNews = "Aucun gain pour l'instant. La maison vous observe.",
                 offline = "Le casino est fermé : pas de réseau",
@@ -232,7 +232,7 @@ object Themes {
             pill = Pill.Gold, card = CardKind.Ticket, deco = Deco.Marble,
             preview = listOf(Color(0xFF0A0A0A), Color(0xFFD4AF37)),
             vocab = Vocab(
-                appTitle = "ScoDoc Privé", tabs = listOf("Salon", "Collection", "Courrier", "Absences"), edtTab = "Salon privé",
+                appTitle = "Blagnion Privé", tabs = listOf("Salon", "Collection", "Courrier", "Absences"), edtTab = "Agenda",
                 moyenne = "Cote de la moyenne", rang = "Rang du cercle", newBadge = "EXCLUSIF",
                 emptyNews = "Aucune correspondance, Monsieur ou Madame.", offline = "Le majordome n'a pas pu joindre le serveur",
                 comment = { m ->
@@ -256,7 +256,7 @@ object Themes {
             force = true, pill = Pill.Bubble, card = CardKind.Pillow, deco = Deco.Aquarium,
             preview = listOf(Color(0xFF012A4A), Color(0xFF7FDBFF), Color(0xFFFF9F5A)),
             vocab = Vocab(
-                appTitle = "ScoDoc Aquarium", tabs = listOf("Récif", "Bancs", "Bulles", "Abysses"), edtTab = "Pêche",
+                appTitle = "Blagnion Aquarium", tabs = listOf("Récif", "Bancs", "Bulles", "Abysses"), edtTab = "Marées",
                 moyenne = "Profondeur moyenne", rang = "Taille du poisson", newBadge = "BLOUP",
                 emptyNews = "Rien ne mord pour l'instant 🎣", offline = "Le filtre de l'aquarium est débranché",
                 comment = { m ->
@@ -283,7 +283,7 @@ object Themes {
             card = CardKind.Neon, deco = Deco.Cosmos,
             preview = listOf(Color(0xFF02030A), Color(0xFF9DB4FF), Color(0xFFFFB86B)),
             vocab = Vocab(
-                appTitle = "Station ScoDoc", tabs = listOf("Orbite", "Planètes", "Signaux", "Trous noirs"), edtTab = "Paris",
+                appTitle = "Station Blagnion", tabs = listOf("Orbite", "Planètes", "Signaux", "Trous noirs"), edtTab = "Orbites",
                 moyenne = "Masse de la moyenne", rang = "Position dans la galaxie", newBadge = "SIGNAL",
                 emptyNews = "Silence radio dans la galaxie.", offline = "Perte de contact avec la Terre",
                 comment = { m ->
@@ -309,7 +309,7 @@ object Themes {
             force = true, pill = Pill.Holo, card = CardKind.Neon, deco = Deco.Rainbow,
             preview = listOf(Color(0xFFFF4F4F), Color(0xFFFFD84F), Color(0xFF4FFF8A), Color(0xFF4FB4FF), Color(0xFFD84FFF)),
             vocab = Vocab(
-                appTitle = "✦ ScoDoc Prime ✦", newBadge = "✦ NEW ✦",
+                appTitle = "✦ Blagnion ✦", newBadge = "✦ NEW ✦",
                 comment = { m ->
                     when {
                         m == null -> "Le prisme attend la lumière."
@@ -332,7 +332,7 @@ object Themes {
             pill = Pill.Mono, card = CardKind.Paper, deco = Deco.Void,
             preview = listOf(Color(0xFF000000), Color(0xFF1A1A1A)),
             vocab = Vocab(
-                appTitle = "·", tabs = listOf("·", "··", "···", "····"), edtTab = "∅",
+                appTitle = "·", tabs = listOf("·", "··", "···", "····"), edtTab = "·····",
                 moyenne = "moyenne", rang = "rang", newBadge = "·",
                 emptyNews = "…", offline = "Le néant ne répond pas.",
                 comment = { _ -> "Tout finit par disparaître. Même les rattrapages." },
@@ -350,7 +350,7 @@ object Themes {
             pill = Pill.Gold, card = CardKind.Ticket, deco = Deco.Divine,
             preview = listOf(Color(0xFFFFFDF5), Color(0xFFC9A227)),
             vocab = Vocab(
-                appTitle = "ScoDoc Céleste", tabs = listOf("Paradis", "Tables de la loi", "Révélations", "Péchés"), edtTab = "Offrandes",
+                appTitle = "Blagnion Céleste", tabs = listOf("Paradis", "Tables de la loi", "Révélations", "Péchés"), edtTab = "Calendrier",
                 moyenne = "Moyenne bénie", rang = "Place au paradis", newBadge = "RÉVÉLATION",
                 emptyNews = "Les cieux sont silencieux.", offline = "Même le ciel n'a pas de réseau ici",
                 comment = { m ->
@@ -374,8 +374,8 @@ object Themes {
             force = false, pill = Pill.Bevel, card = CardKind.Strong,
             preview = listOf(Color(0xFF008080), Color(0xFF000080), Color(0xFFC0C0C0)),
             vocab = Vocab(
-                appTitle = "ScoDoc Prime.exe", tabs = listOf("Poste de travail", "Mes documents", "Messagerie", "Corbeille"),
-                edtTab = "Démineur", moyenne = "Propriétés de la moyenne", rang = "Rang (lecture seule)", newBadge = "NOUVEAU.TXT",
+                appTitle = "Blagnion.exe", tabs = listOf("Poste de travail", "Mes documents", "Messagerie", "Corbeille"),
+                edtTab = "Calendrier.exe", moyenne = "Propriétés de la moyenne", rang = "Rang (lecture seule)", newBadge = "NOUVEAU.TXT",
                 emptyNews = "Aucun nouvel élément. Cliquez sur OK pour continuer.",
                 offline = "Le réseau est introuvable. Réessayer / Annuler / Ignorer",
                 comment = { m ->
