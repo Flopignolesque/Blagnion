@@ -41,6 +41,10 @@ sealed interface Route {
     data object Themes : Route
     /** Simulateur de moyennes, éventuellement centré sur une UE. */
     data class Simulator(val ueCode: String? = null) : Route
+    /** Emploi du temps d'un·e prof, d'une salle, d'un module ou d'un autre groupe. */
+    data class EdtTimetable(val dept: String, val target: fr.scodocprime.app.edt.Target, val week: fr.scodocprime.app.edt.IsoWeek? = null) : Route
+    /** Liste des prochains cours d'une cible. */
+    data class EdtLister(val dept: String, val target: fr.scodocprime.app.edt.Target) : Route
 }
 
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
