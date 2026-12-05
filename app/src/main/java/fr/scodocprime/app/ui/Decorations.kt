@@ -51,9 +51,6 @@ fun ThemeDecoration(deco: Deco, modifier: Modifier = Modifier.fillMaxSize()) {
         Deco.Aquarium -> Aquarium(modifier)
         Deco.Marble -> Marble(modifier)
         Deco.Holo -> Holo(modifier)
-        Deco.Hearts -> Hearts(modifier)
-        Deco.Steam -> Steam(modifier)
-        Deco.Footprints -> Footprints(modifier)
     }
 }
 
@@ -467,63 +464,6 @@ private fun Holo(modifier: Modifier) {
         while (y < size.height) {
             drawRect(Color(0x0DFFFFFF), Offset(0f, y), Size(size.width, 1f))
             y += 3f
-        }
-    }
-}
-
-/** 18+ Hentai : cœurs qui tombent. */
-@Composable
-private fun Hearts(modifier: Modifier) {
-    val p = phase(8000, "hearts")
-    val hearts = remember { List(18) { Triple(Random.nextFloat(), Random.nextFloat(), 0.5f + Random.nextFloat()) } }
-    Canvas(modifier) {
-        hearts.forEach { (x0, y0, s) ->
-            val y = ((y0 + p * s) % 1f) * (size.height + 60f) - 30f
-            val x = x0 * size.width + sin(p * 12f + x0 * 10f) * 16f
-            val r = 7f + s * 9f
-            val path = androidx.compose.ui.graphics.Path().apply {
-                moveTo(x, y + r * 0.9f)
-                cubicTo(x - r * 1.6f, y - r * 0.2f, x - r * 0.6f, y - r * 1.3f, x, y - r * 0.4f)
-                cubicTo(x + r * 0.6f, y - r * 1.3f, x + r * 1.6f, y - r * 0.2f, x, y + r * 0.9f)
-                close()
-            }
-            drawPath(path, Color(0xFFFF5FA2).copy(alpha = 0.35f + 0.25f * (s - 0.5f)))
-        }
-    }
-}
-
-/** 18+ Armpit : petites bouffées de vapeur. */
-@Composable
-private fun Steam(modifier: Modifier) {
-    val p = phase(6000, "steam")
-    val puffs = remember { List(14) { Triple(Random.nextFloat(), Random.nextFloat(), 0.5f + Random.nextFloat()) } }
-    Canvas(modifier) {
-        puffs.forEach { (x0, y0, s) ->
-            val t = ((y0 + p * s) % 1f)
-            val y = size.height * (1f - t)
-            val x = x0 * size.width + sin(t * 12f + x0 * 6f) * 20f
-            val r = 10f + t * 40f * s
-            drawCircle(Color.White.copy(alpha = (1f - t) * 0.18f), r, Offset(x, y))
-        }
-    }
-}
-
-/** 18+ Feet lover : traces de pas qui apparaissent et s'effacent. */
-@Composable
-private fun Footprints(modifier: Modifier) {
-    val p = phase(10000, "feet")
-    Canvas(modifier) {
-        val steps = 14
-        for (i in 0 until steps) {
-            val t = i / steps.toFloat()
-            val age = ((p - t) % 1f + 1f) % 1f
-            val alpha = (1f - age * 2.2f).coerceIn(0f, 1f) * 0.35f
-            if (alpha <= 0f) continue
-            val x = size.width * (0.15f + 0.7f * t) + if (i % 2 == 0) -22f else 22f
-            val y = size.height * (0.9f - 0.8f * t) + sin(t * 6f) * 30f
-            val c = Color(0xFFD9627A).copy(alpha = alpha)
-            drawOval(c, Offset(x - 10f, y - 18f), Size(20f, 34f))
-            for (k in 0 until 5) drawCircle(c, 3.2f - k * 0.3f, Offset(x - 9f + k * 4.5f, y - 24f + kotlin.math.abs(k - 1.5f) * 1.2f))
         }
     }
 }
