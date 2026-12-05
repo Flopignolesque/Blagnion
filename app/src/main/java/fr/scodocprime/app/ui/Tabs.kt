@@ -75,8 +75,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         return
     }
     item(key = "header") {
-        val fire = if (vm.fireMult > 1) "🔥 ON FIRE ×${vm.fireMult} (${vm.fireStreak}) · " else if (vm.fireStreak >= 100) "🔥 ${vm.fireStreak}/${Gacha.FIRE_STEP} · " else ""
-        HeaderCard(r, vm.lastRoll?.let { fire + it }) { vm.onGachaTap() }
+        HeaderCard(r)
     }
     item(key = "sim_btn") { SimulatorButton { vm.open(Route.Simulator()) } }
 
@@ -125,7 +124,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
 }
 
 @Composable
-fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {}) {
+fun HeaderCard(r: Releve) {
     val cs = MaterialTheme.colorScheme
     val vocab = LocalAppTheme.current.vocab
     val kawaii = LocalKawaii.current
@@ -184,7 +183,7 @@ fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier
                     .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clickable(interactionSource = null, indication = null) { pressed++; onMoyenneTap() },
+                    .clickable(interactionSource = null, indication = null) { pressed++ },
             ) {
                 val moyBrush = if (spec.legendary) legendMoyenneBrush(spec.id) else null
                 val moyStyle = st(androidx.compose.ui.text.TextStyle(color = big, fontSize = 56.sp, fontWeight = FontWeight.Black, lineHeight = 60.sp,
@@ -202,11 +201,6 @@ fun HeaderCard(r: Releve, rollInfo: String? = null, onMoyenneTap: () -> Unit = {
                     modifier = endGap,
                 )
             }
-            // Tirage : appuie sur la moyenne pour tenter de gagner un thème.
-            Text(
-                rollInfo ?: "🎰 Appuie sur ta moyenne pour tenter de gagner un thème",
-                color = soft, style = st(MaterialTheme.typography.labelSmall),
-            )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 r.rang?.let { Stat(vocab.rang, it, ::st, Modifier.weight(1f)) }

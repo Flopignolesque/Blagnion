@@ -578,33 +578,3 @@ private fun Divine(modifier: Modifier) {
         drawCircle(Brush.radialGradient(listOf(Color(0xAAFFFFFF), Color.Transparent), center = c, radius = 220f), 220f, c)
     }
 }
-
-/** Mode ON FIRE : flammes qui lèchent les bords de l'écran, plus hautes à chaque palier (×2 à ×5). */
-@Composable
-fun FireOverlay(level: Int, modifier: Modifier = Modifier.fillMaxSize()) {
-    if (level < 2) return
-    val p = phase(1200, "fire")
-    val sparks = remember { List(60) { listOf(Random.nextFloat(), Random.nextFloat(), Random.nextFloat()) } }
-    Canvas(modifier) {
-        val reach = size.width * (0.05f + 0.035f * (level - 1)) // largeur des flammes
-        // Lueur sur les bords
-        drawRect(Brush.horizontalGradient(listOf(Color(0x99FF5A00), Color.Transparent), startX = 0f, endX = reach * 1.6f))
-        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x99FF5A00)), startX = size.width - reach * 1.6f, endX = size.width))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66FF3D00)), startY = size.height * 0.75f, endY = size.height))
-        // Langues de feu qui montent le long des bords
-        sparks.forEachIndexed { i, (x0, y0, s) ->
-            val left = i % 2 == 0
-            val t = ((y0 + p * (0.8f + s)) % 1f)
-            val y = size.height * (1f - t)
-            val wobble = sin((p * 6.283f * 2) + i) * reach * 0.25f
-            val x = if (left) x0 * reach + wobble else size.width - x0 * reach - wobble
-            val r = (reach * 0.35f) * (1f - t) * (0.6f + s)
-            val col = when {
-                t < 0.3f -> Color(0xFFFFE066)
-                t < 0.6f -> Color(0xFFFF8A00)
-                else -> Color(0xFFFF3D00)
-            }
-            drawCircle(col.copy(alpha = (1f - t) * 0.75f), r.coerceAtLeast(1f), Offset(x, y))
-        }
-    }
-}
