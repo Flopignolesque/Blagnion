@@ -20,8 +20,14 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
           mv app/build/outputs/apk/debug/app-debug.apk Blagnion.apk
+      - name: Rapports de tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: app/build/reports/tests/
       - uses: actions/upload-artifact@v4
         with:
           name: Blagnion-apk
