@@ -35,4 +35,21 @@ class SiteRulesTest {
         assertNull(SiteRules.backTarget(h, current = 1, trusted = cas))
         assertNull(SiteRules.backTarget(listOf("mail.univ-tlse2.fr"), current = 0, trusted = cas))
     }
+
+    @Test
+    fun partagePlatformStaysInside() {
+        assertTrue(SiteRules.isInside("sp.partage.renater.fr", "mail.univ-tlse2.fr", cas))
+        assertTrue(SiteRules.isInside("partage.renater.fr", "mail.univ-tlse2.fr", cas))
+        assertFalse(SiteRules.isInside("renater.fr.evil.com", "mail.univ-tlse2.fr", cas))
+    }
+
+    @Test
+    fun redirectsAndSubframesNeverLeaveTheTab() {
+        // Une redirection garde le « geste » du toucher d'origine : ce n'est pas un lien touché.
+        assertFalse(SiteRules.openExternally("sp.evil.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = true, isMainFrame = true))
+        assertFalse(SiteRules.openExternally("ads.evil.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = false))
+        assertFalse(SiteRules.openExternally("x.fr", "mail.univ-tlse2.fr", cas, hasGesture = false, isRedirect = false, isMainFrame = true))
+        assertTrue(SiteRules.openExternally("x.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = true))
+        assertFalse(SiteRules.openExternally("cas.univ-tlse2.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = true))
+    }
 }

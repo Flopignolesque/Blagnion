@@ -153,8 +153,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                     return true
                                 }
                                 val h = u.host?.lowercase() ?: return false
-                                val inside = SiteRules.isInside(h, host(state.startUrl), trusted())
-                                if (!inside && request.hasGesture()) {
+                                if (SiteRules.openExternally(h, host(state.startUrl), trusted(), request.hasGesture(), request.isRedirect, request.isForMainFrame)) {
                                     runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, u)) }
                                     return true
                                 }
