@@ -237,6 +237,32 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
 
+            // ---------------- Messagerie ----------------
+            item { SectionTitle("Messagerie Partage") }
+            item {
+                val mvm: fr.scodocprime.app.ui.mail.MailViewModel = androidx.lifecycle.viewmodel.compose.viewModel(key = "mail")
+                var mailNotif by remember { mutableStateOf(mvm.prefs.mailNotif) }
+                AppCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        ListItem(
+                            headlineContent = { Text("Boîte mail") },
+                            supportingContent = { Text(mvm.base ?: "Pas encore reliée : ouvre l'onglet Mails") },
+                            colors = transparent(),
+                        )
+                        SwitchRow("Nouveaux mails", "Une notif à chaque nouveau mail (avec la vérification des notes)", mailNotif, enabled = mvm.base != null && vm.notifEnabled) {
+                            mailNotif = it
+                            mvm.prefs.mailNotif = it
+                        }
+                        if (mvm.base != null) ListItem(
+                            headlineContent = { Text("Délier la boîte mail") },
+                            supportingContent = { Text("Efface la liste enregistrée ; l'onglet Mails te redemandera ta messagerie") },
+                            modifier = Modifier.clickable { mvm.forget(); vm.mailUnread = 0 },
+                            colors = transparent(),
+                        )
+                    }
+                }
+            }
+
             // ---------------- Emploi du temps ----------------
             item { SectionTitle("Emploi du temps") }
             item { AppCard(Modifier.fillMaxWidth()) { fr.scodocprime.app.ui.edt.EdtSettingsCard() } }

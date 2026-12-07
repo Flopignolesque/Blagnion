@@ -179,5 +179,9 @@ class MainActivity : FragmentActivity() {
             vm.openNews()
             intent.removeExtra(Notifier.EXTRA_OPEN_NEWS)
         }
+        if (intent?.getBooleanExtra(Notifier.EXTRA_OPEN_MAIL, false) == true) {
+            vm.openMail()
+            intent.removeExtra(Notifier.EXTRA_OPEN_MAIL)
+        }
     }
 }

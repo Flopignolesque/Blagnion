@@ -31,7 +31,7 @@ import org.json.JSONObject
 import java.io.File
 
 enum class Screen { Login, Main }
-enum class Tab { Home, Notes, News, Absences, Edt }
+enum class Tab { Home, Notes, News, Absences, Edt, Mail }
 enum class SortMode(val label: String) { Code("Code"), Moyenne("Moyenne"), Recent("Dernière note") }
 
 sealed interface Route {
@@ -47,6 +47,8 @@ sealed interface Route {
     data object EdtSearch : Route
     /** Liste des prochains cours d'une cible. */
     data class EdtLister(val dept: String, val target: fr.scodocprime.app.edt.Target) : Route
+    /** Lecture d'un mail Partage. */
+    data class MailMessage(val id: String) : Route
 }
 
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
@@ -136,6 +138,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var theme by mutableStateOf(prefs.theme)
         private set
+    /** Non-lus de la messagerie Partage (badge de l'onglet Mails). */
+    var mailUnread by mutableStateOf(fr.scodocprime.app.mail.PartageClient.cachedUnread(prefs))
+    /** Incrémenté par le bouton Actualiser quand l'onglet Mails est ouvert. */
+    var mailRefreshTick by mutableStateOf(0)
     /** Incrémenté par le bouton Actualiser quand l'onglet EDT est ouvert. */
     var edtRefreshTick by mutableStateOf(0)
     // Collection de thèmes
@@ -188,6 +194,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun goHome() {
         stack = emptyList()
         tab = Tab.Home
+    }
+
+    fun openMail() {
+        stack = emptyList()
+        tab = Tab.Mail
     }
 
     fun openNews() {

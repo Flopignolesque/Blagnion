@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -76,6 +77,7 @@ fun MainScreen(vm: MainViewModel) {
         is Route.EdtTimetable -> fr.scodocprime.app.ui.edt.EdtTimetableScreen(vm, r.dept, r.target, r.week)
         is Route.EdtLister -> fr.scodocprime.app.ui.edt.EdtListerScreen(vm, r.dept, r.target)
         Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
+        is Route.MailMessage -> fr.scodocprime.app.ui.mail.MailMessageScreen(vm, r.id)
         null -> Tabs(vm)
     }
     }
@@ -118,6 +120,7 @@ private fun Tabs(vm: MainViewModel) {
                             Tab.News -> v.tabs[2]
                             Tab.Absences -> v.tabs[3]
                             Tab.Edt -> v.edtTab
+                            Tab.Mail -> "Mails"
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -127,7 +130,20 @@ private fun Tabs(vm: MainViewModel) {
                     if (vm.tab == Tab.News && vm.unreadCount > 0) {
                         IconButton(onClick = { vm.markAllRead() }) { Icon(Icons.Default.Done, "Tout marquer comme lu") }
                     }
-                    IconButton(onClick = { if (vm.tab == Tab.Edt) vm.edtRefreshTick++ else vm.refresh() }) { Icon(Icons.Default.Refresh, "Actualiser") }
+                    // Nouveautés (nouvelles notes) : la page reste, accessible par la cloche.
+                    if (vm.tab != Tab.News) IconButton(onClick = { vm.tab = Tab.News }) {
+                        BadgedBox(badge = {
+                            val n = vm.unreadCount
+                            if (n > 0) Badge { Text(if (n > 99) "99+" else "$n") }
+                        }) { Icon(Icons.Default.Notifications, LocalAppTheme.current.vocab.tabs[2]) }
+                    }
+                    IconButton(onClick = {
+                        when (vm.tab) {
+                            Tab.Edt -> vm.edtRefreshTick++
+                            Tab.Mail -> vm.mailRefreshTick++
+                            else -> vm.refresh()
+                        }
+                    }) { Icon(Icons.Default.Refresh, "Actualiser") }
                     IconButton(onClick = { vm.open(Route.Settings) }) { Icon(Icons.Default.Settings, "Paramètres") }
                 },
             )
@@ -144,14 +160,14 @@ private fun Tabs(vm: MainViewModel) {
                     icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { Text(tabs[1], maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 NavigationBarItem(
-                    selected = vm.tab == Tab.News, onClick = { vm.tab = Tab.News },
+                    selected = vm.tab == Tab.Mail, onClick = { vm.tab = Tab.Mail },
                     icon = {
                         BadgedBox(badge = {
-                            val n = vm.unreadCount
+                            val n = vm.mailUnread
                             if (n > 0) Badge { Text(if (n > 99) "99+" else "$n") }
-                        }) { Icon(Icons.Default.Notifications, null) }
+                        }) { Icon(Icons.Default.Email, null) }
                     },
-                    label = { Text(tabs[2], maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text("Mails", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 NavigationBarItem(
                     selected = vm.tab == Tab.Absences, onClick = { vm.tab = Tab.Absences },
@@ -177,6 +193,10 @@ private fun Tabs(vm: MainViewModel) {
             fr.scodocprime.app.ui.edt.EdtTab(vm)
             return@AnimatedContent
         }
+        if (tab == Tab.Mail) {
+            fr.scodocprime.app.ui.mail.MailTab(vm)
+            return@AnimatedContent
+        }
         val prState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = vm.loading,
@@ -199,7 +219,7 @@ private fun Tabs(vm: MainViewModel) {
                     Tab.Notes -> notesTab(vm)
                     Tab.News -> newsTab(vm)
                     Tab.Absences -> absencesTab(vm)
-                    Tab.Edt -> {}
+                    Tab.Edt, Tab.Mail -> {}
                 }
             }
         }

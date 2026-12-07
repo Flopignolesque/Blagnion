@@ -17,6 +17,9 @@ import fr.scodocprime.app.data.Parser
 import fr.scodocprime.app.data.Prefs
 import fr.scodocprime.app.data.ScodocClient
 import fr.scodocprime.app.data.Tracker
+import fr.scodocprime.app.mail.PartageClient
+import fr.scodocprime.app.mail.newMails
+import fr.scodocprime.app.mail.parseInbox
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -26,6 +29,7 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val ctx = applicationContext
         val prefs = Prefs(ctx)
         if (!prefs.notifEnabled) return Result.success()
+        checkMail(ctx, prefs)
         return try {
             val client = ScodocClient(ctx, prefs.baseUrl, CredentialStore(prefs).forAutoLogin())
             val (sems, raw) = client.semestres()
@@ -47,6 +51,23 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             Result.success()
         } catch (e: Exception) {
             Result.retry()
+        }
+    }
+
+    /** Nouveaux mails Partage : ne fait jamais échouer la vérification des notes. */
+    private suspend fun checkMail(ctx: Context, prefs: Prefs) {
+        val base = prefs.partageBase ?: return
+        if (!prefs.mailNotif) return
+        if (prefs.isQuietNow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
+        try {
+            val json = PartageClient(ctx, base, CredentialStore(prefs).forAutoLogin()).inboxJson(20)
+            val list = parseInbox(json)
+            val fresh = newMails(list, prefs.mailLastSeen).filter { it.id !in prefs.mailRead }
+            Notifier.notifyMails(ctx, fresh)
+            list.maxOfOrNull { it.date }?.let { if (it > prefs.mailLastSeen) prefs.mailLastSeen = it }
+            if (prefs.mailLastSeen == 0L) prefs.mailLastSeen = System.currentTimeMillis()
+        } catch (e: Exception) {
+            // Hors ligne ou session webmail expirée : on réessaiera au prochain passage.
         }
     }
 

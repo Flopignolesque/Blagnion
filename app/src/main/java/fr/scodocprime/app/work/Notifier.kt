@@ -24,13 +24,21 @@ object Notifier {
     private const val CHANNEL_INFO = "info"
     private const val ID_AUTH = 1
     private const val ID_SUMMARY = 2
+    private const val CHANNEL_MAIL = "mails"
+    private const val ID_MAIL_SUMMARY = 3
     const val EXTRA_OPEN_NEWS = "open_news"
+    const val EXTRA_OPEN_MAIL = "open_mail"
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_NOTES, "Nouvelles notes", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Prévient dès qu'une note apparaît sur ScoDoc"
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_MAIL, "Nouveaux mails", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Nouveaux mails dans ta boîte Partage"
             }
         )
         nm.deleteNotificationChannel("paris") // ancien canal du mode en ligne (supprimé)
@@ -51,6 +59,42 @@ object Notifier {
             .putExtra(EXTRA_OPEN_NEWS, news),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
+
+    private fun openMail(ctx: Context): PendingIntent = PendingIntent.getActivity(
+        ctx, 2,
+        Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(EXTRA_OPEN_MAIL, true),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Une notif par mail (3 max), sinon un résumé « N nouveaux mails ». */
+    @SuppressLint("MissingPermission")
+    fun notifyMails(ctx: Context, mails: List<fr.scodocprime.app.mail.Mail>) {
+        if (!canPost(ctx) || mails.isEmpty()) return
+        ensureChannels(ctx)
+        val nm = NotificationManagerCompat.from(ctx)
+        if (mails.size <= 3) {
+            mails.forEach { m ->
+                nm.notify("mail-${m.id}".hashCode(), NotificationCompat.Builder(ctx, CHANNEL_MAIL)
+                    .setSmallIcon(R.drawable.ic_stat_note)
+                    .setContentTitle("✉️ ${m.from}")
+                    .setContentText(m.subject)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(m.subject + if (m.preview.isNotEmpty()) "\n" + m.preview else ""))
+                    .setAutoCancel(true)
+                    .setContentIntent(openMail(ctx))
+                    .build())
+            }
+        } else {
+            nm.notify(ID_MAIL_SUMMARY, NotificationCompat.Builder(ctx, CHANNEL_MAIL)
+                .setSmallIcon(R.drawable.ic_stat_note)
+                .setContentTitle("✉️ ${mails.size} nouveaux mails")
+                .setContentText(mails.take(4).joinToString(", ") { it.from })
+                .setAutoCancel(true)
+                .setContentIntent(openMail(ctx))
+                .build())
+        }
+    }
 
     @SuppressLint("MissingPermission")
     fun notifyNotes(ctx: Context, notes: List<NoteEvent>) {
