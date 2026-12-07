@@ -151,38 +151,7 @@ private fun Tabs(vm: MainViewModel) {
                 },
             )
         },
-        bottomBar = {
-            val tabs = LocalAppTheme.current.vocab.tabs
-            NavigationBar {
-                NavigationBarItem(
-                    selected = vm.tab == Tab.Home, onClick = { vm.tab = Tab.Home },
-                    icon = { Icon(Icons.Default.Home, null) }, label = { Text(tabs[0], maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                )
-                NavigationBarItem(
-                    selected = vm.tab == Tab.Notes, onClick = { vm.tab = Tab.Notes },
-                    icon = { Icon(Icons.AutoMirrored.Filled.List, null) }, label = { Text(tabs[1], maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                )
-                NavigationBarItem(
-                    selected = vm.tab == Tab.Mail, onClick = { vm.tab = Tab.Mail },
-                    icon = { Icon(Icons.Default.Email, null) },
-                    label = { Text("Mails", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                )
-                NavigationBarItem(
-                    selected = vm.tab == Tab.Iris, onClick = { vm.tab = Tab.Iris },
-                    icon = { Icon(Icons.Default.Create, null) },
-                    label = { Text("Iris", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                )
-                NavigationBarItem(
-                    selected = vm.tab == Tab.Absences, onClick = { vm.tab = Tab.Absences },
-                    icon = { Icon(Icons.Default.Warning, null) }, label = { Text(tabs[3], maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                )
-                NavigationBarItem(
-                    selected = vm.tab == Tab.Edt, onClick = { vm.tab = Tab.Edt },
-                    icon = { Icon(Icons.Default.DateRange, null) },
-                    label = { Text(LocalAppTheme.current.vocab.edtTab, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                )
-            }
-        },
+        bottomBar = { BottomTabs(vm) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
         val trans = LocalAppTheme.current.transition
