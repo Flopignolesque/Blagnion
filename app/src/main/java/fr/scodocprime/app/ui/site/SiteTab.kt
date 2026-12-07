@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -66,6 +67,15 @@ class SiteState(val startUrl: String) {
     var fileCallback: ValueCallback<Array<Uri>>? = null
     /** Sélecteur de fichiers de la composition en cours (le WebChromeClient survit aux compositions). */
     var launchChooser: ((Intent) -> Unit)? = null
+
+    /** Journal de diagnostic (adresses sans paramètres : jamais de jeton ni d'identifiant). */
+    val log = mutableListOf<String>()
+    var showLog by mutableStateOf(false)
+    var desktop = false
+    fun note(msg: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.FRANCE).format(java.util.Date())
+        synchronized(log) { log += "$t $msg"; if (log.size > 60) log.removeAt(0) }
+    }
 }
 
 /** Les sites intégrés (Mails, Iris), un état chacun. À garder avec `remember` au-dessus des onglets. */
@@ -77,6 +87,11 @@ class SiteWebViews {
         states.clear()
     }
 }
+
+/** host + chemin, sans requête ni ancre (les jetons SAML/CAS y passent). */
+internal fun short(u: String?): String = runCatching {
+    val x = Uri.parse(u); "${x.scheme}://${x.host}${x.path ?: ""}".take(120)
+}.getOrNull() ?: "?"
 
 private fun host(u: String?): String = runCatching { Uri.parse(u).host?.lowercase() }.getOrNull() ?: ""
 
@@ -169,10 +184,25 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                 state.askFill = null
+                                state.note("→ ${short(url)}")
+                            }
+
+                            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                if (request.isForMainFrame) state.note("ERREUR ${error.errorCode} ${error.description} ${short(request.url.toString())}")
+                            }
+
+                            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, r: android.webkit.WebResourceResponse) {
+                                if (request.isForMainFrame || r.statusCode >= 500) state.note("HTTP ${r.statusCode} ${short(request.url.toString())}")
+                            }
+
+                            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                                state.note("MOTEUR WEB PLANTÉ (crash=${detail.didCrash()})")
+                                return false
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
                                 CookieManager.getInstance().flush()
+                                if (url != null) view.evaluateJavascript(PAGE_INFO_JS) { state.note("✓ ${short(url)} $it") }
                                 if (url == null || !url.startsWith("https://")) return
                                 val h = host(url)
                                 view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
@@ -192,6 +222,13 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(view: WebView, newProgress: Int) {
                                 state.progress = newProgress
+                            }
+
+                            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                                    state.note("JS ${m.message().take(160)} (${short(m.sourceId())}:${m.lineNumber()})")
+                                }
+                                return false
                             }
 
                             override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -216,6 +253,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (state.showLog) DiagnosticPanel(state)
             if (state.progress in 1..99) {
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
@@ -287,6 +325,52 @@ private fun download(view: WebView, url: String, ua: String?, disposition: Strin
         withContext(Dispatchers.Main) {
             val msg = result.fold({ "Téléchargé dans Téléchargements : $it" }, { "Téléchargement impossible (${it.message})" })
             Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+/** Titre, taille du texte visible et éléments de la page : distingue « vraiment vide » de « pas encore dessiné ». */
+private const val PAGE_INFO_JS =
+    "(function(){var b=document.body;return '« '+document.title.slice(0,40)+' » texte='+(b?b.innerText.length:-1)" +
+        "+' éléments='+document.getElementsByTagName('*').length+' largeur='+innerWidth})()"
+
+@Composable
+private fun DiagnosticPanel(state: SiteState) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val text = synchronized(state.log) { state.log.joinToString("\n") }.ifEmpty { "(rien encore)" }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 6.dp,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Diagnostic", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic Blagnion", text))
+                    Toast.makeText(ctx, "Copié", Toast.LENGTH_SHORT).show()
+                }) { Text("Copier") }
+                TextButton(onClick = {
+                    state.desktop = !state.desktop
+                    state.web?.let { w ->
+                        val ua = android.webkit.WebSettings.getDefaultUserAgent(ctx)
+                        w.settings.userAgentString = if (state.desktop)
+                            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                        else ua
+                        state.note(if (state.desktop) "MODE ORDINATEUR activé" else "mode mobile")
+                        w.loadUrl(state.startUrl)
+                    }
+                    state.showLog = false
+                }) { Text(if (state.desktop) "Mode mobile" else "Mode ordi") }
+                TextButton(onClick = { state.showLog = false }) { Text("Fermer") }
+            }
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            )
         }
     }
 }
