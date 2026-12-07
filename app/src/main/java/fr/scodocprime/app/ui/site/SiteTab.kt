@@ -165,6 +165,15 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        if (state.startUrl == MAIL_URL) {
+                            // La messagerie Partage est faite pour ordinateur : à 400 px elle est illisible.
+                            // Comme Chrome mobile : page de 980 px réduite à l'écran, zoom au doigt.
+                            settings.useWideViewPort = true
+                            settings.loadWithOverviewMode = true
+                            settings.setSupportZoom(true)
+                            settings.builtInZoomControls = true
+                            settings.displayZoomControls = false
+                        }
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         webViewClient = object : WebViewClient() {
@@ -207,7 +216,9 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 
                             override fun onPageFinished(view: WebView, url: String?) {
                                 CookieManager.getInstance().flush()
-                                if (url != null) view.evaluateJavascript(PAGE_INFO_JS) { state.note("✓ ${short(url)} $it") }
+                                if (url != null) view.evaluateJavascript(PAGE_INFO_JS) { state.note("✓ ${short(url)} $it vue=${view.width}x${view.height}") }
+                                // La messagerie finit de se dessiner après « chargé » : second relevé 5 s plus tard.
+                                if (url != null) view.postDelayed({ view.evaluateJavascript(PAGE_INFO_JS) { state.note("+5s $it vue=${view.width}x${view.height}") } }, 5000)
                                 if (url == null || !url.startsWith("https://")) return
                                 val h = host(url)
                                 view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
@@ -337,7 +348,8 @@ private fun download(view: WebView, url: String, ua: String?, disposition: Strin
 /** Titre, taille du texte visible et éléments de la page : distingue « vraiment vide » de « pas encore dessiné ». */
 private const val PAGE_INFO_JS =
     "(function(){var b=document.body;return '« '+document.title.slice(0,40)+' » texte='+(b?b.innerText.length:-1)" +
-        "+' éléments='+document.getElementsByTagName('*').length+' largeur='+innerWidth})()"
+        "+' éléments='+document.getElementsByTagName('*').length+' taille='+innerWidth+'x'+innerHeight" +
+        "+' centre='+(function(e){return e?(e.tagName+'#'+e.id+'.'+String(e.className).slice(0,30)):'rien'})(document.elementFromPoint(innerWidth/2,innerHeight/2))})()"
 
 @Composable
 private fun DiagnosticPanel(state: SiteState) {
