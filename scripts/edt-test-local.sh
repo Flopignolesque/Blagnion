@@ -8,6 +8,8 @@ rm -rf "$TMP/src/main/kotlin"/* "$TMP/src/test/kotlin"/* "$TMP/src/test/resource
 cp "$ROOT"/app/src/main/java/fr/scodocprime/app/edt/*.kt "$TMP/src/main/kotlin/" 2>/dev/null || true
 cp "$ROOT"/app/src/test/java/fr/scodocprime/app/edt/*.kt "$TMP/src/test/kotlin/"
 # Messagerie (Kotlin pur aussi)
+cp "$ROOT"/app/src/main/java/fr/scodocprime/app/ui/site/SiteRules.kt "$TMP/src/main/kotlin/" 2>/dev/null || true
+cp "$ROOT"/app/src/test/java/fr/scodocprime/app/ui/site/SiteRulesTest.kt "$TMP/src/test/kotlin/"
 cp "$ROOT"/app/src/main/java/fr/scodocprime/app/data/CasTrust.kt "$TMP/src/main/kotlin/" 2>/dev/null || true
 cp "$ROOT"/app/src/test/java/fr/scodocprime/app/data/CasTrustTest.kt "$TMP/src/test/kotlin/"
 cp "$ROOT"/app/src/main/java/fr/scodocprime/app/mail/Mail.kt "$TMP/src/main/kotlin/"

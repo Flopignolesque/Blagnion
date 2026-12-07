@@ -58,6 +58,9 @@ import androidx.core.content.ContextCompat
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
+    // Sites intégrés (Mails, Iris) : gardés ouverts en changeant d'onglet ou en ouvrant une page.
+    val sites = remember { fr.scodocprime.app.ui.site.SiteWebViews() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sites.destroyAll() } }
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled)
 
@@ -78,7 +81,7 @@ fun MainScreen(vm: MainViewModel) {
         is Route.EdtTimetable -> fr.scodocprime.app.ui.edt.EdtTimetableScreen(vm, r.dept, r.target, r.week)
         is Route.EdtLister -> fr.scodocprime.app.ui.edt.EdtListerScreen(vm, r.dept, r.target)
         Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
-        null -> Tabs(vm)
+        null -> Tabs(vm, sites)
     }
     }
 
@@ -100,9 +103,7 @@ fun MainScreen(vm: MainViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Tabs(vm: MainViewModel) {
-    // Sites intégrés (Mails, Iris) : gardés ouverts quand on change d'onglet.
-    val sites = remember { fr.scodocprime.app.ui.site.SiteWebViews() }
+private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebViews) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         vm.message?.let {
@@ -143,7 +144,8 @@ private fun Tabs(vm: MainViewModel) {
                     IconButton(onClick = {
                         when (vm.tab) {
                             Tab.Edt -> vm.edtRefreshTick++
-                            Tab.Mail, Tab.Iris -> vm.siteRefreshTick++
+                            Tab.Mail -> vm.mailRefreshTick++
+                            Tab.Iris -> vm.irisRefreshTick++
                             else -> vm.refresh()
                         }
                     }) { Icon(Icons.Default.Refresh, "Actualiser") }
@@ -167,7 +169,7 @@ private fun Tabs(vm: MainViewModel) {
         }
         if (tab == Tab.Mail || tab == Tab.Iris) {
             val st = if (tab == Tab.Mail) sites.get("mail", fr.scodocprime.app.ui.site.MAIL_URL) else sites.get("iris", fr.scodocprime.app.ui.site.IRIS_URL)
-            fr.scodocprime.app.ui.site.SiteTab(st, vm, vm.siteRefreshTick)
+            fr.scodocprime.app.ui.site.SiteTab(st, vm, if (tab == Tab.Mail) vm.mailRefreshTick else vm.irisRefreshTick)
             return@AnimatedContent
         }
         val prState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()

@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,19 +51,24 @@ const val IRIS_URL = "https://iris.univ-tlse2.fr/course/index.php?categoryid=560
 class SiteState(val startUrl: String) {
     var web: WebView? = null
     var progress by mutableIntStateOf(0)
-    var canGoBack by mutableStateOf(false)
     /** Hôte d'une page de connexion inconnue : on demande avant de remplir. */
     var askFill by mutableStateOf<String?>(null)
     var autoSubmitted = false
     val declined = HashSet<String>()
     var lastTick: Int? = null
     var fileCallback: ValueCallback<Array<Uri>>? = null
+    /** Sélecteur de fichiers de la composition en cours (le WebChromeClient survit aux compositions). */
+    var launchChooser: ((Intent) -> Unit)? = null
 }
 
 /** Les sites intégrés (Mails, Iris), un état chacun. À garder avec `remember` au-dessus des onglets. */
 class SiteWebViews {
     private val states = HashMap<String, SiteState>()
     fun get(key: String, startUrl: String) = states.getOrPut(key) { SiteState(startUrl) }
+    fun destroyAll() {
+        states.values.forEach { s -> s.web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; s.web = null }
+        states.clear()
+    }
 }
 
 private fun host(u: String?): String = runCatching { Uri.parse(u).host?.lowercase() }.getOrNull() ?: ""
@@ -87,13 +93,25 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
             state.web?.reload()
         }
     }
-    BackHandler(enabled = state.canGoBack) { state.web?.goBack() }
+    SideEffect { state.launchChooser = { chooser.launch(it) } }
 
     fun trusted(): Set<String> = setOfNotNull(vm.prefs.casHost) + vm.prefs.extraCasHosts
 
+    // Retour : page précédente du site en sautant le CAS (qui renverrait aussitôt ici), sinon Accueil.
+    BackHandler(enabled = !vm.barExpanded) {
+        val w = state.web
+        val list = w?.copyBackForwardList()
+        val target = if (list == null) null else SiteRules.backTarget(
+            (0 until list.size).map { host(list.getItemAtIndex(it).url) }, list.currentIndex, trusted(),
+        )
+        if (w != null && list != null && target != null) w.goBackOrForward(target - list.currentIndex) else vm.back()
+    }
+
     fun fill(view: WebView) {
+        val h = host(view.url)
+        if (h.isEmpty()) return
         val submit = vm.autoLogin && !state.autoSubmitted
-        vm.fillScript(submit)?.let {
+        vm.fillScript(submit, h)?.let {
             if (submit) state.autoSubmitted = true
             view.evaluateJavascript(it, null)
         }
@@ -108,7 +126,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                     TextButton(onClick = {
                         vm.prefs.extraCasHosts = vm.prefs.extraCasHosts + h
                         state.askFill = null
-                        state.web?.let { fill(it) }
+                        state.web?.takeIf { host(it.url) == h }?.let { fill(it) }
                     }) { Text("Remplir") }
                 }
             }
@@ -135,7 +153,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                     return true
                                 }
                                 val h = u.host?.lowercase() ?: return false
-                                val inside = h == host(state.startUrl) || h.endsWith("univ-tlse2.fr") || h in trusted()
+                                val inside = SiteRules.isInside(h, host(state.startUrl), trusted())
                                 if (!inside && request.hasGesture()) {
                                     runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, u)) }
                                     return true
@@ -143,17 +161,19 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 return false
                             }
 
-                            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-                                state.canGoBack = view.canGoBack()
+                            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                state.askFill = null
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
                                 CookieManager.getInstance().flush()
-                                state.canGoBack = view.canGoBack()
                                 if (url == null || !url.startsWith("https://")) return
                                 val h = host(url)
                                 view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
-                                    if (has != "true" || !vm.hasCreds) return@evaluateJavascript
+                                    if (host(view.url) != h) return@evaluateJavascript
+                                    // Connecté (pas de formulaire) : on réautorise un envoi auto pour la prochaine expiration.
+                                    if (has != "true") { state.autoSubmitted = false; return@evaluateJavascript }
+                                    if (!vm.hasCreds) return@evaluateJavascript
                                     when {
                                         h in trusted() -> fill(view)
                                         h !in state.declined -> state.askFill = h
@@ -169,8 +189,10 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                             override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                                 state.fileCallback?.onReceiveValue(null)
                                 state.fileCallback = cb
+                                val launch = state.launchChooser
                                 return try {
-                                    chooser.launch(params.createIntent())
+                                    if (launch == null) throw IllegalStateException()
+                                    launch(params.createIntent())
                                     true
                                 } catch (e: Exception) {
                                     state.fileCallback = null

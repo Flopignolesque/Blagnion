@@ -56,7 +56,7 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
 
     /** Nouveaux mails Partage : ne fait jamais échouer la vérification des notes. */
     private suspend fun checkMail(ctx: Context, prefs: Prefs) {
-        val base = prefs.partageBase ?: return
+        val base = prefs.partageBase?.takeIf { it == "https://mail.univ-tlse2.fr" } ?: return
         if (!prefs.mailNotif) return
         if (prefs.isQuietNow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
         try {

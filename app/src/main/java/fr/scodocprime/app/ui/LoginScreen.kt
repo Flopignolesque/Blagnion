@@ -89,7 +89,7 @@ fun WebLoginScreen(vm: MainViewModel) {
             vm.showLoginMessage("Remplissage bloqué : cette page n'est pas le CAS de la fac.")
             return
         }
-        val js = vm.fillScript(submit) ?: return
+        val js = vm.fillScript(submit, Uri.parse(w.url ?: return).host ?: return) ?: return
         w.evaluateJavascript(js, null)
     }
 
@@ -153,7 +153,7 @@ fun WebLoginScreen(vm: MainViewModel) {
                                     if (has == "true" && vm.hasCreds) {
                                         val submit = vm.autoLogin && !autoSubmitted
                                         if (submit) autoSubmitted = true
-                                        vm.fillScript(submit)?.let { view.evaluateJavascript(it, null) }
+                                        Uri.parse(url ?: "").host?.let { h -> vm.fillScript(submit, h) }?.let { view.evaluateJavascript(it, null) }
                                     }
                                 }
                                 if (url != null) vm.onPageLoaded(url)

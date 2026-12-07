@@ -34,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,10 +64,9 @@ fun BottomTabs(vm: MainViewModel) {
     )
     val activeRow = if (row2.any { it.tab == vm.tab }) row2 else row1
     val otherRow = if (activeRow === row2) row1 else row2
-    var expanded by remember { mutableStateOf(false) }
     var drag by remember { mutableFloatStateOf(0f) }
     val threshold = with(LocalDensity.current) { 24.dp.toPx() }
-    BackHandler(enabled = expanded) { expanded = false }
+    BackHandler(enabled = vm.barExpanded) { vm.barExpanded = false }
 
     @Composable
     fun TabRow(items: List<TabItem>) {
@@ -76,7 +74,7 @@ fun BottomTabs(vm: MainViewModel) {
             items.forEach { t ->
                 NavigationBarItem(
                     selected = vm.tab == t.tab,
-                    onClick = { vm.tab = t.tab; expanded = false },
+                    onClick = { vm.tab = t.tab; vm.barExpanded = false },
                     icon = { Icon(t.icon, null) },
                     label = { Text(t.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
@@ -91,18 +89,18 @@ fun BottomTabs(vm: MainViewModel) {
                 state = rememberDraggableState { d -> drag += d },
                 onDragStarted = { drag = 0f },
                 onDragStopped = {
-                    if (drag < -threshold) expanded = true else if (drag > threshold) expanded = false
+                    if (drag < -threshold) vm.barExpanded = true else if (drag > threshold) vm.barExpanded = false
                     drag = 0f
                 },
             ),
         ) {
             Box(
-                Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(top = 6.dp, bottom = 2.dp),
+                Modifier.fillMaxWidth().clickable { vm.barExpanded = !vm.barExpanded }.padding(top = 6.dp, bottom = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(width = 32.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)))
             }
-            AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
+            AnimatedVisibility(visible = vm.barExpanded, enter = expandVertically(), exit = shrinkVertically()) {
                 TabRow(otherRow)
             }
             TabRow(activeRow)

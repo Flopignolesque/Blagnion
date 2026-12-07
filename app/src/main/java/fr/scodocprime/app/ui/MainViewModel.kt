@@ -141,8 +141,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (prefs.partageBase != null && prefs.partageBase != "https://mail.univ-tlse2.fr") prefs.partageBase = null
     }
 
-    /** Incrémenté par le bouton Actualiser sur les onglets Mails et Iris (recharge la page). */
-    var siteRefreshTick by mutableStateOf(0)
+    /** Incrémentés par le bouton Actualiser sur Mails / Iris (recharge la page de cet onglet seulement). */
+    var mailRefreshTick by mutableStateOf(0)
+    var irisRefreshTick by mutableStateOf(0)
+    /** Barre du bas dépliée (2e rangée visible). */
+    var barExpanded by mutableStateOf(false)
     /** Incrémenté par le bouton Actualiser quand l'onglet EDT est ouvert. */
     var edtRefreshTick by mutableStateOf(0)
     // Collection de thèmes
@@ -343,11 +346,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** Script JS qui remplit (et éventuellement envoie) le formulaire CAS avec les identifiants enregistrés. */
-    fun fillScript(submit: Boolean): String? {
+    fun fillScript(submit: Boolean, host: String): String? {
         val c = creds.load() ?: return null
+        // Revérifié au moment du remplissage : la page a pu changer depuis la décision.
         return """
-            (function(u,p,submit){
+            (function(u,p,submit,H){
+              if(location.protocol!=='https:'||location.hostname.toLowerCase()!==H) return 'host';
               var pw=document.querySelector('input[type=password]'); if(!pw) return 'nopw';
+              if(pw.form){ try{ var a=new URL(pw.form.action||location.href, location.href);
+                if(a.protocol!=='https:'||a.hostname.toLowerCase()!==H) return 'action'; }catch(x){ return 'action'; } }
               var f=pw.form||document;
               var us=f.querySelector('input[name=username],input#username,input[type=email],input[name=user],input[name=login],input[type=text]');
               function set(el,v){ if(!el) return; var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
@@ -355,7 +362,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
               set(us,u); set(pw,p);
               if(submit && pw.form){ var b=pw.form.querySelector('[type=submit]'); if(b){b.click();} else if(pw.form.requestSubmit){pw.form.requestSubmit();} else {pw.form.submit();} }
               return 'ok';
-            })(${JSONObject.quote(c.user)},${JSONObject.quote(c.pass)},$submit);
+            })(${JSONObject.quote(c.user)},${JSONObject.quote(c.pass)},$submit,${JSONObject.quote(host.lowercase())});
         """.trimIndent()
     }
 
