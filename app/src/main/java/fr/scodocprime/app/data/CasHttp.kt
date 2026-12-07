@@ -41,14 +41,12 @@ class CasHttp(context: Context, private val creds: Credentials?) {
      * le CAS déjà connu (ou la passerelle elle-même). Une page atteinte depuis la passerelle
      * peut être apprise comme CAS uniquement lors d'une connexion tapée par l'utilisateur.
      */
-    fun login(page: Resp, base: String, allowLearnCas: Boolean) {
+    fun login(page: Resp, base: String, allowLearnCas: Boolean, extraTrusted: Set<String> = emptySet()) {
         val c = creds ?: throw AuthRequiredException()
         val form = CasLogin.findForm(page.body, page.url) ?: throw AuthRequiredException()
         val pageHost = host(page.url)
-        val known = prefs.casHost
-        val sameOrigin = https(page.url) && https(form.action) && host(form.action) == pageHost && pageHost.isNotEmpty()
-        val trustedHost = pageHost == known || pageHost == host(base) || allowLearnCas
-        if (!https(base) || !sameOrigin || !trustedHost) {
+        val trusted = setOfNotNull(prefs.casHost) + extraTrusted + (if (allowLearnCas) setOf(pageHost) else emptySet())
+        if (!https(base) || !CasTrust.canSendPassword(page.url, form.action, base, trusted)) {
             throw AuthRequiredException("Page de connexion non reconnue : mot de passe non envoyé")
         }
         val fields = LinkedHashMap(form.fields)

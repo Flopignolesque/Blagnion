@@ -8,7 +8,9 @@ rm -rf "$TMP/src/main/kotlin"/* "$TMP/src/test/kotlin"/* "$TMP/src/test/resource
 cp "$ROOT"/app/src/main/java/fr/scodocprime/app/edt/*.kt "$TMP/src/main/kotlin/" 2>/dev/null || true
 cp "$ROOT"/app/src/test/java/fr/scodocprime/app/edt/*.kt "$TMP/src/test/kotlin/"
 # Messagerie (Kotlin pur aussi)
-cp "$ROOT"/app/src/main/java/fr/scodocprime/app/mail/Mail.kt "$ROOT"/app/src/main/java/fr/scodocprime/app/mail/Mime.kt "$TMP/src/main/kotlin/"
+cp "$ROOT"/app/src/main/java/fr/scodocprime/app/data/CasTrust.kt "$TMP/src/main/kotlin/" 2>/dev/null || true
+cp "$ROOT"/app/src/test/java/fr/scodocprime/app/data/CasTrustTest.kt "$TMP/src/test/kotlin/"
+cp "$ROOT"/app/src/main/java/fr/scodocprime/app/mail/Mail.kt "$TMP/src/main/kotlin/"
 cp "$ROOT"/app/src/test/java/fr/scodocprime/app/mail/*.kt "$TMP/src/test/kotlin/"
 [ -d "$ROOT/app/src/test/resources/edt" ] && cp -r "$ROOT/app/src/test/resources/edt" "$TMP/src/test/resources/"
 cat > "$TMP/settings.gradle.kts" <<'G'

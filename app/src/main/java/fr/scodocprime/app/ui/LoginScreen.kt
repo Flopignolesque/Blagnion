@@ -64,7 +64,7 @@ private const val HOOK_JS = """
 })();
 """
 
-private const val HAS_PASSWORD_JS = "(function(){return !!document.querySelector('input[type=password]');})();"
+internal const val HAS_PASSWORD_JS = "(function(){return !!document.querySelector('input[type=password]');})();"
 
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class)

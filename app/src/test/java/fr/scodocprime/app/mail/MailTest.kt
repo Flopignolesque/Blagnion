@@ -3,7 +3,6 @@ package fr.scodocprime.app.mail
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MailTest {
@@ -43,31 +42,5 @@ class MailTest {
         assertEquals(emptyList(), newMails(l, 0L))
         assertEquals(listOf("257"), newMails(l, 1765050000000).map { it.id })
         assertEquals(emptyList(), newMails(l, 1765100000000))
-    }
-
-    @Test
-    fun mimePrefersHtmlAndDecodesQuotedPrintableAndBase64() {
-        val raw = (
-            "Subject: x\r\nContent-Type: multipart/mixed; boundary=\"OUT\"\r\n\r\n" +
-                "--OUT\r\nContent-Type: multipart/alternative; boundary=IN\r\n\r\n" +
-                "--IN\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" +
-                "R=C3=A9union demain =\r\n=C3=A0 10h\r\n" +
-                "--IN\r\nContent-Type: text/html; charset=\"utf-8\"\r\nContent-Transfer-Encoding: base64\r\n\r\n" +
-                java.util.Base64.getMimeEncoder().encodeToString("<p>Réunion</p>".toByteArray()) + "\r\n" +
-                "--IN--\r\n" +
-                "--OUT\r\nContent-Type: application/pdf; name=\"sujet.pdf\"\r\nContent-Disposition: attachment; filename=\"sujet.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\nJVBERi0=\r\n" +
-                "--OUT--\r\n"
-            ).toByteArray(Charsets.ISO_8859_1)
-        val b = Mime.parse(raw)
-        assertEquals("<p>Réunion</p>", b.html)
-        assertEquals("Réunion demain à 10h", b.text)
-        assertEquals(listOf("sujet.pdf"), b.attachments)
-    }
-
-    @Test
-    fun mimeSinglePartLatin1() {
-        val raw = "Content-Type: text/plain; charset=iso-8859-1\n\nCafé".toByteArray(Charsets.ISO_8859_1)
-        val b = Mime.parse(raw)
-        assertEquals("Café", b.text); assertNull(b.html)
     }
 }

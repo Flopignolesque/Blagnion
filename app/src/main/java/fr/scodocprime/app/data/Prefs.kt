@@ -48,6 +48,10 @@ class Prefs(context: Context) {
     var mailRead: Set<String>
         get() = sp.getStringSet("mailRead", emptySet()) ?: emptySet()
         set(v) = sp.edit { putStringSet("mailRead", v) }
+    /** Autres CAS acceptés par l'utilisateur pour remplir ses identifiants (ENT, Iris…). */
+    var extraCasHosts: Set<String>
+        get() = sp.getStringSet("extraCasHosts", emptySet()) ?: emptySet()
+        set(v) = sp.edit { putStringSet("extraCasHosts", v) }
     var mailNotif: Boolean
         get() = sp.getBoolean("mailNotif", true)
         set(v) = sp.edit { putBoolean("mailNotif", v) }

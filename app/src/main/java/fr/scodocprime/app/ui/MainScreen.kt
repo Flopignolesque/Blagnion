@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -77,7 +78,6 @@ fun MainScreen(vm: MainViewModel) {
         is Route.EdtTimetable -> fr.scodocprime.app.ui.edt.EdtTimetableScreen(vm, r.dept, r.target, r.week)
         is Route.EdtLister -> fr.scodocprime.app.ui.edt.EdtListerScreen(vm, r.dept, r.target)
         Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
-        is Route.MailMessage -> fr.scodocprime.app.ui.mail.MailMessageScreen(vm, r.id)
         null -> Tabs(vm)
     }
     }
@@ -101,6 +101,8 @@ fun MainScreen(vm: MainViewModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Tabs(vm: MainViewModel) {
+    // Sites intégrés (Mails, Iris) : gardés ouverts quand on change d'onglet.
+    val sites = remember { fr.scodocprime.app.ui.site.SiteWebViews() }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         vm.message?.let {
@@ -121,6 +123,7 @@ private fun Tabs(vm: MainViewModel) {
                             Tab.Absences -> v.tabs[3]
                             Tab.Edt -> v.edtTab
                             Tab.Mail -> "Mails"
+                            Tab.Iris -> "Iris"
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -140,7 +143,7 @@ private fun Tabs(vm: MainViewModel) {
                     IconButton(onClick = {
                         when (vm.tab) {
                             Tab.Edt -> vm.edtRefreshTick++
-                            Tab.Mail -> vm.mailRefreshTick++
+                            Tab.Mail, Tab.Iris -> vm.siteRefreshTick++
                             else -> vm.refresh()
                         }
                     }) { Icon(Icons.Default.Refresh, "Actualiser") }
@@ -161,13 +164,13 @@ private fun Tabs(vm: MainViewModel) {
                 )
                 NavigationBarItem(
                     selected = vm.tab == Tab.Mail, onClick = { vm.tab = Tab.Mail },
-                    icon = {
-                        BadgedBox(badge = {
-                            val n = vm.mailUnread
-                            if (n > 0) Badge { Text(if (n > 99) "99+" else "$n") }
-                        }) { Icon(Icons.Default.Email, null) }
-                    },
+                    icon = { Icon(Icons.Default.Email, null) },
                     label = { Text("Mails", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
+                NavigationBarItem(
+                    selected = vm.tab == Tab.Iris, onClick = { vm.tab = Tab.Iris },
+                    icon = { Icon(Icons.Default.Create, null) },
+                    label = { Text("Iris", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 NavigationBarItem(
                     selected = vm.tab == Tab.Absences, onClick = { vm.tab = Tab.Absences },
@@ -193,8 +196,9 @@ private fun Tabs(vm: MainViewModel) {
             fr.scodocprime.app.ui.edt.EdtTab(vm)
             return@AnimatedContent
         }
-        if (tab == Tab.Mail) {
-            fr.scodocprime.app.ui.mail.MailTab(vm)
+        if (tab == Tab.Mail || tab == Tab.Iris) {
+            val st = if (tab == Tab.Mail) sites.get("mail", fr.scodocprime.app.ui.site.MAIL_URL) else sites.get("iris", fr.scodocprime.app.ui.site.IRIS_URL)
+            fr.scodocprime.app.ui.site.SiteTab(st, vm, vm.siteRefreshTick)
             return@AnimatedContent
         }
         val prState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
@@ -219,7 +223,7 @@ private fun Tabs(vm: MainViewModel) {
                     Tab.Notes -> notesTab(vm)
                     Tab.News -> newsTab(vm)
                     Tab.Absences -> absencesTab(vm)
-                    Tab.Edt, Tab.Mail -> {}
+                    Tab.Edt, Tab.Mail, Tab.Iris -> {}
                 }
             }
         }
