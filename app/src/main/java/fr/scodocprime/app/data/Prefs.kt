@@ -29,6 +29,29 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("edtShowMenu", true)
         set(v) = sp.edit { putBoolean("edtShowMenu", v) }
 
+    // Messagerie Partage (Zimbra)
+    /** Adresse du webmail (https://hôte), apprise au premier passage dans l'onglet Mails. */
+    var partageBase: String?
+        get() = sp.getString("partageBase", null)
+        set(v) = sp.edit { putString("partageBase", v) }
+    var mailCache: String?
+        get() = sp.getString("mailCache", null)
+        set(v) = sp.edit { putString("mailCache", v) }
+    var mailCachedAt: Long
+        get() = sp.getLong("mailCachedAt", 0L)
+        set(v) = sp.edit { putLong("mailCachedAt", v) }
+    /** Date du mail le plus récent déjà vu par le worker (0 = jamais vérifié). */
+    var mailLastSeen: Long
+        get() = sp.getLong("mailLastSeen", 0L)
+        set(v) = sp.edit { putLong("mailLastSeen", v) }
+    /** Mails ouverts dans l'appli (l'API REST ne les marque pas lus côté serveur). */
+    var mailRead: Set<String>
+        get() = sp.getStringSet("mailRead", emptySet()) ?: emptySet()
+        set(v) = sp.edit { putStringSet("mailRead", v) }
+    var mailNotif: Boolean
+        get() = sp.getBoolean("mailNotif", true)
+        set(v) = sp.edit { putBoolean("mailNotif", v) }
+
     // Notifications
     var notifEnabled: Boolean
         get() = sp.getBoolean("notif", true)

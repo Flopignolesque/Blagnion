@@ -7,6 +7,9 @@ mkdir -p "$TMP/src/main/kotlin" "$TMP/src/test/kotlin" "$TMP/src/test/resources"
 rm -rf "$TMP/src/main/kotlin"/* "$TMP/src/test/kotlin"/* "$TMP/src/test/resources"/*
 cp "$ROOT"/app/src/main/java/fr/scodocprime/app/edt/*.kt "$TMP/src/main/kotlin/" 2>/dev/null || true
 cp "$ROOT"/app/src/test/java/fr/scodocprime/app/edt/*.kt "$TMP/src/test/kotlin/"
+# Messagerie (Kotlin pur aussi)
+cp "$ROOT"/app/src/main/java/fr/scodocprime/app/mail/Mail.kt "$ROOT"/app/src/main/java/fr/scodocprime/app/mail/Mime.kt "$TMP/src/main/kotlin/"
+cp "$ROOT"/app/src/test/java/fr/scodocprime/app/mail/*.kt "$TMP/src/test/kotlin/"
 [ -d "$ROOT/app/src/test/resources/edt" ] && cp -r "$ROOT/app/src/test/resources/edt" "$TMP/src/test/resources/"
 cat > "$TMP/settings.gradle.kts" <<'G'
 rootProject.name = "edt-test"
