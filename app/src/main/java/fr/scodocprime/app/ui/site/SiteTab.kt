@@ -138,11 +138,11 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.saveFormData = false
-                        settings.setSupportZoom(true)
-                        settings.builtInZoomControls = true
-                        settings.displayZoomControls = false
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
+                        // Réglages par défaut pour la mise en page : avec le mode « vue d'ensemble » et le zoom,
+                        // les tiroirs cachés de Moodle élargissaient la page (défilement de côté dans Iris).
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         webViewClient = object : WebViewClient() {
