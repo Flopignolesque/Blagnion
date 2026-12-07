@@ -28,17 +28,7 @@ class PartageClient(context: Context, base: String, creds: Credentials?) {
         authed("$base/home/~/inbox?fmt=json&limit=$limit") { isJson(it) }.body
     }
 
-    suspend fun message(id: String): MailBody = withContext(Dispatchers.IO) {
-        val r = authed("$base/home/~/?id=${java.net.URLEncoder.encode(id, "UTF-8")}") { isRawMail(it) }
-        Mime.parse(r.bytes)
-    }
-
     private fun isJson(r: CasHttp.Resp) = r.code == 200 && r.body.trimStart().startsWith("{")
-    private fun isRawMail(r: CasHttp.Resp): Boolean {
-        if (r.code != 200 || r.bytes.isEmpty()) return false
-        val head = String(r.bytes, 0, minOf(r.bytes.size, 200), Charsets.ISO_8859_1).trimStart().lowercase()
-        return !head.startsWith("<") && head.contains(':')
-    }
 
     private fun authed(url: String, ok: (CasHttp.Resp) -> Boolean): CasHttp.Resp {
         val r = http.get(url)
