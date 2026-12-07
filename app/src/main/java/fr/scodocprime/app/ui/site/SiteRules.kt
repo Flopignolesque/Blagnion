@@ -25,4 +25,15 @@ object SiteRules {
         for (i in current - 1 downTo 0) if (hosts[i] !in trusted) return i
         return null
     }
+
+    /**
+     * Adresse https équivalente si [url] est en http vers un site de la fac (port par défaut), sinon null.
+     * Partage renvoie vers http://mail.univ-tlse2.fr/mail après la connexion ; Android bloque le http.
+     */
+    fun httpsUpgrade(url: String, startHost: String, trusted: Set<String>): String? {
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        val h = u.host?.lowercase() ?: return null
+        if (u.scheme?.lowercase() != "http" || u.port != -1 || !isInside(h, startHost, trusted)) return null
+        return "https" + url.substring(url.indexOf(':'))
+    }
 }

@@ -52,4 +52,16 @@ class SiteRulesTest {
         assertTrue(SiteRules.openExternally("x.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = true))
         assertFalse(SiteRules.openExternally("cas.univ-tlse2.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = true))
     }
+
+    @Test fun insecureRedirectToUniversityIsUpgradedToHttps() {
+        // Partage renvoie vers http://mail.univ-tlse2.fr/mail après la connexion : Android bloque le http (page blanche).
+        assertEquals("https://mail.univ-tlse2.fr/mail", SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr/mail", "mail.univ-tlse2.fr", emptySet()))
+        assertEquals("https://mail.univ-tlse2.fr/mail?a=1#x", SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr/mail?a=1#x", "mail.univ-tlse2.fr", emptySet()))
+    }
+
+    @Test fun insecureOutsideOrAlreadySecureIsNotTouched() {
+        assertEquals(null, SiteRules.httpsUpgrade("http://evil.example/mail", "mail.univ-tlse2.fr", emptySet()))
+        assertEquals(null, SiteRules.httpsUpgrade("https://mail.univ-tlse2.fr/mail", "mail.univ-tlse2.fr", emptySet()))
+        assertEquals(null, SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr:8080/mail", "mail.univ-tlse2.fr", emptySet()))
+    }
 }

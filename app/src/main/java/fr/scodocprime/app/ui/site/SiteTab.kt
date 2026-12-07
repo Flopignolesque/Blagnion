@@ -175,6 +175,11 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                     return true
                                 }
                                 val h = u.host?.lowercase() ?: return false
+                                if (request.isForMainFrame) SiteRules.httpsUpgrade(u.toString(), host(state.startUrl), trusted())?.let {
+                                    state.note("http → https ${short(it)}")
+                                    view.loadUrl(it)
+                                    return true
+                                }
                                 if (SiteRules.openExternally(h, host(state.startUrl), trusted(), request.hasGesture(), request.isRedirect, request.isForMainFrame)) {
                                     runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, u)) }
                                     return true
