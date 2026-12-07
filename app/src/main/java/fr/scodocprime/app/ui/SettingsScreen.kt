@@ -84,6 +84,9 @@ fun SettingsScreen(vm: MainViewModel) {
     var showCredDialog by remember { mutableStateOf(false) }
     var showUrlDialog by remember { mutableStateOf(false) }
     var revealed by remember { mutableStateOf<String?>(null) }
+    // Relus à chaque ouverture de l'écran : le CAS ou un onglet site peuvent les changer.
+    var rejected by remember { mutableStateOf(vm.prefs.credsRejected) }
+    var trustedHosts by remember { mutableStateOf(vm.prefs.extraCasHosts.sorted()) }
 
     // Le mot de passe affiché se recache tout seul après 20 s ou en quittant l'écran.
     LaunchedEffect(revealed) { if (revealed != null) { delay(20_000); revealed = null } }
@@ -197,6 +200,39 @@ fun SettingsScreen(vm: MainViewModel) {
                             ChoiceRow("Redemander après", listOf(0 to "Immédiat", 60 to "1 min", 300 to "5 min"), vm.lockDelay) {
                                 vm.setLockDelaySec(it)
                             }
+                        }
+                        if (rejected) {
+                            ListItem(
+                                headlineContent = { Text("Mot de passe refusé", color = MaterialTheme.colorScheme.error) },
+                                supportingContent = {
+                                    Text("Le CAS a refusé ton mot de passe enregistré. La connexion auto est en pause pour ne pas bloquer ton compte : mets-le à jour.")
+                                },
+                                leadingContent = { Icon(Icons.Default.Lock, null, tint = MaterialTheme.colorScheme.error) },
+                                modifier = Modifier.clickable { authThen("Modifier les identifiants") { showCredDialog = true } },
+                                colors = transparent(),
+                            )
+                        }
+                        ListItem(
+                            headlineContent = { Text("Sites autorisés") },
+                            supportingContent = {
+                                Text(
+                                    if (trustedHosts.isEmpty()) "Seul le CAS de la fac reçoit tes identifiants."
+                                    else "En plus du CAS de la fac, ces sites peuvent recevoir tes identifiants :",
+                                )
+                            },
+                            colors = transparent(),
+                        )
+                        trustedHosts.forEach { h ->
+                            ListItem(
+                                headlineContent = { Text(h, fontFamily = FontFamily.Monospace) },
+                                trailingContent = {
+                                    TextButton(onClick = {
+                                        vm.prefs.extraCasHosts = vm.prefs.extraCasHosts - h
+                                        trustedHosts = vm.prefs.extraCasHosts.sorted()
+                                    }) { Text("Retirer") }
+                                },
+                                colors = transparent(),
+                            )
                         }
                     }
                 }
@@ -312,6 +348,7 @@ fun SettingsScreen(vm: MainViewModel) {
             onDismiss = { showCredDialog = false },
             onSave = { u, p ->
                 vm.saveCreds(u, p)
+                rejected = vm.prefs.credsRejected
                 showCredDialog = false
             },
         )

@@ -17,7 +17,18 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Clé de signature
+        env:
+          KS: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Secret SIGNING_KEYSTORE_B64 manquant"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Build
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: blagnion
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testDebugUnitTest assembleRelease
@@ -42,4 +53,4 @@ jobs:
           files: |
             Blagnion.apk
             ios/ScoDocPrime.js
-          body: Télécharge Blagnion.apk depuis ton téléphone et installe-le (ça met à jour Blagnion, rien n'est perdu).
+          body: "Télécharge Blagnion.apk depuis ton téléphone et installe-le. Si Android refuse (« conflit avec un paquet existant »), désinstalle l'ancienne Blagnion puis réinstalle : à faire une seule fois, à cause du passage à la clé de signature privée."

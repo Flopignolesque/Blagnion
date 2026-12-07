@@ -19,19 +19,23 @@ android {
     }
 
     signingConfigs {
-        // Clé de debug fixe pour que chaque nouvel APK s'installe par-dessus l'ancien.
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        // Clé privée : fournie par la CI via des secrets GitHub, jamais dans le dépôt.
+        val ks = System.getenv("SIGNING_KEYSTORE_PATH")
+        if (ks != null) {
+            create("release") {
+                storeFile = file(ks)
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // Sans clé (build local), l'APK release n'est pas signé : impossible de publier par erreur un APK mal signé.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
