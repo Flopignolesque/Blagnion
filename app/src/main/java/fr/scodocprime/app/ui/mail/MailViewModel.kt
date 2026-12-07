@@ -73,7 +73,7 @@ class MailViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Le webmail a été reconnu pendant la navigation dans l'ENT. */
-    fun setBase(origin: String) {
+    fun link(origin: String) {
         prefs.partageBase = origin
         base = origin
         refresh()

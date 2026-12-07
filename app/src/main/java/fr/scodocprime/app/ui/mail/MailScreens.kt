@@ -75,7 +75,7 @@ fun MailTab(vm: MainViewModel) {
     LaunchedEffect(vm.mailRefreshTick) { if (mvm.base != null) mvm.refresh() }
     BackHandler(enabled = setup && mvm.base != null) { setup = false }
     if (setup) {
-        MailSetup(onFound = { mvm.setBase(it); setup = false }, onCancel = if (mvm.base != null) ({ setup = false }) else null)
+        MailSetup(onFound = { mvm.link(it); setup = false }, onCancel = if (mvm.base != null) ({ setup = false }) else null)
     } else {
         MailList(mvm, onOpen = { vm.open(Route.MailMessage(it.id)) }, onReconnect = { setup = true })
     }
