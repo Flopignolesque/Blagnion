@@ -1,14 +1,13 @@
 package fr.scodocprime.app.ui
 
 import android.annotation.SuppressLint
-import android.os.Handler
-import android.os.Looper
 import android.webkit.CookieManager
-import android.webkit.JavascriptInterface
 import android.net.Uri
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -43,22 +42,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
-/** Capture les identifiants tapés dans le formulaire CAS (pour proposer de les enregistrer). */
-private class CaptureBridge(private val vm: MainViewModel) {
-    private val main = Handler(Looper.getMainLooper())
-
-    @JavascriptInterface
-    fun capture(user: String?, pass: String?) {
-        if (user != null && pass != null) main.post { vm.onCredentialsTyped(user, pass) }
-    }
-}
 
 private const val HOOK_JS = """
 (function(){
   if(window.__spHook) return; window.__spHook=1;
   function grab(f){ try{ var pw=f.querySelector('input[type=password]'); if(!pw) return;
     var us=f.querySelector('input[name=username],input#username,input[type=email],input[name=user],input[name=login],input[type=text]');
-    ScodocPrime.capture(us?us.value:'', pw.value);}catch(x){} }
+    ScodocPrime.postMessage(JSON.stringify({u:us?us.value:'',p:pw.value}));}catch(x){} }
   document.addEventListener('submit', function(e){ grab(e.target); }, true);
   document.addEventListener('click', function(e){ var t=e.target; if(t && t.closest){ var b=t.closest('[type=submit],button'); if(b && b.form) grab(b.form);} }, true);
 })();
@@ -66,7 +56,7 @@ private const val HOOK_JS = """
 
 internal const val HAS_PASSWORD_JS = "(function(){return !!document.querySelector('input[type=password]');})();"
 
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@SuppressLint("SetJavaScriptEnabled")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebLoginScreen(vm: MainViewModel) {
@@ -133,7 +123,15 @@ fun WebLoginScreen(vm: MainViewModel) {
                         val cm = CookieManager.getInstance()
                         cm.setAcceptCookie(true)
                         cm.setAcceptThirdPartyCookies(this, true)
-                        addJavascriptInterface(CaptureBridge(vm), "ScodocPrime")
+                        // Capture des identifiants tapés : canal dont Android garantit l'origine (pas de pont
+                        // JavaScript ouvert à toutes les pages). On n'accepte que la page principale, sur le CAS ou ScoDoc.
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                            WebViewCompat.addWebMessageListener(this, "ScodocPrime", setOf("*")) { _, message, origin, isMainFrame, _ ->
+                                if (!isMainFrame || !vm.isCaptureOrigin(origin.toString())) return@addWebMessageListener
+                                val o = runCatching { org.json.JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
+                                vm.onCredentialsTyped(o.optString("u"), o.optString("p"))
+                            }
+                        }
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 val h = request.url.host?.lowercase()
@@ -151,7 +149,7 @@ fun WebLoginScreen(vm: MainViewModel) {
                                 // Page du CAS uniquement : on remplit avec les identifiants enregistrés (envoi auto une seule fois).
                                 if (trusted) view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
                                     if (has == "true" && vm.hasCreds) {
-                                        val submit = vm.autoLogin && !autoSubmitted
+                                        val submit = vm.autoLogin && !autoSubmitted && !vm.prefs.credsRejected
                                         if (submit) autoSubmitted = true
                                         Uri.parse(url ?: "").host?.let { h -> vm.fillScript(submit, h) }?.let { view.evaluateJavascript(it, null) }
                                     }

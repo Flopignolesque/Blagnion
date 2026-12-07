@@ -43,6 +43,8 @@ class CasHttp(context: Context, private val creds: Credentials?) {
      */
     fun login(page: Resp, base: String, allowLearnCas: Boolean, extraTrusted: Set<String> = emptySet()) {
         val c = creds ?: throw AuthRequiredException()
+        // Mot de passe déjà refusé : on ne le renvoie pas (évite de bloquer le compte).
+        if (prefs.credsRejected) throw BadCredentialsException()
         val form = CasLogin.findForm(page.body, page.url) ?: throw AuthRequiredException()
         val pageHost = host(page.url)
         val trusted = setOfNotNull(prefs.casHost) + extraTrusted + (if (allowLearnCas) setOf(pageHost) else emptySet())
@@ -54,7 +56,10 @@ class CasHttp(context: Context, private val creds: Credentials?) {
         fields[form.passField] = c.pass
         val post = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
         val res = request(form.action, post, referer = page.url)
-        if (CasLogin.findForm(res.body, res.url) != null) throw BadCredentialsException()
+        if (CasLogin.findForm(res.body, res.url) != null) {
+            prefs.credsRejected = true
+            throw BadCredentialsException()
+        }
         if (pageHost != host(base) && allowLearnCas) prefs.casHost = pageHost
     }
 

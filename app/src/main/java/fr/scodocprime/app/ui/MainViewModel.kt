@@ -340,6 +340,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         loginMessage = msg
     }
 
+    /** Origine (https://hôte) autorisée à transmettre des identifiants tapés : ScoDoc ou le CAS connu/en cours d'apprentissage. */
+    fun isCaptureOrigin(origin: String): Boolean {
+        if (!origin.startsWith("https://", true)) return false
+        val h = host(origin)?.lowercase() ?: return false
+        return h == host(prefs.baseUrl)?.lowercase() || h == prefs.casHost || h == pendingCasHost
+    }
+
     fun onCredentialsTyped(user: String, pass: String) {
         if (!webPageTrusted) return
         if (user.isNotBlank() && pass.isNotEmpty()) captured = Credentials(user.trim(), pass)

@@ -51,6 +51,7 @@ class CredentialStore(private val prefs: Prefs) {
     fun has(): Boolean = prefs.credUser != null && prefs.credPass != null
 
     fun save(c: Credentials) {
+        prefs.credsRejected = false
         prefs.credUser = Crypto.encrypt(c.user)
         prefs.credPass = Crypto.encrypt(c.pass)
     }

@@ -52,6 +52,10 @@ class Prefs(context: Context) {
     var extraCasHosts: Set<String>
         get() = sp.getStringSet("extraCasHosts", emptySet()) ?: emptySet()
         set(v) = sp.edit { putStringSet("extraCasHosts", v) }
+    /** Le CAS a refusé les identifiants enregistrés : plus d'envoi automatique tant qu'ils ne sont pas changés. */
+    var credsRejected: Boolean
+        get() = sp.getBoolean("credsRejected", false)
+        set(v) = sp.edit { putBoolean("credsRejected", v) }
     var mailNotif: Boolean
         get() = sp.getBoolean("mailNotif", true)
         set(v) = sp.edit { putBoolean("mailNotif", v) }

@@ -1,12 +1,12 @@
 package fr.scodocprime.app.ui.site
 
 import android.annotation.SuppressLint
-import android.app.DownloadManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
+import android.provider.MediaStore
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.URLUtil
@@ -42,6 +42,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import fr.scodocprime.app.ui.HAS_PASSWORD_JS
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 import fr.scodocprime.app.ui.MainViewModel
 
 const val MAIL_URL = "https://mail.univ-tlse2.fr/mail"
@@ -110,7 +117,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
     fun fill(view: WebView) {
         val h = host(view.url)
         if (h.isEmpty()) return
-        val submit = vm.autoLogin && !state.autoSubmitted
+        val submit = vm.autoLogin && !state.autoSubmitted && !vm.prefs.credsRejected
         vm.fillScript(submit, h)?.let {
             if (submit) state.autoSubmitted = true
             view.evaluateJavascript(it, null)
@@ -173,6 +180,8 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                     // Connecté (pas de formulaire) : on réautorise un envoi auto pour la prochaine expiration.
                                     if (has != "true") { state.autoSubmitted = false; return@evaluateJavascript }
                                     if (!vm.hasCreds) return@evaluateJavascript
+                                    // Formulaire encore là juste après notre envoi automatique : mot de passe refusé.
+                                    if (state.autoSubmitted && h in trusted()) vm.prefs.credsRejected = true
                                     when {
                                         h in trusted() -> fill(view)
                                         h !in state.declined -> state.askFill = h
@@ -199,7 +208,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 }
                             }
                         }
-                        setDownloadListener { url, ua, disposition, mime, _ -> download(view = this, url, ua, disposition, mime) }
+                        setDownloadListener { url, ua, disposition, mime, _ -> download(this, url, ua, disposition, mime, host(state.startUrl), trusted()) }
                         loadUrl(state.startUrl)
                     }.also { state.web = it }
                     (wv.parent as? ViewGroup)?.removeView(wv)
@@ -214,25 +223,70 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
     }
 }
 
-/** Téléchargement (pièce jointe, PDF Moodle) dans Téléchargements, avec les cookies de la session. */
-private fun download(view: WebView, url: String, ua: String?, disposition: String?, mime: String?) {
-    val ctx: Context = view.context
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !url.startsWith("https://")) {
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+private val downloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+/**
+ * Téléchargement (pièce jointe, PDF Moodle) dans Téléchargements.
+ * Fait par l'appli : à chaque redirection, seuls les cookies du site visité sont envoyés
+ * (jamais ceux de la fac vers un autre site), et uniquement en HTTPS.
+ */
+private fun download(view: WebView, url: String, ua: String?, disposition: String?, mime: String?, startHost: String, trusted: Set<String>) {
+    val ctx: Context = view.context.applicationContext
+    if (!url.startsWith("https://")) {
+        Toast.makeText(ctx, "Ce fichier ne peut pas être téléchargé ici : ouvre la page dans ton navigateur.", Toast.LENGTH_LONG).show()
         return
     }
-    try {
-        val name = URLUtil.guessFileName(url, disposition, mime)
-        val req = DownloadManager.Request(Uri.parse(url))
-            .setMimeType(mime)
-            .addRequestHeader("User-Agent", ua)
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-            .setTitle(name)
-        CookieManager.getInstance().getCookie(url)?.let { req.addRequestHeader("Cookie", it) }
-        ctx.getSystemService(DownloadManager::class.java).enqueue(req)
-        Toast.makeText(ctx, "Téléchargement : $name", Toast.LENGTH_SHORT).show()
-    } catch (e: Exception) {
-        Toast.makeText(ctx, "Téléchargement impossible", Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        return
+    }
+    Toast.makeText(ctx, "Téléchargement…", Toast.LENGTH_SHORT).show()
+    downloads.launch {
+        val result = runCatching {
+            var u = url
+            repeat(6) {
+                if (!u.startsWith("https://")) error("non sécurisé")
+                val c = URL(u).openConnection() as HttpURLConnection
+                try {
+                    c.instanceFollowRedirects = false
+                    c.connectTimeout = 15_000
+                    c.readTimeout = 60_000
+                    ua?.let { c.setRequestProperty("User-Agent", it) }
+                    if (SiteRules.isInside(host(u), startHost, trusted)) {
+                        CookieManager.getInstance().getCookie(u)?.let { c.setRequestProperty("Cookie", it) }
+                    }
+                    val code = c.responseCode
+                    if (code in 300..399) {
+                        u = URL(URL(u), c.getHeaderField("Location") ?: error("redirection vide")).toString()
+                        return@repeat
+                    }
+                    if (code != 200) error("erreur $code")
+                    val type = c.contentType?.substringBefore(';') ?: mime ?: "application/octet-stream"
+                    val name = URLUtil.guessFileName(u, c.getHeaderField("Content-Disposition") ?: disposition, type)
+                    val resolver = ctx.contentResolver
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, name)
+                        put(MediaStore.Downloads.MIME_TYPE, type)
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val dest = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("stockage")
+                    try {
+                        resolver.openOutputStream(dest)?.use { out -> c.inputStream.use { it.copyTo(out) } } ?: error("stockage")
+                    } catch (e: Exception) {
+                        resolver.delete(dest, null, null)
+                        throw e
+                    }
+                    resolver.update(dest, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+                    return@runCatching name
+                } finally {
+                    c.disconnect()
+                }
+            }
+            error("trop de redirections")
+        }
+        withContext(Dispatchers.Main) {
+            val msg = result.fold({ "Téléchargé dans Téléchargements : $it" }, { "Téléchargement impossible (${it.message})" })
+            Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+        }
     }
 }
