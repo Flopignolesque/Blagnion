@@ -21,8 +21,22 @@ data class Evaluation(
     val note: NoteVal?,
     /** Répartition des notes de la promo : 20 tranches d'1 point (0–1, 1–2, …, 19–20). */
     val repartition: List<Int>? = null,
+    /** Poids de l'éval dans chaque UE (BUT), par code d'UE. null = pas donné : 1 partout. */
+    val poids: Map<String, Double>? = null,
+    /** Type ScoDoc : 0 normale, 1 rattrapage, 2 session 2, 3 bonus. */
+    val type: Int = NORMALE,
 ) {
-    val hasNote: Boolean get() = note?.value?.let { Tracker.isReal(it) } == true
+    val hasNote: Boolean get() = note?.value?.let { isRealNote(it) } == true
+
+    /** Poids dans l'UE [ue] (0 si l'éval ne compte pas pour elle). */
+    fun poidsIn(ue: String): Double = poids?.let { it[ue] ?: 0.0 } ?: 1.0
+
+    companion object {
+        const val NORMALE = 0
+        const val RATTRAPAGE = 1
+        const val SESSION2 = 2
+        const val BONUS = 3
+    }
 }
 
 data class Module(
@@ -39,6 +53,7 @@ data class Module(
             var sum = 0.0
             var w = 0.0
             for (e in evaluations) {
+                if (e.type != Evaluation.NORMALE) continue
                 val n = e.note?.numeric ?: continue
                 val c = e.coef.toD() ?: 1.0
                 if (c <= 0) continue
@@ -107,6 +122,12 @@ data class Releve(
 }
 
 fun String?.toD(): Double? = this?.replace(',', '.')?.trim()?.toDoubleOrNull()
+
+/** Note saisie (chiffre, ABS, EXC…), par opposition à « pas encore saisie » (~, -, NA, ATT). */
+fun isRealNote(v: String): Boolean {
+    val t = v.trim()
+    return t.isNotEmpty() && t != "~" && t != "-" && !t.equals("NA", true) && !t.equals("ATT", true)
+}
 
 internal fun Any?.str(): String? = when (this) {
     null, JSONObject.NULL -> null
@@ -249,6 +270,10 @@ object Parser {
                     coef = e.s("coef"),
                     note = noteVal(e.opt("note")),
                     repartition = repartition(e),
+                    poids = e.optJSONObject("poids")?.let { p ->
+                        p.keys().asSequence().mapNotNull { k -> p.s(k).toD()?.let { k to it } }.toMap()
+                    },
+                    type = e.s("evaluation_type")?.toIntOrNull() ?: Evaluation.NORMALE,
                 )
             }
             Module(m.s("id") ?: m.s("moduleimpl_id"), code, m.s("titre") ?: code, list, sae)

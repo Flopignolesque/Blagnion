@@ -12,6 +12,9 @@ cp "$ROOT"/app/src/main/java/fr/scodocprime/app/ui/site/SiteRules.kt "$TMP/src/m
 cp "$ROOT"/app/src/test/java/fr/scodocprime/app/ui/site/SiteRulesTest.kt "$TMP/src/test/kotlin/"
 cp "$ROOT"/app/src/main/java/fr/scodocprime/app/data/CasTrust.kt "$TMP/src/main/kotlin/" 2>/dev/null || true
 cp "$ROOT"/app/src/test/java/fr/scodocprime/app/data/CasTrustTest.kt "$TMP/src/test/kotlin/"
+# Moyennes et simulateur (Kotlin pur + org.json)
+cp "$ROOT"/app/src/main/java/fr/scodocprime/app/data/{Models,Simulation}.kt "$TMP/src/main/kotlin/"
+cp "$ROOT"/app/src/test/java/fr/scodocprime/app/data/SimulationTest.kt "$TMP/src/test/kotlin/"
 cp "$ROOT"/app/src/main/java/fr/scodocprime/app/mail/Mail.kt "$TMP/src/main/kotlin/"
 cp "$ROOT"/app/src/test/java/fr/scodocprime/app/mail/*.kt "$TMP/src/test/kotlin/"
 [ -d "$ROOT/app/src/test/resources/edt" ] && cp -r "$ROOT/app/src/test/resources/edt" "$TMP/src/test/resources/"

@@ -222,13 +222,16 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                     color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
 
-            // Honnêteté : notre calcul sur les vraies notes vs la moyenne ScoDoc.
+            // Honnêteté : les moyennes partent de celles de ScoDoc ; si le relevé ne suffit pas à les
+            // retrouver (notes pas encore publiées…), l'effet des notes simulées est une estimation.
             val official = if (focus != null) r.ue(focus)?.moyenne?.numeric else r.moyenne?.numeric
-            if (official != null && base != null && abs(official - base) > 0.05) {
+            val own = remember(r) { Sim.compute(r, calibrate = false) }
+            val ownBase = if (focus != null) own.ue(focus) else own.general
+            if (official != null && ownBase != null && abs(official - ownBase) > 0.05) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "ℹ️ Sur tes vraies notes, ce calcul donne ${fmt(base)} alors que ScoDoc affiche ${fmt(official)} " +
-                        "(notes pas encore publiées, règles particulières…). Les écarts restent fiables.",
+                    "ℹ️ Une partie des notes n'est pas encore visible dans ton relevé : la simulation part des " +
+                        "moyennes de ScoDoc, l'effet des notes simulées reste une estimation.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }

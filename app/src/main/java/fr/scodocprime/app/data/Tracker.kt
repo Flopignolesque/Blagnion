@@ -52,10 +52,7 @@ data class NoteEvent(
 }
 
 object Tracker {
-    fun isReal(v: String): Boolean {
-        val t = v.trim()
-        return t.isNotEmpty() && t != "~" && t != "-" && !t.equals("NA", true) && !t.equals("ATT", true)
-    }
+    fun isReal(v: String): Boolean = isRealNote(v)
 
     private fun noteMap(r: Releve): Map<String, String> =
         r.modules.flatMap { m ->

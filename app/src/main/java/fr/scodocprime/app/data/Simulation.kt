@@ -8,13 +8,20 @@ import kotlin.math.ceil
  * par les notifications « impact » et la courbe de progression.
  *
  * Règles (BUT, ScoDoc) :
- * - module = Σ note × coef de l'éval / Σ coef, sur les évals ayant une note (réelle ou simulée) ;
- * - UE = Σ moyenne module × coef du module dans l'UE / Σ coef, + bonus − malus, bornée à [0, 20] ;
+ * - module dans une UE = Σ note × coef × poids de l'éval dans cette UE / Σ coef × poids,
+ *   sur les évals ayant une note (ABS = 0, EXC/ATT ne comptent pas) : un même module a une moyenne par UE ;
+ * - rattrapage : remplace la moyenne du module s'il est meilleur ; session 2 : la remplace toujours ;
+ *   éval bonus : points ajoutés (selon le poids dans l'UE) ;
+ * - UE = Σ moyenne du module dans l'UE × coef du module / Σ coef, + bonus − malus, bornée à [0, 20] ;
  * - générale = moyenne des UE pondérée par leurs ECTS (moyenne simple si un ECTS manque).
+ *
+ * Le relevé ne montre pas tout (notes pas encore publiées, UE capitalisées…) : sauf pour la courbe,
+ * le résultat est calé sur les moyennes affichées par ScoDoc, auxquelles s'ajoute l'effet des notes simulées.
  */
 object Sim {
 
     data class Result(
+        /** Moyenne simple de chaque module (toutes UE confondues), pour l'affichage. */
         val modules: Map<String, Double?>,
         val ues: Map<String, Double?>,
         val general: Double?,
@@ -46,43 +53,85 @@ object Sim {
     /** Note réelle d'une éval, ou null (pas notée, ABS, EXC…). */
     fun realNote(e: Evaluation): Double? = if (e.hasNote) e.note?.numeric else null
 
+    /** Note qui entre dans les moyennes : simulée, sinon réelle ; ABS compte 0 (règle ScoDoc). */
+    private fun noteOf(e: Evaluation, notes: Map<String, Double>): Double? {
+        notes[e.key]?.let { return it }
+        if (!e.hasNote) return null
+        e.note?.numeric?.let { return it }
+        return if (e.note?.value?.trim().equals("ABS", true)) 0.0 else null
+    }
+
     private fun coefOf(e: Evaluation): Double = e.coef.toD() ?: 1.0
 
-    /** Modules qui comptent dans au moins une UE (coef > 0). */
-    private fun countingModules(r: Releve): Set<String> =
-        r.ues.flatMap { ue -> ue.modules.filter { (it.coef ?: 0.0) > 0 }.map { it.code } }.toSet()
+    private fun inTime(e: Evaluation, until: String?): Boolean =
+        until == null || e.date?.take(10)?.let { it <= until } == true
 
-    /** Évals pas encore notées qui comptent dans au moins une UE. */
-    fun pending(r: Releve): List<Pending> {
-        val counting = countingModules(r)
-        return r.modules.filter { it.code in counting }.flatMap { m ->
-            m.evaluations.filter { !it.hasNote && coefOf(it) > 0 }.map { Pending(m, it) }
+    /** UE où le module compte (coef > 0). */
+    private fun countingUes(r: Releve, code: String): List<String> =
+        r.uesOf(code).filter { (it.second.coef ?: 0.0) > 0 }.map { it.first.code }
+
+    /** Évals normales pas encore notées qui comptent dans au moins une UE (pas les rattrapages). */
+    fun pending(r: Releve): List<Pending> = r.modules.flatMap { m ->
+        val ues = countingUes(r, m.code)
+        m.evaluations.filter { e ->
+            e.type == Evaluation.NORMALE && !e.hasNote && coefOf(e) > 0 && ues.any { e.poidsIn(it) > 0 }
+        }.map { Pending(m, it) }
+    }
+
+    /** Moyenne du module [m] dans l'UE [ue]. */
+    private fun moduleInUe(m: Module, ue: String, notes: Map<String, Double>, until: String?): Double? {
+        var sum = 0.0
+        var w = 0.0
+        for (e in m.evaluations) {
+            if (e.type != Evaluation.NORMALE || !inTime(e, until)) continue
+            val c = coefOf(e) * e.poidsIn(ue)
+            if (c <= 0) continue
+            val n = noteOf(e, notes) ?: continue
+            sum += n.coerceIn(0.0, 20.0) * c
+            w += c
         }
+        var avg = if (w > 0) sum / w else null
+        val special = m.evaluations.filter { it.type != Evaluation.NORMALE && inTime(it, until) }
+        special.filter { it.type == Evaluation.RATTRAPAGE }.mapNotNull { noteOf(it, notes) }.maxOrNull()?.let { rat ->
+            if (avg == null || rat > avg!!) avg = rat.coerceIn(0.0, 20.0)
+        }
+        special.filter { it.type == Evaluation.SESSION2 }.mapNotNull { noteOf(it, notes) }.lastOrNull()?.let {
+            avg = it.coerceIn(0.0, 20.0)
+        }
+        val bonus = special.filter { it.type == Evaluation.BONUS }.sumOf { (noteOf(it, notes) ?: 0.0) * it.poidsIn(ue) }
+        return avg?.let { (it + bonus).coerceIn(0.0, 20.0) }
+    }
+
+    /** Moyenne simple du module, toutes UE confondues (affichage, scénario « comme d'hab »). */
+    private fun plainModule(m: Module, notes: Map<String, Double>, until: String?): Double? {
+        var sum = 0.0
+        var w = 0.0
+        for (e in m.evaluations) {
+            if (e.type != Evaluation.NORMALE || !inTime(e, until)) continue
+            val n = noteOf(e, notes) ?: continue
+            val c = coefOf(e)
+            if (c <= 0) continue
+            sum += n.coerceIn(0.0, 20.0) * c
+            w += c
+        }
+        return if (w > 0) sum / w else null
     }
 
     /**
      * Calcule toutes les moyennes.
      * @param notes notes simulées par clé d'éval (remplacent la vraie note si elle existe).
-     * @param until date ISO (yyyy-MM-dd) : seules les évals datées jusqu'à ce jour comptent (courbe).
+     * @param until date ISO (yyyy-MM-dd) : seules les évals datées jusqu'à ce jour comptent (courbe, sans calage).
+     * @param calibrate caler sur les moyennes de ScoDoc (false = calcul de l'appli seul).
      */
-    fun compute(r: Releve, notes: Map<String, Double> = emptyMap(), until: String? = null): Result {
-        val modAvg = HashMap<String, Double?>()
-        for (m in r.modules) {
-            var sum = 0.0
-            var w = 0.0
-            for (e in m.evaluations) {
-                if (until != null) {
-                    val d = e.date?.take(10) ?: continue
-                    if (d > until) continue
-                }
-                val n = notes[e.key] ?: realNote(e) ?: continue
-                val c = coefOf(e)
-                if (c <= 0) continue
-                sum += n.coerceIn(0.0, 20.0) * c
-                w += c
-            }
-            modAvg[m.code] = if (w > 0) sum / w else null
-        }
+    fun compute(r: Releve, notes: Map<String, Double> = emptyMap(), until: String? = null, calibrate: Boolean = true): Result {
+        val own = own(r, notes, until)
+        if (until != null || !calibrate) return own
+        return anchor(r, own, if (notes.isEmpty()) own else own(r, emptyMap(), null))
+    }
+
+    /** Calcul de l'appli à partir des évaluations du relevé. */
+    private fun own(r: Releve, notes: Map<String, Double>, until: String?): Result {
+        val modules = r.modules.associate { it.code to plainModule(it, notes, until) }
         val ueAvg = LinkedHashMap<String, Double?>()
         for (ue in r.ues) {
             var sum = 0.0
@@ -91,7 +140,8 @@ object Sim {
                 val c = um.coef ?: 0.0
                 if (c <= 0) continue
                 // Module absent du relevé : on garde la moyenne donnée par ScoDoc (sauf pour la courbe).
-                val avg = if (r.module(um.code) != null) modAvg[um.code] else if (until == null) um.moyenne else null
+                val m = r.module(um.code)
+                val avg = if (m != null) moduleInUe(m, ue.code, notes, until) else if (until == null) um.moyenne else null
                 if (avg == null) continue
                 sum += avg * c
                 w += c
@@ -102,13 +152,38 @@ object Sim {
                 (sum / w + bonus - malus).coerceIn(0.0, 20.0)
             } else null
         }
-        return Result(modAvg, ueAvg, general(r, ueAvg))
+        return Result(modules, ueAvg, general(r, ueAvg))
     }
+
+    /** Moyennes de ScoDoc + effet des notes simulées ([sim] − [real], tous deux calculés par l'appli). */
+    private fun anchor(r: Releve, sim: Result, real: Result): Result {
+        val ues = LinkedHashMap<String, Double?>()
+        val realUes = LinkedHashMap<String, Double?>()
+        for (ue in r.ues) {
+            val official = ue.moyenne?.numeric
+            val s = sim.ue(ue.code)
+            val b = real.ue(ue.code)
+            realUes[ue.code] = official ?: b
+            ues[ue.code] = when {
+                official == null -> s
+                s != null && b != null -> (official + s - b).coerceIn(0.0, 20.0)
+                else -> s ?: official
+            }
+        }
+        val official = r.moyenne?.numeric
+        val g = general(r, ues)
+        val g0 = general(r, realUes)
+        val gen = if (official != null && g != null && g0 != null) (official + g - g0).coerceIn(0.0, 20.0) else g ?: official
+        return Result(sim.modules, ues, gen)
+    }
+
+    /** ECTS de l'UE (le total, pas ceux déjà acquis). */
+    private fun ects(ue: Ue): Double? = ue.ects?.let { (if ('/' in it) it.substringAfter('/') else it).toD() }
 
     private fun general(r: Releve, ueAvg: Map<String, Double?>): Double? {
         val present = r.ues.filter { ueAvg[it.code] != null }
         if (present.isEmpty()) return null
-        val ects = present.map { it.ects.toD() }
+        val ects = present.map { ects(it) }
         return if (ects.all { it != null && it > 0 }) {
             present.indices.sumOf { ueAvg[present[it].code]!! * ects[it]!! } / ects.sumOf { it!! }
         } else {
