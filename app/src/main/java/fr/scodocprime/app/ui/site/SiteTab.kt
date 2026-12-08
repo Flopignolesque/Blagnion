@@ -72,6 +72,8 @@ class SiteState(val startUrl: String) {
     val log = mutableListOf<String>()
     var showLog by mutableStateOf(false)
     var desktop = false
+    /** Page chargée mais rien d'affiché (constaté sur certains téléphones avec la messagerie). */
+    var blank by mutableStateOf(false)
     fun note(msg: String) {
         val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.FRANCE).format(java.util.Date())
         synchronized(log) { log += "$t $msg"; if (log.size > 60) log.removeAt(0) }
@@ -198,6 +200,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                 state.askFill = null
+                                state.blank = false
                                 state.note("→ ${short(url)}")
                             }
 
@@ -219,6 +222,12 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 if (url != null) view.evaluateJavascript(PAGE_INFO_JS) { state.note("✓ ${short(url)} $it vue=${view.width}x${view.height}") }
                                 // La messagerie finit de se dessiner après « chargé » : second relevé 5 s plus tard.
                                 if (url != null) view.postDelayed({ view.evaluateJavascript(PAGE_INFO_JS) { state.note("+5s $it vue=${view.width}x${view.height}") } }, 5000)
+                                if (state.startUrl == MAIL_URL && url != null && host(url) == host(MAIL_URL)) view.postDelayed({
+                                    if (host(view.url) != host(MAIL_URL)) return@postDelayed
+                                    view.evaluateJavascript(BLANK_JS) { r ->
+                                        if (r == "true") { state.blank = true; state.note("ÉCRAN BLANC détecté") }
+                                    }
+                                }, 8000)
                                 if (url == null || !url.startsWith("https://")) return
                                 val h = host(url)
                                 view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
@@ -261,6 +270,8 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 }
                             }
                         }
+                        state.note("moteur web " + (androidx.webkit.WebViewCompat.getCurrentWebViewPackage(c)?.let { "${it.packageName} ${it.versionName}" } ?: "?") +
+                            " · Android ${Build.VERSION.RELEASE} · ${settings.userAgentString}")
                         setDownloadListener { url, ua, disposition, mime, _ -> download(this, url, ua, disposition, mime, host(state.startUrl), trusted()) }
                         loadUrl(state.startUrl)
                     }.also { state.web = it }
@@ -269,6 +280,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (state.blank && !state.showLog) BlankFallback(state)
             if (state.showLog) DiagnosticPanel(state)
             if (state.progress in 1..99) {
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
@@ -370,8 +382,8 @@ private fun DiagnosticPanel(state: SiteState) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(state.startUrl))) }
-                }) { Text("Navigateur") }
+                    openInCustomTab(ctx, state.startUrl)
+                }) { Text("Chrome") }
                 TextButton(onClick = {
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic Blagnion", text))
@@ -396,6 +408,41 @@ private fun DiagnosticPanel(state: SiteState) {
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                 modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
             )
+        }
+    }
+}
+
+/** Messagerie chargée (beaucoup d'éléments, titre de boîte) mais rien au centre de l'écran. */
+private const val BLANK_JS =
+    "(function(){var e=document.elementFromPoint(innerWidth/2,innerHeight/2);" +
+        "return document.getElementsByTagName('*').length>500&&(!e||e===document.documentElement||e===document.body)})()"
+
+/** Ouvre le site dans un onglet Chrome intégré à l'appli (Custom Tab), à défaut dans le navigateur. */
+internal fun openInCustomTab(ctx: Context, url: String) {
+    val uri = Uri.parse(url)
+    runCatching { androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(ctx, uri) }
+        .onFailure { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }
+}
+
+@Composable
+private fun BlankFallback(state: SiteState) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+        Column(
+            Modifier.padding(24.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("La messagerie ne s'affiche pas dans l'appli", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Ta boîte est bien chargée, mais le moteur web de ce téléphone ne la dessine pas. Ouvre-la dans un onglet Chrome : tu restes dans Blagnion.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            androidx.compose.material3.Button(onClick = { openInCustomTab(ctx, state.startUrl) }) { Text("Ouvrir dans Chrome") }
+            Row {
+                TextButton(onClick = { state.blank = false; state.web?.reload() }) { Text("Réessayer") }
+                TextButton(onClick = { state.showLog = true }) { Text("Diagnostic") }
+            }
         }
     }
 }
