@@ -1,8 +1,7 @@
 // Thèmes : les mêmes que l'appli (ui/Themes.kt), tous disponibles pour tout le monde (ui/ThemesScreen.kt).
 // Le choix (thème + mode Système / Clair / Sombre) reste sur l'appareil, chiffré dans IndexedDB.
 
-import { mountDeco, mountOverlay } from "./deco/index.js";
-import { cardRipple } from "./deco/legend.js";
+import { decoOf, mountDeco, mountOverlay } from "./deco/index.js";
 import { el } from "./dom.js";
 import { actions, registry } from "./state.js";
 import { themeById } from "./theme-spec.js";
@@ -99,8 +98,15 @@ export function applyTheme(id, mode = prefs.mode) {
   setDeco(t.id);
 }
 darkQuery.addEventListener("change", () => applyTheme(prefs.theme));
-// Aquarium : une onde part du point touché sur une carte.
-document.addEventListener("click", (e) => document.documentElement.classList.contains("legend-aquarium") && cardRipple(e), { passive: true });
+// Tap sur une carte : onde (Aquarium), bord qui s'effrite (Néant).
+document.addEventListener(
+  "click",
+  (e) => {
+    const mod = deco.id && decoOf(deco.id);
+    if (mod && mod.cardTap) mod.cardTap(e);
+  },
+  { passive: true },
+);
 
 async function save() {
   await vault.savePref("theme", { ...prefs }).catch(() => {});

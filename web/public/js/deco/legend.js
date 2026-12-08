@@ -94,7 +94,9 @@ export function simCanvas(make, { local = false } = {}) {
         st.seen = tp.id;
         if (s.onTap) s.onTap(tp.x - ox, tp.y - oy, tp);
       }
-      s.step(dt, { x: touch.x - ox, y: touch.y - oy, has: touch.has, down: touch.down }, tilt);
+      const nowMs = env.performance ? env.performance.now() : Date.now();
+      const active = touch.down || (touch.has && nowMs - touch.lastMove < 600);
+      s.step(dt, { x: touch.x - ox, y: touch.y - oy, has: touch.has, down: touch.down, active }, tilt);
       s.draw(g);
     },
   });

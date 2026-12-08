@@ -1,6 +1,6 @@
 // Thème Légendaire « Aquarium » (ui/LegendAquarium.kt) : récif vivant, poissons qui fuient le doigt,
 // nourriture au tap, cartes en verre d'eau (CSS), moyenne dans une bulle qui respire.
-import { simCanvas, mulberry, TAU, lerp, clamp, rgba, mix, grad, radial, conic, noteColor, numVal, line, disc, ring } from "./legend.js";
+import { cardRipple, simCanvas, mulberry, TAU, lerp, clamp, rgba, mix, grad, radial, conic, noteColor, numVal, line, disc, ring } from "./legend.js";
 
 const PI = Math.PI;
 const AQUA = "#7FDBFF";
@@ -571,6 +571,7 @@ function headerSim(r) {
 const background = simCanvas(aquaSim);
 
 export const aquarium = {
+  cardTap: cardRipple,
   mount: (container, env) => background.mount(container, env),
   headerBackdrop: (container, env, r, anchor) => simCanvas(() => Object.assign(headerSim(r), { ay: anchor && anchor.y }), { local: true }).mount(container, env),
 };

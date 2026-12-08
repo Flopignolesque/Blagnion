@@ -704,3 +704,44 @@ html.legend-noiror :is(.card, .rows):nth-child(3n)::after { animation-delay: -1.
   background-size: 300px 100%; animation: moy-slide-n 3.6s linear infinite;
 }
 @keyframes moy-slide-n { to { background-position: 300px 0; } }
+
+/* Arc-en-ciel : bordure prismatique dont les teintes tournent + voile coloré ; moyenne arc-en-ciel qui défile */
+@property --rb-h { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+html.legend-arcenciel :is(.card, .rows, .summary-card, .eval-card)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.5px;
+  background: conic-gradient(from var(--rb-h), #ff4d4d, #ffd24d, #8cff4d, #4dffd2, #4d8cff, #d24dff, #ff4d4d);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.85; animation: rb-turn 10s linear infinite;
+}
+html.legend-arcenciel :is(.card, .rows, .summary-card, .eval-card)::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255,77,77,0.06), transparent 50%, rgba(77,210,255,0.05));
+  animation: rb-hue 10s linear infinite;
+}
+@keyframes rb-turn { to { --rb-h: 360deg; } }
+@keyframes rb-hue { to { filter: hue-rotate(360deg); } }
+.avg-n.moy-arcenciel {
+  background-image: linear-gradient(90deg, #FF6B6B, #FFB347, #FFF36B, #6BFF9A, #6BDCFF, #9AA8FF, #E88BFF, #FF6B6B);
+  background-size: 220px 100%; animation: moy-slide-r 2.6s linear infinite;
+}
+@keyframes moy-slide-r { to { background-position: 220px 0; } }
+
+/* Néant : contour gris qui respire ; au tap, le bord s'effrite en grains puis se reforme ; moyenne blanc/gris */
+html.legend-neant :is(.card, .rows, .summary-card, .eval-card) { box-shadow: inset 0 0 0 0.8px rgba(140,140,140,0.1); animation: vd-breath 7s ease-in-out infinite; }
+html.legend-neant :is(.card, .rows, .summary-card, .eval-card).crumbling { animation: vd-crumble 1.3s linear; }
+@keyframes vd-breath { 50% { box-shadow: inset 0 0 0 0.8px rgba(140,140,140,0.26); } }
+@keyframes vd-crumble { 0% { box-shadow: inset 0 0 0 0.8px rgba(140,140,140,0.2); } 15%, 55% { box-shadow: inset 0 0 0 0.8px rgba(140,140,140,0); } 100% { box-shadow: inset 0 0 0 0.8px rgba(140,140,140,0.2); } }
+.void-grain {
+  position: absolute; left: var(--gx); top: var(--gy); width: 2.2px; height: 2.2px; margin: -1.1px; border-radius: 50%;
+  background: #C8C8C8; opacity: 0; pointer-events: none; z-index: 3; animation: vd-grain 1s ease-out forwards;
+}
+@keyframes vd-grain { 0% { opacity: 0.55; transform: none; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.6); } }
+.avg-n.moy-neant {
+  background-image: linear-gradient(100deg, #F7F7F7, #9E9E9E 50%, #F7F7F7);
+  background-size: 300px 100%; animation: moy-void 24s linear infinite;
+}
+@keyframes moy-void {
+  0% { background-position: 0 0; filter: none; } 40% { background-position: 160px 0; } 80% { background-position: 40px 0; filter: none; }
+  85% { background-position: -80px 0; filter: brightness(0.75); } 91% { background-position: 0 0; filter: none; } 100% { background-position: 0 0; }
+}

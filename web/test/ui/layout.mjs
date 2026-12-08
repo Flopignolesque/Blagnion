@@ -11,7 +11,7 @@ const TABS = ["Accueil", "Notes", "EDT", "Mails", "Plus"];
 const PLUS = ["Absences", "Iris", "Nouveautés", "Paramètres"];
 const MAIL = "https://mail.univ-tlse2.fr";
 const IRIS = "https://iris.univ-tlse2.fr";
-const LEGENDS = ["aquarium", "cosmos", "divin", "noiror"];
+const LEGENDS = ["aquarium", "cosmos", "divin", "noiror", "arcenciel", "neant"];
 
 export default async function ({ ok, section, BASE, fake, CANARY }) {
   let chromium, devices;

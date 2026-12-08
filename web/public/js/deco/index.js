@@ -10,6 +10,8 @@ import { aquarium } from "./aquarium.js";
 import { cosmos } from "./cosmos.js";
 import { divin } from "./divin.js";
 import { noiror } from "./noiror.js";
+import { arcenciel } from "./arcenciel.js";
+import { neant } from "./neant.js";
 
 const BY_DECO = { ...COMMON, Kawaii: kawaii };
 const LEGENDS = new Map([
@@ -17,6 +19,8 @@ const LEGENDS = new Map([
   ["cosmos", cosmos],
   ["divin", divin],
   ["noiror", noiror],
+  ["arcenciel", arcenciel],
+  ["neant", neant],
 ]);
 
 /** Décor propre à un thème (Légendaires, étapes 9 à 11) : { mount(container, env) -> unmount }. */
