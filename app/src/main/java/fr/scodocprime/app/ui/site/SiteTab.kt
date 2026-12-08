@@ -349,7 +349,10 @@ private fun download(view: WebView, url: String, ua: String?, disposition: Strin
 private const val PAGE_INFO_JS =
     "(function(){var b=document.body;return '« '+document.title.slice(0,40)+' » texte='+(b?b.innerText.length:-1)" +
         "+' éléments='+document.getElementsByTagName('*').length+' taille='+innerWidth+'x'+innerHeight" +
-        "+' centre='+(function(e){return e?(e.tagName+'#'+e.id+'.'+String(e.className).slice(0,30)):'rien'})(document.elementFromPoint(innerWidth/2,innerHeight/2))})()"
+        "+' centre='+(function(e){return e?(e.tagName+'#'+e.id+'.'+String(e.className).slice(0,30)):'rien'})(document.elementFromPoint(innerWidth/2,innerHeight/2))" +
+        "+['z_shell','skin_outer','z_splash','z_curtain'].map(function(i){var e=document.getElementById(i);if(!e)return '';var r=e.getBoundingClientRect(),s=getComputedStyle(e);" +
+        "return ' '+i+'='+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+s.display+'/'+s.visibility+'/z'+s.zIndex+'/o'+s.opacity}).join('')" +
+        "+' body='+(document.body?Math.round(document.body.getBoundingClientRect().width)+'x'+Math.round(document.body.getBoundingClientRect().height):'-')})()"
 
 @Composable
 private fun DiagnosticPanel(state: SiteState) {
@@ -363,6 +366,12 @@ private fun DiagnosticPanel(state: SiteState) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Diagnostic", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = { state.showLog = false }) { Text("Fermer") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(state.startUrl))) }
+                }) { Text("Navigateur") }
                 TextButton(onClick = {
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic Blagnion", text))
@@ -380,7 +389,6 @@ private fun DiagnosticPanel(state: SiteState) {
                     }
                     state.showLog = false
                 }) { Text(if (state.desktop) "Mode mobile" else "Mode ordi") }
-                TextButton(onClick = { state.showLog = false }) { Text("Fermer") }
             }
             Text(
                 text,
