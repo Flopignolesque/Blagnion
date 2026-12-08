@@ -37,14 +37,13 @@ import androidx.compose.ui.unit.dp
 /** Onglets rangés dans « Plus » : quand l'un d'eux est ouvert, c'est « Plus » qui est allumé. */
 private val IN_MORE = setOf(Tab.More, Tab.Absences, Tab.Iris, Tab.News)
 
-/** Barre du bas classique : 5 onglets fixes, le reste dans « Plus ». */
+/** Barre du bas classique : 5 onglets fixes, le reste dans « Plus ». Mêmes noms pour tous les thèmes. */
 @Composable
 fun BottomTabs(vm: MainViewModel) {
-    val v = LocalAppTheme.current.vocab
     val items = listOf(
-        Triple(Tab.Home, v.tabs[0], Icons.Default.Home),
-        Triple(Tab.Notes, v.tabs[1], Icons.AutoMirrored.Filled.List),
-        Triple(Tab.Edt, v.edtTab, Icons.Default.DateRange),
+        Triple(Tab.Home, "Accueil", Icons.Default.Home),
+        Triple(Tab.Notes, "Notes", Icons.AutoMirrored.Filled.List),
+        Triple(Tab.Edt, "EDT", Icons.Default.DateRange),
         Triple(Tab.Mail, "Mails", Icons.Default.Email),
         Triple(Tab.More, "Plus", Icons.Default.Menu),
     )
@@ -60,10 +59,9 @@ fun BottomTabs(vm: MainViewModel) {
     }
 }
 
-/** Page « Plus » : les écrans moins utilisés. */
+/** Page « Plus » : les écrans moins utilisés (noms de base, comme la barre du bas). */
 @Composable
 fun MoreTab(vm: MainViewModel) {
-    val v = LocalAppTheme.current.vocab
     @Composable
     fun Entry(label: String, icon: ImageVector, badge: Int = 0, onClick: () -> Unit) {
         AppCard(Modifier.fillMaxWidth()) {
@@ -83,9 +81,9 @@ fun MoreTab(vm: MainViewModel) {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { Entry(v.tabs[3], Icons.Default.Warning) { vm.tab = Tab.Absences } }
+        item { Entry("Absences", Icons.Default.Warning) { vm.tab = Tab.Absences } }
         item { Entry("Iris", Icons.Default.Create) { vm.tab = Tab.Iris } }
-        item { Entry(v.tabs[2], Icons.Default.Notifications, vm.unreadCount) { vm.openNews() } }
+        item { Entry("Nouveautés", Icons.Default.Notifications, vm.unreadCount) { vm.openNews() } }
         item { Entry("Paramètres", Icons.Default.Settings) { vm.open(Route.Settings) } }
     }
 }

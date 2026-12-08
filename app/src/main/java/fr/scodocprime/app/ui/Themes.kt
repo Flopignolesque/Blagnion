@@ -332,9 +332,7 @@ object Themes {
             pill = Pill.Mono, card = CardKind.Paper, deco = Deco.Void,
             preview = listOf(Color(0xFF000000), Color(0xFF1A1A1A)),
             vocab = Vocab(
-                appTitle = "·", tabs = listOf("·", "··", "···", "····"), edtTab = "·····",
-                moyenne = "moyenne", rang = "rang", newBadge = "·",
-                emptyNews = "…", offline = "Le néant ne répond pas.",
+                moyenne = "moyenne", rang = "rang", offline = "Le néant ne répond pas.",
                 comment = { _ -> "Tout finit par disparaître. Même les rattrapages." },
             ),
         ),
