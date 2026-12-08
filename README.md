@@ -42,8 +42,8 @@ ce qui est stocké et les risques restants sont dans [`docs/web/SECURITE.md`](do
 - **Mot de passe chiffré** : stocké en AES-GCM avec une clé du Keystore Android. La clé reste dans le matériel du téléphone et ne peut pas en être extraite.
 - **Pas de sauvegarde cloud** : la sauvegarde Android est désactivée, rien ne part chez Google.
 - **HTTPS obligatoire** : le trafic non chiffré et le contenu mixte sont refusés.
-- **Pages web cloisonnées** : les vues Iris et Mails n'ont pas accès aux fichiers du téléphone. Lors d'un téléchargement, les cookies ne sont envoyés qu'aux domaines de l'université.
+- **Pages web cloisonnées** : les pages Iris et Mails n'ont pas accès aux fichiers du téléphone. Lors d'un téléchargement, les cookies ne sont envoyés qu'aux domaines de l'université.
 - **Verrouillage biométrique** en option, avec masquage de l'appli dans les apps récentes.
-- **Code ouvert** : tout est lisible ici. Aucune clé ni aucun mot de passe n'est dans le dépôt : la clé de signature de l'APK est un secret GitHub Actions.
+- **Code ouvert** : tout est lisible ici. Aucune clé ni aucun mot de passe n'est posté.
 
-Blagnion n'est pas une appli officielle de l'IUT ou de l'université.
+Blagnion n'est pas une appli officielle de l'IUT ou de l'université. Elle ne se réserve aucune responsabilité en cas de perte ou vol de données par des tiers.
