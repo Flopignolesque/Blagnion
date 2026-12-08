@@ -8,15 +8,62 @@ permissions:
   contents: write
 
 jobs:
+  # Site web (Cloudflare Workers + D1, plan gratuit) : tests, puis déploiement des Workers auth et web.
+  # Le déploiement ne fait rien tant que les secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID ne sont pas configurés.
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20'
+      - name: Tests du site
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: Secrets Cloudflare présents ?
+        id: check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$CF_TOKEN" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "Pas de jeton Cloudflare, pas de déploiement."; fi
+      - name: Déployer le Worker auth
+        if: steps.check.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER: ${{ github.workspace }}/web/node_modules/.bin/wrangler
+          CI: 'true'
+        run: |
+          "$WRANGLER" d1 migrations apply scodocprime-auth --remote -c auth/wrangler.toml
+          "$WRANGLER" deploy -c auth/wrangler.toml
+          node auth/scripts/ensure-secrets.mjs auth/wrangler.toml AUTH_ECDH_PRIV:ecdh AUTH_SEAL_KEY:key32 AUTH_HMAC_KEY:key32 AUTH_MASTER_KEY_V1:key32 AUTH_NOTES_KEY:key32
+      - name: Déployer le site
+        if: steps.check.outputs.enabled == 'true'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER: ${{ github.workspace }}/web/node_modules/.bin/wrangler
+          CI: 'true'
+        run: |
+          npm run build
+          "$WRANGLER" d1 migrations apply scodocprime --remote
+          "$WRANGLER" deploy | tee deploy.log
+          node ../auth/scripts/ensure-secrets.mjs wrangler.toml WEB_HMAC_KEY:key32 WEB_VAPID_PRIV:ecdh
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          echo "Site : $URL" | tee -a "$GITHUB_STEP_SUMMARY"
+
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - name: Clé de signature
         env:
           KS: ${{ secrets.SIGNING_KEYSTORE_B64 }}
@@ -35,17 +82,17 @@ jobs:
           mv app/build/outputs/apk/release/app-release.apk Blagnion.apk
       - name: Rapports de tests
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-reports
           path: app/build/reports/tests/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Blagnion-apk
           path: |
             Blagnion.apk
       - name: Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Blagnion v1.0.${{ github.run_number }}
