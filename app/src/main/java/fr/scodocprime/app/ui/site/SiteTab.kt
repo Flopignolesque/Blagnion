@@ -159,6 +159,9 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
             AndroidView(
                 factory = { c ->
                     val wv = state.web ?: WebView(c).apply {
+                        // Sans taille explicite, Compose donne WRAP_CONTENT et la WebView impose alors une hauteur
+                        // de page nulle : les sites en « height: 100% » (la messagerie Partage) restent blancs.
+                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.saveFormData = false
