@@ -1,5 +1,3 @@
-// Thème Légendaire « Divin » (ui/LegendDivine.kt) : rayons célestes, poussière d'or, nuages, colonne de lumière
-// sous le doigt, bénédiction au tap ; en-tête : gloire baroque et auréole ; calque de plumes par-dessus l'appli.
 import { simCanvas, mulberry, TAU, clamp, rgba, grad, radial, numVal, line, disc, ring } from "./legend.js";
 
 const PI = Math.PI;
@@ -46,7 +44,7 @@ function sky() {
       k.x += k.vx * dt;
       k.y += k.vy * dt;
       k.vx *= damp;
-      k.vy -= 18 * dt; // les étincelles montent au ciel
+      k.vy -= 18 * dt;
     }
     s.sparks = s.sparks.filter((k) => k.age < k.life);
   };
@@ -58,13 +56,11 @@ function sky() {
   s.draw = (g) => {
     const { w, h, t } = s;
     if (w <= 0 || h <= 0) return;
-    // 1. Lueur du haut
     g.globalAlpha = 1;
     g.fillStyle = grad(g, 0, 0, 0, h, [[0, "rgba(255,241,194,0.5)"], [0.35, "rgba(255,241,194,0)"], [1, "rgba(255,241,194,0)"]]);
     g.fillRect(0, 0, w, h);
     const srcX = w * 0.5 + Math.sin(t * 0.05) * w * 0.12;
     disc(g, srcX, 0, w * 0.75, radial(g, srcX, 0, w * 0.75, [[0, "rgba(255,243,192,0.6)"], [1, "rgba(255,243,192,0)"]]));
-    // 2. Rayons divins
     const rayBrush = grad(g, 0, 0, 0, h, [[0, RAY], [0.45, "rgba(255,224,138,0.6)"], [0.9, "rgba(255,224,138,0)"], [1, "rgba(255,224,138,0)"]]);
     for (const r of rays) {
       const sway = Math.sin(t * r.sp + r.ph);
@@ -77,7 +73,6 @@ function sky() {
       g.fillStyle = rayBrush;
       g.fill();
     }
-    // 3. Poussière d'or qui monte
     for (const d of dust) {
       const x = frac(d.x + Math.sin(t * 0.3 + d.ph) * 0.02) * w;
       const y = frac(d.y - t * d.v) * h;
@@ -87,7 +82,6 @@ function sky() {
       disc(g, x, y, r * 3.2, RAY, 0.22 * tw);
       disc(g, x, y, r, DUST, 0.25 + 0.6 * tw);
     }
-    // 4. Nuages en bas
     for (let pass = 0; pass < 2; pass++) {
       for (const c of clouds) {
         const x = frac(c.x + t * c.v) * (w + 140) - 70;
@@ -99,7 +93,6 @@ function sky() {
     g.globalAlpha = 1;
     g.fillStyle = grad(g, 0, h * 0.88, 0, h, [[0, "rgba(255,255,255,0)"], [1, "rgba(255,255,255,0.9)"]]);
     g.fillRect(0, h * 0.88, w, h * 0.12);
-    // 5. Colonne de lumière sur le doigt
     if (s.beam > 0.01) {
       const b = s.beam;
       const bx = s.bx;
@@ -117,7 +110,6 @@ function sky() {
         disc(g, bx + Math.sin(t * 2 + k * 1.7) * (4 + 26 * f), f * by, 1.2 + f * 1.2, DUST, b * (0.3 + 0.6 * f));
       }
     }
-    // 6. Bénédictions : anneau de lumière + éclat en croix
     for (const r of s.rings) {
       const q = r.age / RING_LIFE;
       const inv = 1 - q;
@@ -138,7 +130,6 @@ function sky() {
         line(g, r.x, r.y - l * 1.4, r.x, r.y + l * 1.4, GOLD, 1.6, ga);
       }
     }
-    // 7. Étincelles qui montent
     for (const k of s.sparks) {
       const al = 1 - k.age / k.life;
       const l = 1.5 + 3 * al;
@@ -149,10 +140,6 @@ function sky() {
   };
   return s;
 }
-
-// ---------------------------------------------------------------------
-// En-tête : gloire baroque, lumière blanche derrière le chiffre, auréole qui flotte
-// ---------------------------------------------------------------------
 
 function glory(r) {
   const m = numVal(r && r.moyenne);
@@ -200,7 +187,6 @@ function glory(r) {
     g.fill();
     g.restore();
     disc(g, cx, cy, 90, radial(g, cx, cy, 90, [[0, "rgba(255,255,255,0.93)"], [0.5, "rgba(255,253,240,0.53)"], [1, "rgba(255,255,255,0)"]]));
-    // Auréole en perspective au-dessus du chiffre
     const hy = cy - 34 + Math.sin(q * TAU * 14) * 2.5;
     const ellipse = (color, width, alpha, from = 0, to = TAU) => {
       g.globalAlpha = alpha;
@@ -221,7 +207,6 @@ function glory(r) {
     const gy = hy + Math.sin(ang) * 8.5;
     disc(g, gx, gy, 3.2, "#fff", 0.8 * front);
     disc(g, gx, gy, 7, RAY, 0.35 * front);
-    // Petites étoiles qui scintillent
     for (const st of stars) {
       const tw = 0.5 + 0.5 * Math.sin(q * TAU * 20 + st.ph);
       if (tw < 0.15) continue;
@@ -235,11 +220,7 @@ function glory(r) {
   return s;
 }
 
-// ---------------------------------------------------------------------
-// Calque par-dessus : plumes blanches qui tombent en se balançant (et au tap)
-// ---------------------------------------------------------------------
-
-const FL = 28; // longueur d'une plume
+const FL = 28;
 
 function featherPath(g) {
   const l = FL;
@@ -329,7 +310,6 @@ function feathers() {
         g.strokeStyle = "#B8A070";
         g.lineWidth = 0.7;
         g.stroke();
-        // Barbes
         g.beginPath();
         for (let k = 1; k <= 7; k++) {
           const y = FL * 0.26 - k * ((FL * 0.68) / 8);
@@ -343,7 +323,6 @@ function feathers() {
         g.strokeStyle = "#A08850";
         g.lineWidth = 0.6;
         g.stroke();
-        // Rachis
         g.beginPath();
         g.moveTo(0, FL * 0.5);
         g.quadraticCurveTo(FL * 0.05, 0, 0, -FL * 0.48);

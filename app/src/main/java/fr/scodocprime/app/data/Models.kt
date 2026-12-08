@@ -13,22 +13,17 @@ data class NoteVal(val value: String, val min: String?, val max: String?, val mo
 
 data class Evaluation(
     val key: String,
-    /** Identifiant ScoDoc de l'évaluation (sert à charger l'histogramme). */
     val id: String,
     val description: String,
     val date: String?,
     val coef: String?,
     val note: NoteVal?,
-    /** Répartition des notes de la promo : 20 tranches d'1 point (0–1, 1–2, …, 19–20). */
     val repartition: List<Int>? = null,
-    /** Poids de l'éval dans chaque UE (BUT), par code d'UE. null = pas donné : 1 partout. */
     val poids: Map<String, Double>? = null,
-    /** Type ScoDoc : 0 normale, 1 rattrapage, 2 session 2, 3 bonus. */
     val type: Int = NORMALE,
 ) {
     val hasNote: Boolean get() = note?.value?.let { isRealNote(it) } == true
 
-    /** Poids dans l'UE [ue] (0 si l'éval ne compte pas pour elle). */
     fun poidsIn(ue: String): Double = poids?.let { it[ue] ?: 0.0 } ?: 1.0
 
     companion object {
@@ -40,14 +35,12 @@ data class Evaluation(
 }
 
 data class Module(
-    /** moduleimpl_id ScoDoc (sert à nommer les absences). */
     val id: String?,
     val code: String,
     val titre: String,
     val evaluations: List<Evaluation>,
     val sae: Boolean,
 ) {
-    /** Moyenne indicative pondérée par les coefs des évaluations notées. */
     val moyenneIndicative: Double?
         get() {
             var sum = 0.0
@@ -65,11 +58,9 @@ data class Module(
 
     val graded: Int get() = evaluations.count { it.hasNote }
 
-    /** Date de la note la plus récente (ISO, pour trier). */
     val lastDate: String? get() = evaluations.filter { it.hasNote }.mapNotNull { it.date }.maxOrNull()
 }
 
-/** Contribution d'une ressource/SAÉ à une UE (coef + moyenne du module dans cette UE). */
 data class UeModule(val code: String, val coef: Double?, val moyenne: Double?)
 
 data class Ue(
@@ -116,14 +107,12 @@ data class Releve(
     val modules: List<Module> get() = ressources + saes
     fun module(code: String): Module? = modules.firstOrNull { it.code == code }
     fun ue(code: String): Ue? = ues.firstOrNull { it.code == code }
-    /** UE auxquelles un module contribue, avec son coef. */
     fun uesOf(code: String): List<Pair<Ue, UeModule>> =
         ues.mapNotNull { ue -> ue.modules.firstOrNull { it.code == code }?.let { ue to it } }
 }
 
 fun String?.toD(): Double? = this?.replace(',', '.')?.trim()?.toDoubleOrNull()
 
-/** Note saisie (chiffre, ABS, EXC…), par opposition à « pas encore saisie » (~, -, NA, ATT). */
 fun isRealNote(v: String): Boolean {
     val t = v.trim()
     return t.isNotEmpty() && t != "~" && t != "-" && !t.equals("NA", true) && !t.equals("ATT", true)
@@ -162,7 +151,6 @@ object Parser {
         }
     }
 
-    /** Semestre courant : celui avec le plus grand identifiant (les ids ScoDoc augmentent dans le temps). */
     fun current(sems: List<Semestre>): Semestre? =
         sems.maxByOrNull { it.id.toLongOrNull() ?: Long.MIN_VALUE } ?: sems.firstOrNull()
 
@@ -203,7 +191,6 @@ object Parser {
             root.opt("absences"), r.opt("absences"), root.opt("assiduites"), r.opt("assiduites"),
             root.opt("absencesDetail"),
         ).map { parseAbs(it) }.firstOrNull { it.isNotEmpty() } ?: emptyList()
-        // La passerelle donne le moduleimpl_id comme "matière" : on le remplace par "R1.01 · Titre".
         val absList = absRaw.map { a ->
             val m = a.matiere?.let { byId[it] }
             when {
@@ -280,8 +267,6 @@ object Parser {
         }.toList()
     }
 
-    // ---------- Répartition des notes (format variable selon la passerelle) ----------
-
     private val REPART_KEYS = listOf(
         "repartition", "répartition", "repartition_notes", "histogramme", "histogram", "histo",
         "distribution", "notes_promo", "notes_groupe", "notes",
@@ -306,7 +291,6 @@ object Parser {
                 if (src.length() == 0) return null
                 val first = src.opt(0)
                 if (first is JSONObject) {
-                    // [{ "min": 0, "max": 1, "nb": 3 }, …] ou [{ "note": 12, "count": 2 }, …]
                     for (i in 0 until src.length()) {
                         val o = src.optJSONObject(i) ?: continue
                         val start = (o.s("min") ?: o.s("borne_inf") ?: o.s("debut") ?: o.s("note") ?: o.s("valeur")
@@ -319,16 +303,13 @@ object Parser {
                     if (values.isEmpty()) return null
                     val allInts = values.all { it == Math.floor(it) && it >= 0 }
                     if (allInts && (values.size == 20 || values.size == 21)) {
-                        // Déjà un histogramme : une case par point
                         values.forEachIndexed { i, c -> bins[i.coerceAtMost(19)] += c.toInt() }
                     } else {
-                        // Liste brute des notes de la promo
                         values.forEach { bins[idx(it)]++ }
                     }
                 }
             }
             is JSONObject -> {
-                // { "0": 1, "1": 0, … } ou { "0-1": 1, … }
                 for (k in src.keys()) {
                     val start = Regex("""-?\d+([.,]\d+)?""").find(k)?.value.toD() ?: continue
                     val n = src.opt(k).str().toD() ?: continue
@@ -339,8 +320,6 @@ object Parser {
         }
         return bins.toList()
     }
-
-    // ---------- Absences (format variable selon les versions de la passerelle) ----------
 
     private fun parseAbs(src: Any?): List<Absence> = when (src) {
         is JSONArray -> (0 until src.length()).mapNotNull { i -> src.optJSONObject(i)?.let { absence(it, null) } }
@@ -384,7 +363,6 @@ object Parser {
     private fun isoTime(v: String?): String? =
         v?.let { Regex("""T(\d{2}):(\d{2})""").find(it) }?.let { "${it.groupValues[1]}:${it.groupValues[2]}" }
 
-    /** 8.5 -> 8h30 ; "08:30" -> 8h30 */
     fun fmtHour(v: String?): String? {
         if (v == null) return null
         v.toD()?.let { d ->

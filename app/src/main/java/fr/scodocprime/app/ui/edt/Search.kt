@@ -58,7 +58,6 @@ private suspend fun loadItems(client: FlopClient, dept: String, kind: Kind): Lis
     }
 }
 
-/** Recherche d'un·e prof, d'un module ou d'une salle (portage de SearchView + EntitySearch). */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun EdtSearch(client: FlopClient, initialDept: String?, onPick: (String, Target) -> Unit) {

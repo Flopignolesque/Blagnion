@@ -24,26 +24,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import fr.scodocprime.app.data.Releve
 
-// =====================================================================
-// Thèmes Légendaires de la boutique : base commune
-// (doigt, inclinaison, accroches pour le fond, les cartes et l'en-tête)
-// =====================================================================
-
-/** Un appui bref (tap) à l'écran, en coordonnées de la fenêtre. */
 data class Tap(val id: Long, val pos: Offset, val time: Long)
 
-/**
- * Où est le doigt, en coordonnées de la racine de l'appli (= coordonnées du décor plein écran,
- * et de `positionInRoot()` / `boundsInRoot()` pour les cartes). Lu sans jamais consommer les gestes.
- */
 class TouchState {
-    /** Position actuelle du doigt (ou dernière position connue après relâchement). */
     var pos by mutableStateOf<Offset?>(null)
-    /** Le doigt est posé. */
     var down by mutableStateOf(false)
-    /** Moment (uptimeMillis) du dernier mouvement ou appui. */
     var lastMove by mutableLongStateOf(0L)
-    /** Derniers taps (8 max), le plus récent à la fin. */
     val taps = mutableStateListOf<Tap>()
     private var nextId = 1L
 
@@ -53,7 +39,6 @@ class TouchState {
     }
 }
 
-/** Inclinaison du téléphone (accéléromètre lissé) : x et y entre -1 et 1 environ (0 = posé à plat / tenu droit). */
 class TiltState {
     var x by mutableFloatStateOf(0f)
     var y by mutableFloatStateOf(0f)
@@ -62,11 +47,9 @@ class TiltState {
 val LocalTouch = staticCompositionLocalOf { TouchState() }
 val LocalTilt = staticCompositionLocalOf { TiltState() }
 
-/** Thèmes qui ont droit au traitement « de fou » (Légendaires de la boutique). */
 val ThemeSpec.legendary: Boolean get() = id in LEGEND_IDS
 private val LEGEND_IDS = setOf("cosmos", "aquarium", "noiror", "arcenciel", "neant", "divin")
 
-/** Suit le doigt sur toute l'appli, sans gêner les clics ni le défilement. */
 fun Modifier.trackTouches(state: TouchState): Modifier = pointerInput(state) {
     awaitPointerEventScope {
         var downAt = 0L
@@ -93,7 +76,6 @@ fun Modifier.trackTouches(state: TouchState): Modifier = pointerInput(state) {
     }
 }
 
-/** Accéléromètre actif seulement pour les thèmes qui en ont besoin (économie de batterie). */
 @Composable
 fun rememberTilt(enabled: Boolean): TiltState {
     val tilt = remember { TiltState() }
@@ -102,14 +84,13 @@ fun rememberTilt(enabled: Boolean): TiltState {
         if (!enabled) return@DisposableEffect onDispose { }
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        // Position de repos = téléphone tenu en main (~ 35° vers soi) : on la mesure au premier relevé.
         var restY = Float.NaN
         val l = object : SensorEventListener {
             override fun onSensorChanged(e: SensorEvent) {
                 val gx = (-e.values[0] / 9.81f).coerceIn(-1f, 1f)
                 val gy = (e.values[1] / 9.81f).coerceIn(-1f, 1f)
                 if (restY.isNaN()) restY = gy
-                restY = restY * 0.995f + gy * 0.005f // la position de repos suit lentement la façon de tenir le téléphone
+                restY = restY * 0.995f + gy * 0.005f
                 tilt.x = tilt.x * 0.8f + gx * 0.2f
                 tilt.y = tilt.y * 0.8f + (gy - restY).coerceIn(-1f, 1f) * 0.2f
             }
@@ -121,11 +102,6 @@ fun rememberTilt(enabled: Boolean): TiltState {
     return tilt
 }
 
-// ---------------------------------------------------------------------
-// Accroches : chaque thème fournit son décor, son effet de carte, son en-tête
-// ---------------------------------------------------------------------
-
-/** Décor plein écran (derrière l'appli), interactif au doigt. */
 @Composable
 fun LegendDecor(id: String, fallback: @Composable () -> Unit) {
     when (id) {
@@ -139,7 +115,6 @@ fun LegendDecor(id: String, fallback: @Composable () -> Unit) {
     }
 }
 
-/** Effet appliqué à chaque carte (AppCard) du thème : à placer sur le Modifier de la carte. */
 @Composable
 fun legendCardModifier(id: String): Modifier = when (id) {
     "cosmos" -> cosmosCardModifier()
@@ -151,14 +126,12 @@ fun legendCardModifier(id: String): Modifier = when (id) {
     else -> Modifier
 }
 
-/** Transformation de tout l'en-tête de l'accueil (ex. pivot 3D de l'Hologramme). */
 @Composable
 fun legendHeaderModifier(id: String): Modifier = when (id) {
     "divin" -> divineHeaderModifier()
     else -> Modifier
 }
 
-/** Décor dessiné derrière le contenu de l'en-tête de l'accueil (carte de la moyenne). */
 @Composable
 fun LegendHeaderBackdrop(id: String, r: Releve, modifier: Modifier) {
     when (id) {
@@ -171,7 +144,6 @@ fun LegendHeaderBackdrop(id: String, r: Releve, modifier: Modifier) {
     }
 }
 
-/** Remplissage du gros chiffre de la moyenne (dégradé animé), ou null pour la couleur normale. */
 @Composable
 fun legendMoyenneBrush(id: String): Brush? = when (id) {
     "cosmos" -> cosmosMoyenneBrush()
@@ -183,7 +155,6 @@ fun legendMoyenneBrush(id: String): Brush? = when (id) {
     else -> null
 }
 
-/** Calque dessiné PAR-DESSUS toute l'appli (ne capte aucun geste) : traînée arc-en-ciel, plumes… */
 @Composable
 fun LegendOverlay(id: String) {
     when (id) {

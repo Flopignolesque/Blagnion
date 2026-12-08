@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mountDeco, decoOf } from "../../public/js/deco/index.js";
 
-/** Faux navigateur : juste ce que le cadre des décors utilise. */
 function fakeEnv({ reduced = false } = {}) {
   const docListeners = {};
   const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ({ addColorStop() {} })), set: (t, k, v) => ((t[k] = v), true) });
@@ -78,7 +77,7 @@ test("onglet caché : l'animation s'arrête, elle reprend au retour", () => {
   env.fire("visibilitychange");
   assert.equal(env.cancelled, 1);
   const before = env.raf;
-  env.frames.shift()?.(32); // une image déjà demandée ne relance rien
+  env.frames.shift()?.(32);
   assert.equal(env.raf, before);
   env.document.visibilityState = "visible";
   env.fire("visibilitychange");
@@ -86,7 +85,6 @@ test("onglet caché : l'animation s'arrête, elle reprend au retour", () => {
   unmount();
 });
 
-/** Exécute quelques images d'un décor monté, sur un conteneur de 390×844. */
 function runFrames(mount, n = 3) {
   const { env, container } = fakeEnv();
   container.clientWidth = 390;

@@ -9,7 +9,6 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 
-/** Empreinte / visage, ou à défaut le code / schéma du téléphone. */
 object Biometric {
     private const val AUTH = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
 

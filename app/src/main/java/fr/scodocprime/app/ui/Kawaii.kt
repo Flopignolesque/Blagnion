@@ -26,13 +26,11 @@ import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.R
 import kotlinx.coroutines.delay
 
-/** Images du thème secret (fournies par l'utilisateur). */
 val KAWAII_GIRLS = listOf(
     R.drawable.kawaii_girl_1, R.drawable.kawaii_girl_2, R.drawable.kawaii_girl_3, R.drawable.kawaii_girl_4,
     R.drawable.kawaii_girl_5, R.drawable.kawaii_girl_6, R.drawable.kawaii_girl_7,
 )
 
-/** Index qui avance tout seul toutes les [periodMs] ms (diaporama). */
 @Composable
 fun rememberRotatingIndex(periodMs: Long, offset: Int = 0): Int {
     var i by remember { mutableIntStateOf(offset) }
@@ -45,7 +43,6 @@ fun rememberRotatingIndex(periodMs: Long, offset: Int = 0): Int {
     return i % KAWAII_GIRLS.size
 }
 
-/** Fond plein écran : diaporama des images avec un voile rose pour garder le texte lisible. */
 @Composable
 fun KawaiiBackground(modifier: Modifier = Modifier) {
     val idx = rememberRotatingIndex(12_000)
@@ -69,7 +66,6 @@ fun KawaiiBackground(modifier: Modifier = Modifier) {
     }
 }
 
-/** "Photo de profil" qui change toute seule, cadre blanc arrondi. */
 @Composable
 fun KawaiiPortrait(modifier: Modifier = Modifier, offset: Int = 3) {
     val idx = rememberRotatingIndex(5_000, offset)

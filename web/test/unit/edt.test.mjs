@@ -1,4 +1,3 @@
-// Portage des tests Kotlin de app/src/test/.../edt (Week, Groups, Colors, Lister, Courses, EdtLogic, Directory).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -14,7 +13,6 @@ const info = E.buildGroupIndex(fx("tree-INFO.json"), null);
 const gim = E.buildGroupIndex(fx("tree-GIM.json"), fx("transversal-GIM.json"));
 const at = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min);
 
-// --- Week ---
 test("semaine ISO", () => {
   assert.deepEqual(E.isoWeekOf("2026-11-25"), W(2026, 48));
   assert.deepEqual(E.isoWeekOf("2026-12-31"), W(2026, 53));
@@ -51,7 +49,6 @@ test("libellés d'heures, de jours et de semaines", () => {
   assert.equal(E.dayRefOf("x"), null);
 });
 
-// --- Groups ---
 test("groupes RT : promos et ancêtres", () => {
   assert.deepEqual(rtIndex.promos.map((p) => p.promo), ["BUT1", "BUT2", "BUT2A", "BUT3", "BUT3A"]);
   assert.deepEqual(E.ancestorsOf(rtIndex, "BUT1|1E"), ["BUT1|1E", "BUT1|1G3", "BUT1|BUT1"]);
@@ -74,7 +71,6 @@ test("groupes transversaux GIM", () => {
   assert.deepEqual([...E.relevantGroupKeys(rtIndex, "BUT9|ZZ")], ["BUT9|ZZ"]);
 });
 
-// --- Colors ---
 const lum = (hex) => {
   const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
@@ -100,7 +96,6 @@ test("couleurs des modules : stables, lisibles, mêmes valeurs que l'appli", () 
   assert.deepEqual(E.moduleColor("", true), { bg: "#412A2B", fg: "#E4E8EE", accent: "#CE7E80" });
 });
 
-// --- Lister ---
 const mk = (id, day, start, end) => ({ ...rt[0], id, day: "tu", date: `2026-11-${day}`, start, end, moduleAbbrev: "R101", type: "TD", tutors: [], room: null, groups: [], graded: false });
 test("cours à venir, enseignant·e sur plusieurs départements", () => {
   const list = E.upcoming([mk(3, 25, 480, 570), mk(1, 24, 480, 570), mk(2, 24, 480, 720), mk(4, 23, 900, 1000)], at(2026, 11, 24, 10, 0));
@@ -111,7 +106,6 @@ test("cours à venir, enseignant·e sur plusieurs départements", () => {
   assert.deepEqual(E.departmentsForTarget({ kind: "module", id: "R101" }, "RT", tutors), ["RT"]);
 });
 
-// --- Courses ---
 test("cours : normalisés, durée selon le type, triés", () => {
   assert.equal(rt.length, 115);
   const c = rt.find((x) => x.id === 640980);
@@ -170,7 +164,6 @@ test("types de cours et examens", () => {
   assert.ok(!E.isExam({ ...rt[0], graded: false, type: "TP240" }));
 });
 
-// --- EdtLogic ---
 test("groupe enregistré disparu, jours affichés, jour par défaut", () => {
   assert.equal(E.savedGroupOrNull(rtIndex, "BUT1|ZZ"), null);
   assert.equal(E.savedGroupOrNull(rtIndex, null), null);
@@ -212,7 +205,6 @@ test("pauses, titres, état d'un cours, horodatage", () => {
   assert.deepEqual(E.gapsBefore([a, b, d]), [0, 0, 90]);
 });
 
-// --- Directory ---
 test("départements, liens iCal, enseignants, modules, salles, recherche", () => {
   const depts = E.parseDepartments(fx("home.html"));
   assert.equal(depts.length, 5);

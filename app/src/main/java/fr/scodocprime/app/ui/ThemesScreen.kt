@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Choix du thème : tous les thèmes sont disponibles pour tout le monde. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemesScreen(vm: MainViewModel) {
@@ -66,7 +65,6 @@ fun ThemesScreen(vm: MainViewModel) {
     }
 }
 
-/** Aperçu d'un thème : dégradé de ses couleurs + son emoji. */
 @Composable
 fun ThemePreview(t: ThemeSpec, modifier: Modifier = Modifier, emojiSize: Int = 34) {
     Box(

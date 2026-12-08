@@ -37,7 +37,6 @@ fun decodeEntities(s: String): String = s
     .replace("&gt;", ">")
     .replace("&amp;", "&")
 
-/** Enseignant (l'adresse mail renvoyée par flopEDT n'est jamais gardée). */
 data class Tutor(val username: String, val firstName: String, val lastName: String, val departments: List<String>)
 
 fun parseTutors(json: String): List<Tutor> {
@@ -77,7 +76,6 @@ data class IcsLinks(val groups: Map<String, String>, val tutors: Map<String, Str
 
 private val LINK_RE = Regex("""href="(/[a-z]{2}/ics/[^/"]+/(structural_group|tutor|room)/\d+\.ics)"\s*>\s*Copier ce lien - ([^<]+?)\s*<""")
 
-/** Liens iCal de la page « ics » d'un département ; un nom ambigu (présent deux fois) n'a pas de lien. */
 fun parseIcsLinks(html: String): IcsLinks {
     val maps = mapOf("structural_group" to LinkedHashMap<String, String>(), "tutor" to LinkedHashMap(), "room" to LinkedHashMap())
     val ambiguous = HashSet<String>()
@@ -97,5 +95,4 @@ fun parseIcsLinks(html: String): IcsLinks {
 
 private val MARKS = Regex("\\p{M}+")
 
-/** Pour la recherche : sans accents, en minuscules, sans espaces autour. */
 fun foldSearch(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(MARKS, "").lowercase().trim()

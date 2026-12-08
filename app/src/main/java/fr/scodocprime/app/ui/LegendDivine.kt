@@ -42,11 +42,6 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-// =====================================================================
-// Thème SECRET « Divin » : lumière céleste, nuages, plumes, auréole.
-// Fond clair crème (#FFFDF5) : tout ce qui est doré reste assez foncé pour se voir.
-// =====================================================================
-
 private const val DV_TAU = 6.2831855f
 private const val DV_RING_LIFE = 1.2f
 
@@ -59,10 +54,6 @@ private val DvRay = Color(0xFFFFD970)
 private val DvDust = Color(0xFFCFA21E)
 
 private fun dvFrac(v: Float): Float = v - floor(v)
-
-// ---------------------------------------------------------------------
-// Décor plein écran : god rays, nuages, poussière d'or, colonne de lumière, bénédictions
-// ---------------------------------------------------------------------
 
 private class DvSky {
     val rnd = Random(7)
@@ -83,18 +74,16 @@ private class DvSky {
     val cloudN = 14
     val cloudX = FloatArray(cloudN) { it / cloudN.toFloat() + rnd.nextFloat() * 0.05f }
     val cloudY = FloatArray(cloudN) { rnd.nextFloat() }
-    val cloudR = FloatArray(cloudN) { 34f + rnd.nextFloat() * 36f } // dp
+    val cloudR = FloatArray(cloudN) { 34f + rnd.nextFloat() * 36f }
     val cloudV = FloatArray(cloudN) { 0.003f + rnd.nextFloat() * 0.005f }
     val cloudPh = FloatArray(cloudN) { rnd.nextFloat() * DV_TAU }
 
     var t = 0f
 
-    // Colonne de lumière sur le doigt
     var beam = 0f
     var beamX = 0f
     var beamY = 0f
 
-    // Bénédictions (taps)
     val ringN = 6
     val ringX = FloatArray(ringN)
     val ringY = FloatArray(ringN)
@@ -140,7 +129,7 @@ private class DvSky {
             sparkX[s] += sparkVx[s] * dt
             sparkY[s] += sparkVy[s] * dt
             sparkVx[s] *= damp
-            sparkVy[s] -= 18f * d * dt // les étincelles montent au ciel
+            sparkVy[s] -= 18f * d * dt
         }
     }
 }
@@ -206,10 +195,9 @@ fun DivineDecor() {
             val maxR = 70f * d
             onDrawBehind {
                 val t = sim.t
-                tick.longValue // lu pour redessiner à chaque frame
+                tick.longValue
                 val path = sim.path
 
-                // 1. Ciel : lueur du haut
                 drawRect(topGlow)
                 val srcX = w * 0.5f + sin(t * 0.05f) * w * 0.12f
                 drawCircle(
@@ -220,7 +208,6 @@ fun DivineDecor() {
                     radius = w * 0.75f, center = Offset(srcX, 0f),
                 )
 
-                // 2. Rayons divins qui ondulent
                 for (i in 0 until sim.rayN) {
                     val sp = sim.raySp[i]
                     val ph = sim.rayPh[i]
@@ -239,7 +226,6 @@ fun DivineDecor() {
                     drawPath(path, rayBrush, alpha = a)
                 }
 
-                // 3. Poussière d'or qui monte en scintillant
                 for (i in 0 until sim.dustN) {
                     val s = sim.dustS[i]
                     val ph = sim.dustPh[i]
@@ -252,7 +238,6 @@ fun DivineDecor() {
                     drawCircle(DvDust, r, Offset(x, y), alpha = 0.25f + 0.6f * tw)
                 }
 
-                // 4. Nuages doux en bas
                 for (pass in 0..1) {
                     for (i in 0 until sim.cloudN) {
                         val r = sim.cloudR[i] * d
@@ -267,7 +252,6 @@ fun DivineDecor() {
                 }
                 drawRect(cloudBase, topLeft = Offset(0f, h * 0.88f), size = Size(w, h * 0.12f))
 
-                // 5. Colonne de lumière qui descend sur le doigt
                 val beam = sim.beam
                 if (beam > 0.01f) {
                     val bx = sim.beamX
@@ -310,7 +294,6 @@ fun DivineDecor() {
                     }
                 }
 
-                // 6. Bénédictions : anneau de lumière + éclat en croix
                 for (k in 0 until sim.ringN) {
                     val a = sim.ringAge[k]
                     if (a >= DV_RING_LIFE) continue
@@ -346,7 +329,6 @@ fun DivineDecor() {
                     }
                 }
 
-                // 7. Étincelles qui montent
                 for (s in 0 until sim.sparkN) {
                     val age = sim.sparkAge[s]
                     val life = sim.sparkLife[s]
@@ -362,10 +344,6 @@ fun DivineDecor() {
         },
     )
 }
-
-// ---------------------------------------------------------------------
-// Cartes : liseré doré, halo doux qui respire, éclat qui passe de temps en temps
-// ---------------------------------------------------------------------
 
 @Composable
 fun divineCardModifier(): Modifier {
@@ -389,12 +367,10 @@ fun divineCardModifier(): Modifier {
         onDrawWithContent {
             val q = dvFrac(p.value + off)
             val breath = 0.75f + 0.25f * sin(q * DV_TAU * 2f)
-            // Halo doré sous la carte
             drawPath(path, DvRay, alpha = 0.08f * breath, style = g1)
             drawPath(path, DvRay, alpha = 0.14f * breath, style = g2)
             drawPath(path, DvGoldLight, alpha = 0.40f * breath, style = g3)
             drawContent()
-            // Éclat qui balaie la carte (~1,8 s toutes les 8 s)
             if (q < 0.22f) {
                 val k = q / 0.22f
                 val cx = -sw + (size.width + 2f * sw) * k
@@ -414,10 +390,6 @@ fun divineCardModifier(): Modifier {
         }
     }
 }
-
-// ---------------------------------------------------------------------
-// En-tête : lévitation, gloire baroque, auréole
-// ---------------------------------------------------------------------
 
 @Composable
 fun divineHeaderModifier(): Modifier {
@@ -445,7 +417,6 @@ fun DivineHeaderBackdrop(r: Releve, modifier: Modifier) {
     Spacer(
         modifier.drawWithCache {
             val d = density
-            // Centre approximatif du gros chiffre (à gauche, ~40 % de la hauteur)
             val cx = 84f * d
             val cy = min(116f * d, size.height * 0.42f)
             val rays = 24
@@ -499,15 +470,12 @@ fun DivineHeaderBackdrop(r: Releve, modifier: Modifier) {
             onDrawBehind {
                 val q = p.value
                 val deg = q * 360f
-                // Gloire : rayons alternés longs/courts qui tournent très lentement
                 translate(cx, cy) {
                     rotate(deg, Offset.Zero) { drawPath(longPath, longBrush) }
                     rotate(-deg * 0.6f + 7.5f, Offset.Zero) { drawPath(shortPath, shortBrush) }
                 }
-                // Lumière blanche derrière le chiffre (contraste du doré)
                 drawCircle(coreBrush, coreR, Offset(cx, cy))
 
-                // Auréole en perspective qui flotte au-dessus du chiffre
                 val bob = sin(q * DV_TAU * 14f)
                 val hy = cy - 34f * d + bob * 2.5f * d
                 val tl = Offset(cx - haloW / 2f, hy - haloH / 2f)
@@ -519,14 +487,12 @@ fun DivineHeaderBackdrop(r: Releve, modifier: Modifier) {
                     color = DvCream, startAngle = 25f, sweepAngle = 130f, useCenter = false,
                     topLeft = tl, size = sz, alpha = 0.95f, style = sHi,
                 )
-                // Reflet qui fait le tour de l'auréole
                 val ang = q * DV_TAU * 10f
                 val gp = Offset(cx + cos(ang) * haloW / 2f, hy + sin(ang) * haloH / 2f)
                 val front = 0.35f + 0.65f * (0.5f + 0.5f * sin(ang))
                 drawCircle(Color.White, 3.2f * d, gp, alpha = 0.8f * front)
                 drawCircle(DvRay, 7f * d, gp, alpha = 0.35f * front)
 
-                // Petites étoiles qui scintillent autour
                 for (k in 0 until starN) {
                     val tw = 0.5f + 0.5f * sin(q * DV_TAU * 20f + starPh[k])
                     if (tw < 0.15f) continue
@@ -540,7 +506,6 @@ fun DivineHeaderBackdrop(r: Releve, modifier: Modifier) {
     )
 }
 
-/** Or lumineux avec un reflet qui glisse ; extrémités foncées pour rester lisible sur le crème. */
 @Composable
 fun divineMoyenneBrush(): Brush {
     val tr = rememberInfiniteTransition(label = "dvMoy")
@@ -562,10 +527,6 @@ fun divineMoyenneBrush(): Brush {
         end = Offset(x + 300f, 160f),
     )
 }
-
-// ---------------------------------------------------------------------
-// Calque par-dessus : plumes blanches qui tombent en se balançant
-// ---------------------------------------------------------------------
 
 private class DvFeatherPaths(val vane: Path, val barbs: Path, val rachis: Path)
 
@@ -719,7 +680,7 @@ fun DivineOverlay() {
     val rachisStroke = remember(dens) { Stroke(1.1f * dens, cap = StrokeCap.Round) }
 
     Canvas(Modifier.fillMaxSize()) {
-        tick.longValue // lu pour redessiner à chaque frame
+        tick.longValue
         sim.w = size.width
         sim.h = size.height
         if (!sim.inited) return@Canvas

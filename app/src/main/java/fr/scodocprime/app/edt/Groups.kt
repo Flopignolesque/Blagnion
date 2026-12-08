@@ -3,7 +3,6 @@ package fr.scodocprime.app.edt
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** « promo|nom » : les noms se répètent d'une promo à l'autre (INFO), donc la promo fait partie de la clé. */
 typealias GroupKey = String
 
 fun groupKey(promo: String, name: String): GroupKey = "$promo|$name"
@@ -84,7 +83,6 @@ fun descendantsOf(index: GroupIndex, key: GroupKey): List<GroupKey> {
     return out
 }
 
-/** Tri « naturel » : 1A < 2A < 10A. */
 val naturalOrder: Comparator<String> = Comparator { a, b ->
     val ra = Regex("""\d+|\D+""").findAll(a).map { it.value }.toList()
     val rb = Regex("""\d+|\D+""").findAll(b).map { it.value }.toList()
@@ -103,7 +101,6 @@ fun leavesOf(index: GroupIndex, promo: String): List<GroupKey> {
         .sortedWith(naturalOrder)
 }
 
-/** Groupes dont les cours concernent `key` : lui-même, ses ancêtres, et les groupes transversaux qui le recoupent. */
 fun relevantGroupKeys(index: GroupIndex, key: GroupKey): Set<GroupKey> {
     val ancestors = ancestorsOf(index, key)
     val out = LinkedHashSet(ancestors.ifEmpty { listOf(key) })

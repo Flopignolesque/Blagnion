@@ -34,10 +34,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** Onglets rangés dans « Plus » : quand l'un d'eux est ouvert, c'est « Plus » qui est allumé. */
 private val IN_MORE = setOf(Tab.More, Tab.Absences, Tab.Iris, Tab.News)
 
-/** Barre du bas classique : 5 onglets fixes, le reste dans « Plus ». Mêmes noms pour tous les thèmes. */
 @Composable
 fun BottomTabs(vm: MainViewModel) {
     val items = listOf(
@@ -59,7 +57,6 @@ fun BottomTabs(vm: MainViewModel) {
     }
 }
 
-/** Page « Plus » : les écrans moins utilisés (noms de base, comme la barre du bas). */
 @Composable
 fun MoreTab(vm: MainViewModel) {
     @Composable

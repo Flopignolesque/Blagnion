@@ -1,5 +1,3 @@
-// Mise en page (Playwright, iPhone SE et iPhone 15) : barre du bas, menu Plus, liens externes,
-// pas de défilement horizontal, hors ligne et session expirée. Captures par onglet dans test/ui/shots/ (ignoré par git).
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -45,7 +43,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       ok((await page.locator(".tabs .tab[data-tab=accueil][aria-current=page]").count()) === 1, `${devName} : l'appli s'ouvre sur l'accueil`);
 
       if (!shot) {
-        // Mêmes noms d'onglets quel que soit le thème.
         const ids = await page.evaluate(() => import("/js/themes-data.js").then((m) => m.THEMES.map((t) => t.id)));
         let same = true;
         for (const id of ids) {
@@ -65,7 +62,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
         if (shot) await page.screenshot({ path: path.join(SHOTS, `${t}.png`), fullPage: true });
       }
 
-      // Plus : Absences, Iris, Nouveautés, Paramètres ; Iris s'ouvre hors de l'appli.
       const plus = await page.$$eval(".plus-entry .row-title", (n) => n.map((x) => x.textContent.trim()));
       ok(JSON.stringify(plus) === JSON.stringify(PLUS), `${devName} : Plus liste « ${PLUS.join(", ")} »`);
       const iris = await page.$eval(".plus-entry[data-k=iris]", (a) => ({ tag: a.tagName, href: a.getAttribute("href"), target: a.target, rel: a.rel }));
@@ -84,7 +80,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       ok(mail.href === MAIL && mail.target === "_blank" && /noopener/.test(mail.rel) && mail.text === "Ouvrir la messagerie", "Mails : bouton « Ouvrir la messagerie » vers la messagerie de l'université");
 
       if (shot) {
-        // Thèmes Légendaires : décor animé derrière l'en-tête, captures accueil + notes (à comparer au code Compose).
         for (const id of LEGENDS) {
           await page.evaluate((x) => import("/js/themes.js").then((m) => m.equip(x)), id);
           await page.click(".tabs .tab[data-tab=notes]");
@@ -100,7 +95,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
           await page.click(".tabs .tab[data-tab=accueil]");
         }
 
-        // Serveur injoignable après un premier chargement : relevé gardé + bandeau du thème.
         await page.evaluate(() => import("/js/themes.js").then((m) => m.equip("casino")));
         await page.route("**/api/**", (r) => r.abort());
         await page.reload();
@@ -111,7 +105,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
         if (shot) await page.screenshot({ path: path.join(SHOTS, "hors-ligne.png"), fullPage: true });
         await page.unroute("**/api/**");
 
-        // Session refusée par le serveur d'authentification : écran de connexion avec un message.
         await page.route("**/api/notes/refresh", (r) => r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Reconnecte-toi", relogin: true }) }));
         await page.reload();
         await page.waitForSelector("#user", { timeout: 20000 });

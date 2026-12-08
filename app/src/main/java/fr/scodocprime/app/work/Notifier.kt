@@ -47,7 +47,7 @@ object Notifier {
                 description = "Fichiers téléchargés depuis Iris ou les mails"
             }
         )
-        nm.deleteNotificationChannel("paris") // ancien canal du mode en ligne (supprimé)
+        nm.deleteNotificationChannel("paris")
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_INFO, "Connexion", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Session expirée ou identifiants refusés"
@@ -74,7 +74,6 @@ object Notifier {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /** Une notif par mail (3 max), sinon un résumé « N nouveaux mails ». */
     @SuppressLint("MissingPermission")
     fun notifyMails(ctx: Context, mails: List<fr.scodocprime.app.mail.Mail>) {
         if (!canPost(ctx) || mails.isEmpty()) return
@@ -108,7 +107,6 @@ object Notifier {
         ensureChannels(ctx)
         val nm = NotificationManagerCompat.from(ctx)
         val group = "fr.scodocprime.NOTES"
-        // Textes de la notif selon le thème équipé (Sport, Mamie, Trader…).
         val vocab = Themes.byId(Prefs(ctx).activeTheme).vocab
         notes.take(6).forEach { n ->
             val v = fmt(n.value)
@@ -159,9 +157,6 @@ object Notifier {
         NotificationManagerCompat.from(ctx).notify(ID_AUTH, notif)
     }
 
-    // ---------------- Téléchargements (comme un navigateur) ----------------
-
-    /** @return false si les notifs sont refusées (l'appelant affiche alors un toast). */
     @SuppressLint("MissingPermission")
     fun downloadProgress(ctx: Context, id: Int, name: String?, done: Long, total: Long): Boolean {
         if (!canPost(ctx)) return false
@@ -178,7 +173,6 @@ object Notifier {
         return true
     }
 
-    /** Fichier prêt : appuyer sur la notif l'ouvre avec l'appli adaptée (lecteur PDF…). */
     @SuppressLint("MissingPermission")
     fun downloadDone(ctx: Context, id: Int, name: String, uri: android.net.Uri, mime: String): Boolean {
         if (!canPost(ctx)) return false

@@ -49,7 +49,6 @@ private sealed interface Loaded {
     data object Failed : Loaded
 }
 
-/** Prochains cours d'une cible, sur 4 semaines extensibles (portage de ListerView.tsx). */
 @Composable
 fun EdtLister(client: FlopClient, dept: String, target: Target, onWeek: () -> Unit, onTimetable: (Target, IsoWeek) -> Unit, onLister: (Target) -> Unit) {
     val now = rememberNow()

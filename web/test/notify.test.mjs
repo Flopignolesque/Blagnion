@@ -1,5 +1,3 @@
-// Tests des notifications (web push) et de l'option « notifications site fermé ».
-// Vérifie aussi que le mode en ligne est bien retiré du site (aucune route de jeu joignable).
 import { sealForServer } from "../public/js/envelope.js";
 import { decrypt, fakeDevice, verifyVapid } from "./fake-push.mjs";
 
@@ -24,7 +22,6 @@ export default async function (ctx) {
     return push.received.slice(n0);
   };
 
-  // -------------------------------------------------------------------------
   section("Mode en ligne retiré du site");
   const a = await newClient();
   let r;
@@ -34,7 +31,6 @@ export default async function (ctx) {
   }
   ok(!("online" in (await G(a, "/api/session")).json), "la session ne parle plus du mode en ligne");
 
-  // -------------------------------------------------------------------------
   section("Notifications push");
   const dev = await fakeDevice("dev-a-" + uniq);
   r = await W(a, "/api/push/subscribe", { ...dev.sub, endpoint: "https://evil.example.com/x" });
@@ -54,7 +50,6 @@ export default async function (ctx) {
   ok(got.length && got[0].headers["content-encoding"] === "aes128gcm" && (await verifyVapid(got[0].headers.authorization, key, "https://web.push.apple.com")), "signature VAPID valide");
 
 
-  // -------------------------------------------------------------------------
   section("Option « notifications site fermé »");
   const userN = "notif.test";
   fake.state.user = userN;
@@ -96,7 +91,7 @@ export default async function (ctx) {
   fake.state.extraNote = false;
 
   section("Réglages des notifications (comme l'appli)");
-  await cron(); // la note retirée sort des « déjà vues » : elle sera de nouveau nouvelle
+  await cron();
   await new Promise((res) => setTimeout(res, 1500));
   const P = { freq: 15, quiet: false, quietStart: 22, quietEnd: 7, tz: 60, theme: "kawaii" };
   for (const bad of [{ ...P, freq: 20 }, { ...P, quietStart: 24 }, { ...P, quietEnd: -1 }, { ...P, theme: "<b>" }, { ...P, tz: 5000 }])
@@ -106,7 +101,6 @@ export default async function (ctx) {
   ok((await W(n, "/api/push/prefs", P)).status === 200, "réglages enregistrés (15 min, thème Kawaii)");
   const st = (await G(n, "/api/push/status")).json.prefs;
   ok(st && st.freq === 15 && st.quiet === false, "état : réglages relus");
-  // Heures calmes couvrant toute heure possible sauf une : l'appareil n'est pas vérifié
   const hNow = new Date(Date.now() + 60 * 60_000).getUTCHours();
   ok((await W(n, "/api/push/prefs", { ...P, quiet: true, quietStart: (hNow + 23) % 24, quietEnd: (hNow + 1) % 24 })).status === 200, "heures calmes réglées autour de maintenant");
   fake.state.extraNote = true;

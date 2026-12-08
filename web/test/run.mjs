@@ -1,8 +1,3 @@
-// Tests de bout en bout du site : `npm test` dans web/.
-// Lance un faux CAS + faux ScoDoc, puis `wrangler dev` avec les Workers web + auth (secrets de test jetables),
-// joue les scénarios (connexion, rejeu, CSRF, liste blanche, XSS…) et vérifie qu'un mot de passe canari
-// n'apparaît dans AUCUNE réponse, AUCUN log, AUCUN fichier de base de données.
-
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes, webcrypto } from "node:crypto";
 import fs from "node:fs";
@@ -22,7 +17,6 @@ const P_SCODOC = 8801;
 const P_CAS = 8802;
 const P_PUSH = 8803;
 
-// Identifiants factices. Le canari est cherché partout à la fin.
 export const USER = "camille.test";
 export const CANARY = "CANARI-" + randomBytes(12).toString("hex");
 
@@ -40,10 +34,6 @@ export function ok(cond, msg) {
   }
 }
 export const section = (t) => console.log("\n" + t);
-
-// ---------------------------------------------------------------------------
-// Préparation
-// ---------------------------------------------------------------------------
 
 async function genSecrets() {
   const kp = await webcrypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
@@ -80,10 +70,9 @@ function wrangler(args, cwd) {
   }).toString();
 }
 
-export const responses = []; // toutes les réponses reçues (corps + en-têtes), pour la recherche du canari
-let ctx_codes = []; // codes de récupération vus pendant les tests (cherchés ensuite dans les bases)
+export const responses = [];
+let ctx_codes = [];
 
-/** Client HTTP avec bocal à cookies, comme un navigateur sur le site. */
 export class Client {
   constructor() {
     this.cookies = new Map();
@@ -111,7 +100,6 @@ export class Client {
     try {
       json = JSON.parse(text);
     } catch {
-      /* pas du JSON */
     }
     return { status: r.status, headers: r.headers, text, json, raw: raw ? r : undefined };
   }
@@ -126,10 +114,6 @@ export class Client {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Programme
-// ---------------------------------------------------------------------------
-
 async function waitReady(proc, logs) {
   const t0 = Date.now();
   while (Date.now() - t0 < 60000) {
@@ -138,7 +122,6 @@ async function waitReady(proc, logs) {
       const r = await fetch(BASE + "/api/notes/pubkey");
       if (r.status === 200) return;
     } catch {
-      /* pas encore prêt */
     }
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -194,7 +177,7 @@ async function main() {
     if (!process.env.SKIP_E2E) await (await import("./e2e.test.mjs")).default(ctx);
     if (!process.env.SKIP_E2E) await (await import("./ui/layout.mjs")).default(ctx);
     if (!process.env.SKIP_E2E) await (await import("./ui/lock.mjs")).default(ctx);
-    await ctx.rateLimitTests(); // en dernier : bloque l'IP et l'identifiant de test pendant 10 min
+    await ctx.rateLimitTests();
   } finally {
     if (proc) {
       proc.kill("SIGINT");
@@ -215,9 +198,6 @@ async function main() {
     fs.rmSync(path.join(WEB, ".dev.vars"), { force: true });
   }
 
-  // -------------------------------------------------------------------------
-  // Non-fuite : le canari (mot de passe) et l'identifiant en clair
-  // -------------------------------------------------------------------------
   section("Non-fuite du mot de passe canari");
   const inResponses = responses.filter((r) => r.text.includes(CANARY) || r.headers.includes(CANARY));
   ok(responses.length > 20 && inResponses.length === 0, `aucune des ${responses.length} réponses HTTP ne contient le mot de passe`);

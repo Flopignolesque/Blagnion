@@ -1,5 +1,3 @@
-// Nouveautés : historique des notes détectées (portage de newsTab, ui/Tabs.kt, et NoteEvent, data/Tracker.kt).
-// Gardé dans le coffre chiffré de l'appareil, effacé avec le reste.
 import { el } from "./dom.js";
 import { pill } from "./notes.js";
 import { actions, fmt, registry, rerender, state } from "./state.js";
@@ -7,8 +5,8 @@ import { registerPlusEntry } from "./tabs.js";
 import * as vault from "./vault.js";
 
 const MAX_EVENTS = 200;
-let events = []; // { key, sem, code, titre, desc, value, moy, ts, read }
-let lastSem = null; // semestre du dernier relevé vu : en changer n'est pas une « nouvelle note »
+let events = [];
+let lastSem = null;
 let loaded = Promise.all([vault.loadPref("news"), vault.loadPref("news-sem")])
   .then(([l, sem]) => {
     events = Array.isArray(l) ? l : [];
@@ -19,12 +17,10 @@ const save = () => vault.savePref("news", events).catch(() => {});
 
 export const unread = () => events.filter((e) => !e.read).length;
 
-/** Ajoute à l'historique les notes apparues dans ce relevé (state.fresh, calculé par app.js). */
 async function record(releve) {
   await loaded;
   const sem = (releve.semestre && releve.semestre.id) || "";
   if (sem !== lastSem) {
-    // Autre semestre : ses notes diffèrent de celles vues juste avant, mais elles ne sont pas nouvelles.
     lastSem = sem;
     await vault.savePref("news-sem", sem).catch(() => {});
     return;
@@ -131,7 +127,6 @@ function newsScreen() {
 registry.views.news = newsScreen;
 registerPlusEntry({ id: "news", badge: unread });
 
-// Ouvrir un module marque ses nouveautés comme lues (markModuleRead).
 const prevGo = actions.go;
 actions.go = (v) => {
   if (v && v.type === "module" && events.some((e) => !e.read && e.code === v.code)) {

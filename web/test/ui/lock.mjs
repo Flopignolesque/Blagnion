@@ -1,5 +1,3 @@
-// Verrou Face ID / Touch ID du site (WebAuthn, authentificateur de l'appareil) : authentificateur virtuel
-// de Chromium (CDP WebAuthn), pour vérifier activation, verrou à la réouverture, déverrouillage réussi et raté.
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -65,7 +63,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.waitForSelector("#lock", { state: "detached", timeout: 10000 }).catch(() => null);
     ok(!(await locked()) && (await page.evaluate(() => !document.getElementById("app").inert)), "Face ID réussi : déverrouillé");
 
-    // Délai « 5 min » : un passage rapide en arrière-plan ne reverrouille pas ; « Immédiat », si.
     await page.click("[data-tab=plus]");
     await page.click(".plus-entry[data-k=settings]");
     await page.click(".lock-delay .seg-btn[data-k='300']");
@@ -79,7 +76,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.click("#lock .btn");
     await page.waitForSelector("#lock", { state: "detached", timeout: 10000 }).catch(() => null);
 
-    // Désactivation : redemande Face ID, puis plus de verrou.
     await page.locator(".lock-toggle input").uncheck();
     await page.waitForSelector(".lock-delay", { state: "detached", timeout: 10000 }).catch(() => null);
     await page.reload();

@@ -20,8 +20,6 @@
             android:windowSoftInputMode="adjustResize">
         </activity>
 
-        <!-- Un seul logo pour tous les thèmes. Les anciens alias par thème restent déclarés, tous avec ce logo :
-             celui qu'une ancienne version a activé reste l'icône de l'écran d'accueil, sans jamais disparaître. -->
         <activity-alias
             android:name=".icon.auto"
             android:enabled="true"

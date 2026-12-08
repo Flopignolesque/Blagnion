@@ -1,5 +1,3 @@
-// Onglet Mails : la messagerie de l'université s'ouvre dans un nouvel onglet, avec la connexion ENT du navigateur.
-// Blagnion ne passe jamais par ses serveurs pour lire tes mails.
 import { el } from "./dom.js";
 import { icon } from "./tabs.js";
 

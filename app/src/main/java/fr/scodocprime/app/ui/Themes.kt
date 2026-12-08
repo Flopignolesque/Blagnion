@@ -10,20 +10,12 @@ import androidx.compose.ui.text.font.FontWeight
 import fr.scodocprime.app.R
 import java.util.Locale
 
-// =====================================================================
-// Modèle
-// =====================================================================
-
-/** Style de la pastille qui affiche une note. */
 enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower, Glitch, Bevel, PixelBox, Bubble, Gold, Holo }
 
-/** Forme / bordure des cartes. */
 enum class CardKind { Rounded, Square, Paper, Strong, Neon, Ticket, Pillow, Term }
 
-/** Fond animé ou décoré derrière l'appli. */
 enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch, Rainbow, Void, Divine, PixelGrid, Aurora, Vapor, Cosmos, Aquarium, Marble, Holo }
 
-/** Tous les textes que le thème peut réécrire. */
 class Vocab(
     val appTitle: String = "Blagnion",
     val tabs: List<String> = listOf("Accueil", "Notes", "Nouveautés", "Absences"),
@@ -33,7 +25,6 @@ class Vocab(
     val newBadge: String = "NOUVEAU",
     val emptyNews: String = "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.",
     val offline: String = "Pas de connexion au serveur",
-    /** Petite phrase sous la moyenne générale (null = rien). */
     val comment: ((Double?) -> String)? = null,
     val notifTitle: (code: String, v: String) -> String = { c, _ -> "Nouvelle note · $c" },
     val notifText: (desc: String, v: String) -> String = { d, v -> "$d : $v/20" },
@@ -47,25 +38,18 @@ class ThemeSpec(
     val description: String = "",
     val light: ColorScheme? = null,
     val dark: ColorScheme? = null,
-    /** true = toujours sombre, false = toujours clair, null = suit le mode choisi. */
     val force: Boolean? = null,
     val bodyFont: FontFamily? = null,
     val titleFont: FontFamily? = null,
     val fontScale: Float = 1f,
     val pill: Pill = Pill.Default,
-    /** Emojis (≥14, ≥10, <10) pour Pill.Emoji. */
     val pillEmojis: Triple<String, String, String> = Triple("✨", "💖", "💀"),
     val card: CardKind = CardKind.Rounded,
     val deco: Deco = Deco.None,
     val vocab: Vocab = Vocab(),
     val upsideDown: Boolean = false,
-    /** Couleurs de l'aperçu dans le choix des thèmes. */
     val preview: List<Color>,
 )
-
-// =====================================================================
-// Polices (libres, voir assets/licenses)
-// =====================================================================
 
 private val VT323 = FontFamily(Font(R.font.vt323))
 private val PATRICK = FontFamily(Font(R.font.patrick_hand))
@@ -79,11 +63,6 @@ private val PRESS = FontFamily(Font(R.font.press_start))
 
 private fun f(d: Double?) = d?.let { fmt(it) } ?: "?"
 
-// =====================================================================
-// Palettes de base
-// =====================================================================
-
-/** Thème Normal sans Material You (Android < 12) : palette bleue fixe. */
 fun fallbackScheme(dark: Boolean): ColorScheme = if (dark) {
     darkColorScheme(
         primary = Color(0xFFB4C5FF), onPrimary = Color(0xFF1A1A1A), primaryContainer = Color(0xFF173EA8),
@@ -96,11 +75,6 @@ fun fallbackScheme(dark: Boolean): ColorScheme = if (dark) {
     )
 }
 
-// =====================================================================
-// Schémas des thèmes à collectionner
-// =====================================================================
-
-/** Raccourci pour un schéma sombre complet. */
 private fun darkS(
     bg: Long, surface: Long, primary: Long, onPrimary: Long, tertiary: Long, onSurface: Long, onVariant: Long,
     container: Long = surface, outline: Long = onVariant, secondary: Long = tertiary,
@@ -156,10 +130,6 @@ private val KAWAII_LIGHT = lightColorScheme(
     surfaceContainer = Color(0xD9FFE6F3), surfaceContainerHigh = Color(0xF2FFDDEE),
     surfaceContainerHighest = Color(0xD9FFD3E9), surfaceContainerLow = Color(0xD9FFEEF7),
 )
-
-// =====================================================================
-// Registre
-// =====================================================================
 
 object Themes {
 

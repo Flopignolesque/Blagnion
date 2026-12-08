@@ -25,7 +25,6 @@ import fr.scodocprime.app.edt.DayMenu
 
 private val MAIN = Regex("traditionnel|plat", RegexOption.IGNORE_CASE)
 
-/** Menu du Resto U' (plats principaux, entrées et desserts dépliables). */
 @Composable
 fun MenuCard(day: DayMenu, restaurant: String = CROUS_RESTAURANT) {
     var open by remember(day) { mutableStateOf(false) }

@@ -27,7 +27,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Fond décoratif du thème, dessiné derrière toute l'appli. */
 @Composable
 fun ThemeDecoration(deco: Deco, modifier: Modifier = Modifier.fillMaxSize()) {
     when (deco) {
@@ -65,7 +64,6 @@ private fun phase(durationMs: Int, label: String): Float {
     return p
 }
 
-/** Copie double : lignes bleues + marge rouge. */
 @Composable
 private fun PaperLines(modifier: Modifier) {
     Canvas(modifier) {
@@ -82,7 +80,6 @@ private fun PaperLines(modifier: Modifier) {
 
 private fun Int.dp2px(density: Float) = this * density
 
-/** Terminal : pluie de caractères verts. */
 @Composable
 private fun MatrixRain(modifier: Modifier) {
     val p = phase(9000, "matrix")
@@ -108,7 +105,6 @@ private fun MatrixRain(modifier: Modifier) {
     }
 }
 
-/** Synthwave : soleil rayé + grille en perspective qui défile. */
 @Composable
 private fun SynthGrid(modifier: Modifier) {
     val p = phase(2500, "synth")
@@ -116,12 +112,10 @@ private fun SynthGrid(modifier: Modifier) {
         val horizon = size.height * 0.62f
         val cx = size.width / 2
         val r = size.width * 0.32f
-        // Soleil
         drawCircle(
             Brush.verticalGradient(listOf(Color(0xFFFFE259), Color(0xFFFF2BD6)), startY = horizon - 2 * r, endY = horizon),
             radius = r, center = Offset(cx, horizon - r * 0.35f), alpha = 0.45f,
         )
-        // Rayures du soleil
         for (k in 0 until 6) {
             val y = horizon - r * 0.35f + k * r * 0.12f
             drawRect(Color(0xFF14002B), Offset(cx - r, y), Size(2 * r, 3f + k * 1.6f))
@@ -129,13 +123,11 @@ private fun SynthGrid(modifier: Modifier) {
         drawRect(Color(0xFF14002B), Offset(0f, horizon), Size(size.width, size.height - horizon))
         val grid = Color(0x99FF2BD6)
         drawLine(Color(0xCC00E5FF), Offset(0f, horizon), Offset(size.width, horizon), strokeWidth = 3f)
-        // Lignes horizontales (perspective, défilent vers le bas)
         for (i in 0 until 14) {
             val t = ((i + p) / 14f)
             val y = horizon + (size.height - horizon) * t * t
             drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
         }
-        // Lignes de fuite
         for (i in -10..10) {
             val xb = cx + i * size.width * 0.18f
             drawLine(grid, Offset(cx + i * 6f, horizon), Offset(xb, size.height), strokeWidth = 1.5f)
@@ -143,7 +135,6 @@ private fun SynthGrid(modifier: Modifier) {
     }
 }
 
-/** Film noir : grain de pellicule + vignettage. */
 @Composable
 private fun FilmGrain(modifier: Modifier) {
     val p = phase(400, "grain")
@@ -165,7 +156,6 @@ private fun FilmGrain(modifier: Modifier) {
     }
 }
 
-/** Météo : nuages qui passent. */
 @Composable
 private fun Clouds(modifier: Modifier) {
     val p = phase(60000, "clouds")
@@ -184,13 +174,11 @@ private fun Clouds(modifier: Modifier) {
     }
 }
 
-/** Casino : tapis vert + pièces d'or qui tombent. */
 @Composable
 private fun CasinoCoins(modifier: Modifier) {
     val p = phase(7000, "coins")
     val coins = remember { List(16) { Triple(Random.nextFloat(), Random.nextFloat(), 0.5f + Random.nextFloat()) } }
     Canvas(modifier) {
-        // Motif losanges du tapis
         val step = 48f * density / 2
         var y = 0f
         var row = 0
@@ -214,7 +202,6 @@ private fun CasinoCoins(modifier: Modifier) {
     }
 }
 
-/** Mamie : napperon en dentelle. */
 @Composable
 private fun Doily(modifier: Modifier) {
     Canvas(modifier) {
@@ -239,18 +226,15 @@ private fun Doily(modifier: Modifier) {
     }
 }
 
-/** Glitch : lignes de balayage + barres colorées qui « buggent » par moments. */
 @Composable
 private fun GlitchNoise(modifier: Modifier) {
     val p = phase(2400, "glitch")
     Canvas(modifier) {
-        // Lignes de balayage façon vieil écran
         var y = 0f
         while (y < size.height) {
             drawRect(Color(0x10FFFFFF), Offset(0f, y), Size(size.width, 1.5f))
             y += 4f
         }
-        // Une « crise » de glitch environ un tiers du temps
         val frame = (p * 20).toInt()
         val rnd = Random(frame * 7919)
         if (rnd.nextFloat() < 0.35f) {
@@ -263,17 +247,11 @@ private fun GlitchNoise(modifier: Modifier) {
                 drawRect(c, Offset(bx, by), Size(bw, bh))
             }
         }
-        // Bord légèrement teinté RVB
         drawRect(Color(0x18FF2BD6), Offset(0f, 0f), Size(3f, size.height))
         drawRect(Color(0x1800F0FF), Offset(size.width - 3f, 0f), Size(3f, size.height))
     }
 }
 
-// =====================================================================
-// Décors des thèmes de la boutique
-// =====================================================================
-
-/** Pixel console : grille de pixels discrète. */
 @Composable
 private fun PixelGrid(modifier: Modifier) {
     Canvas(modifier) {
@@ -292,7 +270,6 @@ private fun PixelGrid(modifier: Modifier) {
     }
 }
 
-/** Aurore boréale : rubans lumineux qui ondulent + étoiles. */
 @Composable
 private fun Aurora(modifier: Modifier) {
     val p = phase(14000, "aurora")
@@ -319,7 +296,6 @@ private fun Aurora(modifier: Modifier) {
     }
 }
 
-/** Vaporwave : coucher de soleil pastel, grille, palmiers. */
 @Composable
 private fun Vapor(modifier: Modifier) {
     val p = phase(3000, "vapor")
@@ -338,7 +314,6 @@ private fun Vapor(modifier: Modifier) {
             drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
         }
         for (i in -8..8) drawLine(grid, Offset(cx + i * 5f, horizon), Offset(cx + i * size.width * 0.2f, size.height), strokeWidth = 1.5f)
-        // Palmiers (silhouettes)
         listOf(0.12f, 0.88f).forEach { px ->
             val bx = size.width * px
             drawLine(Color(0xFF14092E), Offset(bx, horizon), Offset(bx + 8f, horizon - size.height * 0.2f), strokeWidth = 10f)
@@ -350,7 +325,6 @@ private fun Vapor(modifier: Modifier) {
     }
 }
 
-/** Cosmos : étoiles en parallaxe et planètes. */
 @Composable
 private fun Cosmos(modifier: Modifier) {
     val p = phase(60000, "cosmos")
@@ -362,18 +336,15 @@ private fun Cosmos(modifier: Modifier) {
                 drawCircle(Color.White.copy(alpha = 0.2f + 0.25f * depth * s), 0.5f + depth * 0.6f * s + 0.4f, Offset(xx, y * size.height))
             }
         }
-        // Planète avec anneau
         val pc = Offset(size.width * 0.82f, size.height * 0.18f)
         drawCircle(Brush.radialGradient(listOf(Color(0xFFFFB86B), Color(0xFF8A4B1F)), center = pc, radius = 70f), 60f, pc)
         drawOval(Color(0x99FFE3B8), Offset(pc.x - 100f, pc.y - 14f), Size(200f, 28f), style = Stroke(4f))
-        // Petite lune en orbite
         val a = p * 6.283f * 4
         drawCircle(Color(0xFF9DB4FF), 14f, Offset(size.width * 0.2f + cos(a) * 40f, size.height * 0.75f + sin(a) * 18f))
         drawCircle(Color(0x339DB4FF), 40f, Offset(size.width * 0.2f, size.height * 0.75f), style = Stroke(1f))
     }
 }
 
-/** Aquarium : poissons qui nagent et bulles qui montent. */
 @Composable
 private fun Aquarium(modifier: Modifier) {
     val p = phase(20000, "aqua")
@@ -404,12 +375,10 @@ private fun Aquarium(modifier: Modifier) {
             drawPath(tail, col)
             drawCircle(Color.Black, 2.5f, Offset(x + dir * w * 0.28f, y - 2f))
         }
-        // Sable au fond
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55C2A878)), startY = size.height * 0.85f, endY = size.height))
     }
 }
 
-/** Noir & or : veines de marbre + reflet doré qui passe. */
 @Composable
 private fun Marble(modifier: Modifier) {
     val p = phase(7000, "marble")
@@ -433,7 +402,6 @@ private fun Marble(modifier: Modifier) {
     }
 }
 
-/** Hologramme : irisé qui suit l'inclinaison du téléphone (accéléromètre). */
 @Composable
 private fun Holo(modifier: Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -468,11 +436,6 @@ private fun Holo(modifier: Modifier) {
     }
 }
 
-// =====================================================================
-// Décors des thèmes secrets
-// =====================================================================
-
-/** Arc-en-ciel : teintes qui tournent en continu sur tout l'écran. */
 @Composable
 private fun Rainbow(modifier: Modifier) {
     val p = phase(8000, "rainbow")
@@ -482,7 +445,6 @@ private fun Rainbow(modifier: Modifier) {
     }
 }
 
-/** Le Néant : quelques particules qui dérivent dans le noir. */
 @Composable
 private fun VoidParticles(modifier: Modifier) {
     val p = phase(40000, "void")
@@ -496,7 +458,6 @@ private fun VoidParticles(modifier: Modifier) {
     }
 }
 
-/** Divin : rayons de lumière dorés qui tournent lentement. */
 @Composable
 private fun Divine(modifier: Modifier) {
     val p = phase(30000, "divine")

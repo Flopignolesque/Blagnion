@@ -1,5 +1,3 @@
-// Thème Légendaire « Le Néant » (ui/LegendVoid.kt) : poussière grise quasi invisible qui fuit le doigt et se
-// dissout, mots chuchotés ; cartes qui s'effritent au tap ; trou noir discret derrière la moyenne.
 import { simCanvas, mulberry, TAU, clamp, radial, conic, numVal, disc, ring } from "./legend.js";
 
 const PI = Math.PI;
@@ -25,7 +23,7 @@ function voidDust() {
       idx = Math.floor(rnd() * WORDS.length);
       guard++;
     } while (guard < 10 && words.some((w) => w.idx === idx));
-    const width = WORDS[idx].length * 9 + 4; // largeur approximative (serif italique 15 px, espacée)
+    const width = WORDS[idx].length * 9 + 4;
     const maxX = Math.max(16, s.w - width - 16);
     Object.assign(words[k], { idx, x: 16 + rnd() * (maxX - 16), y: s.h * 0.08 + rnd() * Math.max(0, s.h * 0.84 - 20), start: s.t + 1.5 + rnd() * 7, dur: 9 + rnd() * 6 });
   };
@@ -115,13 +113,9 @@ function voidDust() {
   return s;
 }
 
-// ---------------------------------------------------------------------
-// En-tête : trou noir (disque d'accrétion, lentille, horizon) derrière le chiffre
-// ---------------------------------------------------------------------
-
 function hole(r) {
   const m = numVal(r && r.moyenne);
-  const holeScale = Number.isNaN(m) ? 1 : 1 + ((20 - clamp(m, 0, 20)) / 20) * 0.3; // moyenne basse = trou plus gros
+  const holeScale = Number.isNaN(m) ? 1 : 1 + ((20 - clamp(m, 0, 20)) / 20) * 0.3;
   const rnd = mulberry(16);
   const specks = Array.from({ length: 16 }, () => ({ a0: rnd() * TAU, off: rnd(), speed: 0.03 + rnd() * 0.04, sz: 0.6 + rnd() * 0.8 }));
   const s = { w: 0, h: 0, t: 0 };
@@ -173,7 +167,6 @@ function hole(r) {
   return s;
 }
 
-/** Tap sur une carte : son bord s'effrite en grains qui s'envolent, puis se reforme. */
 export function cardCrumble(e) {
   const card = e.target && e.target.closest && e.target.closest(".card, .rows, .summary-card, .eval-card");
   if (!card || card.classList.contains("crumbling")) return;

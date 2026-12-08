@@ -1,20 +1,16 @@
-// Thème Légendaire « Aquarium » (ui/LegendAquarium.kt) : récif vivant, poissons qui fuient le doigt,
-// nourriture au tap, cartes en verre d'eau (CSS), moyenne dans une bulle qui respire.
 import { cardRipple, simCanvas, mulberry, TAU, lerp, clamp, rgba, mix, grad, radial, conic, noteColor, numVal, line, disc, ring } from "./legend.js";
 
 const PI = Math.PI;
 const AQUA = "#7FDBFF";
 
-// Espèces : dos, flanc, ventre, nageoires, rayures blanches, flanc bicolore (gramma).
 const SPECIES = [
-  { top: "#E0560A", body: "#FF7A1F", belly: "#FFB066", fin: "#FF8E3C", stripes: true }, // poisson-clown
-  { top: "#1A3FA8", body: "#2D7DF6", belly: "#6FB6FF", fin: "#FFD23F" }, // chirurgien bleu
-  { top: "#F2B705", body: "#FFD84A", belly: "#FFF0A0", fin: "#FFE27A" }, // chirurgien jaune
-  { top: "#7A2FD0", body: "#B05CFF", belly: "#D9A6FF", fin: "#FFB347", bicolor: "#FFC23D" }, // gramma royal
-  { top: "#1FA3B0", body: "#5CE1E6", belly: "#D8FFFF", fin: "#8FF3F7" }, // néon
+  { top: "#E0560A", body: "#FF7A1F", belly: "#FFB066", fin: "#FF8E3C", stripes: true },
+  { top: "#1A3FA8", body: "#2D7DF6", belly: "#6FB6FF", fin: "#FFD23F" },
+  { top: "#F2B705", body: "#FFD84A", belly: "#FFF0A0", fin: "#FFE27A" },
+  { top: "#7A2FD0", body: "#B05CFF", belly: "#D9A6FF", fin: "#FFB347", bicolor: "#FFC23D" },
+  { top: "#1FA3B0", body: "#5CE1E6", belly: "#D8FFFF", fin: "#8FF3F7" },
 ];
 
-/** Corail branchu (y vers le haut négatif) : segments [x1, y1, x2, y2, largeur, profondeur]. */
 function genCoral(seed) {
   const r = mulberry(seed * 7919);
   const out = [];
@@ -42,7 +38,7 @@ const WEED_H = [0.26, 0.19, 0.3, 0.17, 0.24, 0.33, 0.22];
 function aquaSim() {
   const rnd = mulberry(0xa9a);
   const s = { w: 0, h: 0, t: 0, fish: [], food: [], bubbles: [], emit: 0, finger: { x: 0, y: 0, down: false }, fingerAmt: 0, tilt: 0, tap: { x: 0, y: 0, age: 99 }, inited: false };
-  let prepared = null; // décor statique (sable, rochers, étoile), recalculé quand la taille change
+  let prepared = null;
 
   const sandTop = (x) => s.h * 0.885 + Math.sin((x / Math.max(s.w, 1)) * PI * 3) * s.h * 0.012 + Math.sin((x / Math.max(s.w, 1)) * PI * 7 + 1) * s.h * 0.006;
 
@@ -128,7 +124,6 @@ function aquaSim() {
     s.fingerAmt += ((p.down ? 1 : 0) - s.fingerAmt) * Math.min(1, dt * 5);
     s.tap.age += dt;
 
-    // Nourriture qui coule puis disparaît
     for (const g of s.food) {
       g.age += dt;
       const floor = sandTop(g.x) + 2;
@@ -140,7 +135,6 @@ function aquaSim() {
     }
     s.food = s.food.filter((g) => g.age <= 16 && !g.eaten);
 
-    // Poissons
     const fleeR = 140;
     for (const f of s.fish) {
       const l = f.len;
@@ -154,7 +148,6 @@ function aquaSim() {
       let dy = Math.sin(a) * 0.45 * cruise;
       let hunting = false;
 
-      // Vers le grain le plus proche
       let best = null;
       let bestD = Infinity;
       for (const g of s.food) {
@@ -178,7 +171,6 @@ function aquaSim() {
         }
       }
 
-      // Fuite devant le doigt
       if (p.down) {
         const ex = f.x - p.x;
         const ey = f.y - p.y;
@@ -194,7 +186,6 @@ function aquaSim() {
         }
       }
 
-      // Séparation
       for (const o of s.fish) {
         if (o === f) continue;
         const ex = f.x - o.x;
@@ -234,14 +225,12 @@ function aquaSim() {
       const spd = Math.hypot(f.vx, f.vy);
       f.tail += dt * (5 + (spd / l) * 5 + f.panic * 14);
       if (f.tail > 1000) f.tail -= TAU * 150;
-      // Demi-tour progressif (aplatissement = rotation 3D)
       const target = f.vx > 6 ? 1 : f.vx < -6 ? -1 : f.turn >= 0 ? 1 : -1;
       f.turn += (target - f.turn) * Math.min(1, dt * (5 + f.panic * 8));
       const ang = (Math.atan2(f.vy, Math.abs(f.vx) + 1) * 180) / PI;
       f.ang += (clamp(ang, -40, 40) - f.ang) * Math.min(1, dt * 6);
     }
 
-    // Bulles : du fond (trois sources + une au hasard), elles remontent en ondulant
     s.emit += dt * 3.5;
     while (s.emit >= 1) {
       s.emit -= 1;
@@ -257,8 +246,6 @@ function aquaSim() {
     }
     s.bubbles = s.bubbles.filter((b) => b.y >= -b.r * 2);
   };
-
-  // ---------------- Dessin ----------------
 
   const poly = (g, pts) => {
     g.beginPath();
@@ -282,7 +269,6 @@ function aquaSim() {
     }
   }
 
-  /** Lignes lumineuses entrecroisées qui ondulent : caustiques. */
   function drawCaustics(g, top, bottom, rows, alpha, amp) {
     const { w, t } = s;
     g.strokeStyle = "#fff";
@@ -360,7 +346,6 @@ function aquaSim() {
     g.translate(f.x, f.y);
     g.scale(sx * chomp, chomp);
     g.rotate((f.ang * PI) / 180);
-    // Queue qui bat
     const bxT = -0.29 * l;
     const cs = Math.cos(swing);
     const sn = Math.sin(swing);
@@ -369,7 +354,6 @@ function aquaSim() {
     g.fillStyle = sp.fin;
     g.globalAlpha = 0.92;
     g.fill();
-    // Nageoires dorsale et ventrale
     g.beginPath();
     g.moveTo(0.18 * l, -0.2 * l);
     g.bezierCurveTo(0.08 * l, -0.36 * l, -0.12 * l, -0.4 * l, -0.24 * l, -0.3 * l);
@@ -384,7 +368,6 @@ function aquaSim() {
     g.closePath();
     g.globalAlpha = 0.8;
     g.fill();
-    // Corps
     fishBody(g, l);
     g.globalAlpha = 1;
     g.fillStyle = sp.bicolor
@@ -405,19 +388,16 @@ function aquaSim() {
       band(-0.11, 0.08, "#fff", 0.95);
       g.restore();
     }
-    // Reflet sur le dos
     g.globalAlpha = 0.18;
     g.fillStyle = "#fff";
     g.beginPath();
     g.ellipse(0.15 * l, -0.165 * l, 0.2 * l, 0.035 * l, 0, 0, TAU);
     g.fill();
-    // Nageoire pectorale qui bat
     const flap = Math.sin(f.tail * 1.3 + 1);
     poly(g, [[0.16 * l, 0.03 * l], [0.09 * l, 0.11 * l], [-0.02 * l, (0.13 + 0.05 * flap) * l]]);
     g.globalAlpha = 0.75;
     g.fillStyle = sp.fin;
     g.fill();
-    // Œil
     disc(g, 0.31 * l, -0.06 * l, 0.075 * l, "#fff");
     disc(g, 0.322 * l, -0.06 * l, 0.046 * l, "#0B0B14");
     disc(g, 0.312 * l, -0.078 * l, 0.016 * l, "#fff");
@@ -481,10 +461,6 @@ function aquaSim() {
   return s;
 }
 
-// ---------------------------------------------------------------------
-// En-tête : la moyenne dans une grosse bulle qui respire
-// ---------------------------------------------------------------------
-
 function headerSim(r) {
   const rr = mulberry(77);
   const small = Array.from({ length: 16 }, () => ({ x: rr(), off: rr(), spd: 0.08 + rr() * 0.12, rad: 1.5 + rr() * 4 }));
@@ -506,7 +482,6 @@ function headerSim(r) {
     const cx = Math.min(88, w * 0.3);
     const cy = s.ay ?? h * 0.4;
     disc(g, cx, cy, rad * 1.6, radial(g, cx, cy, rad * 1.6, [[0, rgba(tint, 0.16)], [0.5, rgba(AQUA, 0.05)], [1, rgba(AQUA, 0)]]));
-    // Petites bulles qui remontent
     small.forEach((b, i) => {
       const spanL = Math.max(0, cx - rad * 1.5);
       const spanR = Math.min(w, cx + rad * 2.4);
@@ -519,7 +494,6 @@ function headerSim(r) {
       ring(g, x, y, b.rad, "#fff", 0.9, 0.45 * fade);
       disc(g, x - b.rad * 0.35, y - b.rad * 0.35, b.rad * 0.3, "#fff", 0.7 * fade);
     });
-    // Grosse bulle déformée
     const breathe = 1 + 0.035 * Math.sin(t * 1.3);
     const jig = s.jig * s.jig;
     const path = (scale) => {
@@ -547,7 +521,6 @@ function headerSim(r) {
     g.strokeStyle = "#fff";
     g.lineWidth = 1;
     g.stroke();
-    // Reflets
     const rb = rad * breathe;
     const arc = (r0, from, sweep, width, alpha) => {
       g.globalAlpha = alpha;

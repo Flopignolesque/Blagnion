@@ -46,7 +46,6 @@ private val SECTION = Regex("""<li>([^<]*)<ul>([\s\S]*?)</ul>\s*</li>""")
 private val ITEM = Regex("""<li>([\s\S]*?)</li>""")
 private val STAR = Regex("""^\*\s*""")
 
-/** Menus de la page d'un restaurant du CROUS de Toulouse (portage de betterflop/src/domain/crous.ts). */
 fun parseCrousMenu(html: String): List<DayMenu> {
     val days = mutableListOf<DayMenu>()
     for (block in html.split("<div class=\"menu\">").drop(1)) {

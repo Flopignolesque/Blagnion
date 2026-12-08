@@ -1,9 +1,3 @@
-// Worker « auth » : seul composant qui parle au CAS et à ScoDoc.
-// - Aucune route publique : appelé uniquement par le Worker web via service binding.
-// - Aucun console.*, observabilité coupée (wrangler.toml), erreurs génériques.
-// - Par défaut rien n'est stocké : ni mot de passe, ni notes. Seulement des nonces (2 min) et des compteurs
-//   de tentatives indexés par empreinte HMAC (jamais l'identifiant ni l'IP en clair).
-
 import { AuthError, CasSession, getData } from "./cas.js";
 import { CryptoError, hmacHex, openEnvelope, publicKey, seal, unseal } from "./crypto.js";
 import { current, releve, semestres } from "./releve.js";
@@ -13,7 +7,6 @@ const MIN = 60 * 1000;
 const SEAL_TTL = 30 * 24 * 60 * MIN;
 const MAX_BODY = 16 * 1024;
 
-// Limites (fenêtre glissante par paquets)
 const LIMITS = {
   ipTry: { max: 30, win: 10 * MIN },
   userTry: { max: 10, win: 10 * MIN },
@@ -21,7 +14,7 @@ const LIMITS = {
   ipFail: { max: 5, win: 10 * MIN },
   userFail: { max: 5, win: 10 * MIN },
 };
-const ALERT_FAILS = 20; // échecs (tous comptes) par 10 min avant alerte
+const ALERT_FAILS = 20;
 
 class HttpError extends Error {
   constructor(status, msg, extra) {
@@ -47,10 +40,6 @@ function json(data, status = 200) {
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
-
-// ---------------------------------------------------------------------------
-// Compteurs
-// ---------------------------------------------------------------------------
 
 async function bump(env, key, lim, now) {
   const b = Math.floor(now / lim.win);
@@ -90,20 +79,15 @@ async function recordFailure(env, keys, now) {
   ).bind(b).run();
 }
 
-// ---------------------------------------------------------------------------
-// Coeur : connexion CAS + lecture du relevé
-// ---------------------------------------------------------------------------
-
-const MAX_DIST = 30; // reste sous la limite de 50 sous-requêtes par exécution du Worker
+const MAX_DIST = 30;
 const DIST_PARALLEL = 5;
 
-/** Répartition des notes de la promo pour une évaluation (requête listeNotes du site). */
 function distOf(raw) {
   if (!Array.isArray(raw)) return null;
   if (raw.length && String(raw[0]).toLowerCase() === "too low") return { few: true };
   const values = raw.slice(0, 2000).map((x) => parseFloat(String(x).replace(",", "."))).filter((x) => Number.isFinite(x) && x >= 0 && x <= 20);
   if (values.length < 5) return { few: true };
-  const bins = new Array(21).fill(0); // 21 colonnes comme sur le site et l'appli : 0, 1, …, 20
+  const bins = new Array(21).fill(0);
   for (const v of values) bins[Math.min(20, Math.trunc(v))]++;
   return { bins, n: values.length };
 }
@@ -117,7 +101,6 @@ async function fetchReleve(env, creds, semId, distIds) {
   const rel = await getData(sess, "relevéEtudiant", "&semestre=" + encodeURIComponent(sem.id), creds);
   const out = releve(rel, sem, sems);
   if (distIds && distIds.length) {
-    // Seulement des évaluations présentes dans CE relevé (pas de requête arbitraire vers ScoDoc).
     const known = new Set(out.modules.flatMap((m) => m.evals.map((e) => e.id)));
     const dist = {};
     const queue = distIds.filter((x) => known.has(x)).slice(0, MAX_DIST);
@@ -126,7 +109,7 @@ async function fetchReleve(env, creds, semId, distIds) {
         try {
           dist[id] = distOf(await getData(sess, "listeNotes", "&eval=" + encodeURIComponent(id), creds));
         } catch {
-          dist[id] = null; // la répartition est un bonus : son échec ne casse pas le relevé
+          dist[id] = null;
         }
       }
     };
@@ -160,7 +143,6 @@ async function loginOrRefresh(req, env, now, purpose) {
   const envelope = await readEnvelope(req);
   const ipKey = "ip:" + (await hmacHex(env, "ip", ip));
 
-  // Limites avant tout travail coûteux.
   if ((await peek(env, ipKey + ":f", LIMITS.ipFail, now)) >= LIMITS.ipFail.max) throw new HttpError(429, MSG.rate);
   if ((await bump(env, ipKey, LIMITS.ipTry, now)) > LIMITS.ipTry.max) throw new HttpError(429, MSG.rate);
   if ((await bump(env, "s:" + pub, LIMITS.sessTry, now)) > LIMITS.sessTry.max) throw new HttpError(429, MSG.rate);
@@ -194,7 +176,6 @@ async function loginOrRefresh(req, env, now, purpose) {
     if ((await peek(env, userKey + ":f", LIMITS.userFail, now)) >= LIMITS.userFail.max) throw new HttpError(429, MSG.rate);
     if ((await bump(env, userKey, LIMITS.userTry, now)) > LIMITS.userTry.max) throw new HttpError(429, MSG.rate);
 
-    // Scelle AVANT d'utiliser le mot de passe (login() l'efface après l'envoi au CAS).
     const wantSeal = purpose === "refresh" || payload.remember === true;
     const sealed = wantSeal ? await seal(env, creds, pub, now + SEAL_TTL) : null;
     const semId = typeof payload.sem === "string" && /^\d{1,12}$/.test(payload.sem) ? payload.sem : null;
@@ -222,13 +203,8 @@ async function loginOrRefresh(req, env, now, purpose) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Option « notifications site fermé »
-// ---------------------------------------------------------------------------
+const NOTIFY_STALE = 14 * 24 * 60 * MIN;
 
-const NOTIFY_STALE = 14 * 24 * 60 * MIN; // jamais vérifié depuis 14 jours (session disparue) : effacé
-
-/** Activation : le navigateur envoie son blob scellé dans une enveloppe neuve (ts + nonce). */
 async function notifyEnable(req, env, now) {
   const { pub, ip } = sessionInfo(req);
   const envelope = await readEnvelope(req);
@@ -250,7 +226,7 @@ async function notifyEnable(req, env, now) {
   }
   payload.sealed = null;
   try {
-    const stored = await wrapCreds(env, pub, creds); // AVANT la connexion (qui efface le mot de passe)
+    const stored = await wrapCreds(env, pub, creds);
     let data;
     try {
       data = await fetchReleve(env, creds, null, null);
@@ -273,7 +249,6 @@ async function notifyEnable(req, env, now) {
   }
 }
 
-/** Vérification par le cron du site : renvoie seulement le nombre de nouvelles notes et les codes des modules. */
 async function notifyCheck(req, env, now) {
   const { pub } = sessionInfo(req);
   const row = await env.AUTH_DB.prepare("SELECT * FROM notify WHERE pub = ?").bind(pub).first();
@@ -290,7 +265,6 @@ async function notifyCheck(req, env, now) {
       data = await fetchReleve(env, creds, null, null);
     } catch (e) {
       if (e instanceof AuthError && e.code === "badcreds") {
-        // Mot de passe changé : on efface tout de suite les identifiants stockés.
         await env.AUTH_DB.prepare("DELETE FROM notify WHERE pub = ?").bind(pub).run();
         return { gone: true, badcreds: true };
       }
@@ -333,7 +307,6 @@ async function notifyMaintenance(env, now) {
       const w = await rewrap(env, row);
       if (w) await env.AUTH_DB.prepare("UPDATE notify SET kv = ?, wdek = ? WHERE pub = ? AND kv = ?").bind(w.kv, w.wdek, row.pub, row.kv).run();
     } catch {
-      /* clé absente : on réessaiera au prochain passage */
     }
   }
 }
@@ -352,7 +325,6 @@ async function route(req, env, now) {
     const b = Math.floor(now / (10 * MIN));
     const row = await env.AUTH_DB.prepare("SELECT fails, notified FROM alerts WHERE bucket = ?").bind(b).first();
     const fails = row ? row.fails : 0;
-    // Une seule alerte par tranche de 10 min.
     const fire = fails > ALERT_FAILS && row && !row.notified
       ? (await env.AUTH_DB.prepare("UPDATE alerts SET notified = 1 WHERE bucket = ? AND notified = 0").bind(b).run()).meta.changes === 1
       : false;
@@ -370,7 +342,7 @@ export default {
       return res;
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message, ...e.extra }, e.status);
-      return json({ error: MSG.server }, 500); // pas de log : le message pourrait contenir des données
+      return json({ error: MSG.server }, 500);
     }
   },
   async scheduled(event, env, ctx) {

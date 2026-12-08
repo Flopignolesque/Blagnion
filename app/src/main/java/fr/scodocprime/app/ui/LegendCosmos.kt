@@ -54,11 +54,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-// =====================================================================
-// Thème Légendaire « Cosmos » (Station ScoDoc) :
-// tes UE en orbite autour de ta moyenne.
-// =====================================================================
-
 private const val COSMOS_TAU = 6.2831855f
 
 private val CosmosBlue = Color(0xFF9DB4FF)
@@ -66,17 +61,11 @@ private val CosmosPink = Color(0xFFFF7EB6)
 private val CosmosOrange = Color(0xFFFFB86B)
 private val CosmosWarmWhite = Color(0xFFFFF4E0)
 
-// ---------------------------------------------------------------------
-// Décor plein écran
-// ---------------------------------------------------------------------
-
 private const val COSMOS_STARS = 120
 private const val COSMOS_MAX_BURSTS = 6
 private const val COSMOS_SHARDS = 14
 
-/** État de la simulation (champs simples, mis à jour dans la boucle de frame, lus au dessin). */
 private class CosmosSim {
-    // Étoiles : 3 couches de parallaxe (0 = lointaine, 2 = proche)
     val sx = FloatArray(COSMOS_STARS)
     val sy = FloatArray(COSMOS_STARS)
     val sSize = FloatArray(COSMOS_STARS)
@@ -87,13 +76,11 @@ private class CosmosSim {
 
     var time = 0f
 
-    // Puits de gravité (doigt)
     var well = 0f
     var wellX = 0f
     var wellY = 0f
     var wellInit = false
 
-    // Supernovas (taps)
     var lastTapId = -1L
     val bX = FloatArray(COSMOS_MAX_BURSTS)
     val bY = FloatArray(COSMOS_MAX_BURSTS)
@@ -102,7 +89,6 @@ private class CosmosSim {
     val shardSpd = FloatArray(COSMOS_MAX_BURSTS * COSMOS_SHARDS)
     var nextBurst = 0
 
-    // Étoile filante
     var shootAge = 99f
     var shootWait = 3f
     var shootX = 0f
@@ -131,7 +117,6 @@ private class CosmosSim {
 
     fun step(dt: Float, touch: TouchState) {
         time += dt
-        // Doigt posé = puits de gravité qui se creuse en douceur
         val p = touch.pos
         val target = if (touch.down && p != null) 1f else 0f
         well += (target - well) * min(1f, dt * if (target > well) 5f else 3f)
@@ -144,7 +129,6 @@ private class CosmosSim {
                 wellY += (p.y - wellY) * k
             }
         }
-        // Nouveaux taps → supernova
         val taps = touch.taps
         if (lastTapId < 0L) {
             lastTapId = taps.lastOrNull()?.id ?: 0L
@@ -158,7 +142,6 @@ private class CosmosSim {
             }
         }
         for (b in 0 until COSMOS_MAX_BURSTS) if (bAge[b] < 50f) bAge[b] += dt
-        // Étoile filante de temps en temps
         if (shootAge < 50f) shootAge += dt
         if (shootAge > 1.1f) {
             shootWait -= dt
@@ -206,7 +189,7 @@ fun CosmosDecor() {
     val planetPath = remember { Path() }
     val planetR = remember { floatArrayOf(-1f) }
     Canvas(Modifier.fillMaxSize()) {
-        frame.longValue // abonne le dessin à chaque frame (pas de recomposition)
+        frame.longValue
         val w = size.width
         val h = size.height
         val t = sim.time
@@ -214,23 +197,19 @@ fun CosmosDecor() {
         val ty = tilt.y
         val unit = 1.dp.toPx()
 
-        // Espace profond
         drawRect(Brush.verticalGradient(listOf(Color(0xFF02030A), Color(0xFF060A1E), Color(0xFF03040D))))
 
-        // Nébuleuses qui dérivent lentement
         cosmosNebula(w * (0.22f + 0.08f * sin(t * 0.031f)) - tx * 6f * unit, h * (0.28f + 0.05f * cos(t * 0.027f)) - ty * 6f * unit, max(w, h) * 0.55f, Color(0x403A1C8C))
         cosmosNebula(w * (0.85f + 0.06f * cos(t * 0.022f + 1f)) - tx * 6f * unit, h * (0.62f + 0.06f * sin(t * 0.019f)) - ty * 6f * unit, max(w, h) * 0.5f, Color(0x33FF4F9A))
         cosmosNebula(w * (0.4f + 0.1f * sin(t * 0.017f + 2f)) - tx * 6f * unit, h * (0.88f + 0.04f * cos(t * 0.024f)) - ty * 6f * unit, max(w, h) * 0.45f, Color(0x332A5BD8))
         cosmosNebula(w * (0.65f + 0.07f * cos(t * 0.013f + 3f)) - tx * 6f * unit, h * (0.15f + 0.04f * sin(t * 0.021f)) - ty * 6f * unit, max(w, h) * 0.35f, Color(0x22FFB86B))
 
-        // Puits de gravité
         val s = sim.well
         val einstein = 34f * unit * s
         val fx = sim.wellX
         val fy = sim.wellY
         val lensOn = s > 0.01f
 
-        // Champ d'étoiles (3 couches de parallaxe), lentille gravitationnelle autour du doigt
         for (i in 0 until COSMOS_STARS) {
             val layer = sim.sLayer[i]
             val depth = layer + 1f
@@ -245,7 +224,6 @@ fun CosmosDecor() {
                 val dy = y - fy
                 val r = sqrt(dx * dx + dy * dy) + 0.01f
                 if (r < einstein * 9f) {
-                    // Équation de lentille : l'image s'écarte vers l'anneau d'Einstein, avec un léger tourbillon
                     val nr = (r + sqrt(r * r + 4f * einstein * einstein)) * 0.5f
                     val m = nr / r
                     val swirl = (einstein * einstein) / (r * r + einstein * einstein) * 0.9f * s
@@ -269,7 +247,6 @@ fun CosmosDecor() {
             drawCircle(c.copy(alpha = a), rad, Offset(x, y))
         }
 
-        // Planète à anneaux (coin haut droit), légère parallaxe
         val pr = min(w, h) * 0.105f
         if (planetR[0] != pr) {
             planetR[0] = pr
@@ -279,7 +256,6 @@ fun CosmosDecor() {
         val pc = Offset(w * 0.82f + tx * 14f * unit, h * 0.15f + ty * 14f * unit)
         cosmosPlanet(pc, pr, planetPath, t)
 
-        // Étoile filante
         if (sim.shootAge < 1.1f) {
             val p = sim.shootAge / 1.1f
             val travel = max(w, h) * 0.55f
@@ -296,7 +272,6 @@ fun CosmosDecor() {
             drawCircle(Color.White.copy(alpha = fade), 1.4f * unit, Offset(hx, hy))
         }
 
-        // Halo du puits de gravité : disque d'accrétion, anneau de photons, cœur sombre
         if (lensOn) {
             val wc = Offset(fx, fy)
             drawCircle(
@@ -326,7 +301,6 @@ fun CosmosDecor() {
             )
         }
 
-        // Supernovas
         for (b in 0 until COSMOS_MAX_BURSTS) {
             val age = sim.bAge[b]
             if (age > 1.4f) continue
@@ -370,7 +344,6 @@ private fun DrawScope.cosmosNebula(x: Float, y: Float, r: Float, c: Color) {
     )
 }
 
-/** Planète gazeuse avec anneaux (moitié arrière / moitié avant) et ombre réaliste. */
 private fun DrawScope.cosmosPlanet(pc: Offset, r: Float, unitPath: Path, t: Float) {
     val ringTilt = -18f
     val bands = floatArrayOf(1.42f, 0.10f, 1.62f, 0.20f, 1.9f, 0.07f)
@@ -385,23 +358,19 @@ private fun DrawScope.cosmosPlanet(pc: Offset, r: Float, unitPath: Path, t: Floa
             )
         }
     }
-    // Lueur atmosphérique
     drawCircle(
         Brush.radialGradient(listOf(CosmosOrange.copy(alpha = 0.18f), Color.Transparent), center = pc, radius = r * 1.6f),
         r * 1.6f, pc,
     )
-    // Anneau, moitié arrière
     rotate(ringTilt, pc) {
         clipRect(pc.x - r * 3f, pc.y - r * 3f, pc.x + r * 3f, pc.y) { ring() }
     }
-    // Corps de la planète
     translate(pc.x, pc.y) {
         clipPath(unitPath) {
             drawCircle(
                 Brush.radialGradient(listOf(Color(0xFFFFE2B5), Color(0xFFE39A55), Color(0xFF8A4A22)), center = Offset(-r * 0.35f, -r * 0.4f), radius = r * 1.6f),
                 r, Offset.Zero,
             )
-            // Bandes nuageuses qui glissent
             rotate(ringTilt, Offset.Zero) {
                 for (k in 0 until 5) {
                     val yy = -r + (k + 0.5f) * r * 0.4f + sin(t * 0.3f + k) * r * 0.03f
@@ -411,7 +380,6 @@ private fun DrawScope.cosmosPlanet(pc: Offset, r: Float, unitPath: Path, t: Floa
                     )
                 }
             }
-            // Ombre (terminateur doux, lumière venant du haut gauche)
             drawCircle(
                 Brush.radialGradient(
                     0f to Color(0xF2020309), 0.5f to Color(0xD9020309), 1f to Color.Transparent,
@@ -422,7 +390,6 @@ private fun DrawScope.cosmosPlanet(pc: Offset, r: Float, unitPath: Path, t: Floa
         }
     }
     drawCircle(Color(0x40FFD9A8), r, pc, style = Stroke(r * 0.04f))
-    // Anneau, moitié avant (avec l'ombre de la planète portée sur l'anneau, côté droit)
     rotate(ringTilt, pc) {
         clipRect(pc.x - r * 3f, pc.y, pc.x + r * 3f, pc.y + r * 3f) {
             ring()
@@ -433,10 +400,6 @@ private fun DrawScope.cosmosPlanet(pc: Offset, r: Float, unitPath: Path, t: Floa
         }
     }
 }
-
-// ---------------------------------------------------------------------
-// Effet de carte : liseré lumineux tournant + micro-étoiles
-// ---------------------------------------------------------------------
 
 @Composable
 fun cosmosCardModifier(): Modifier {
@@ -474,7 +437,6 @@ fun cosmosCardModifier(): Modifier {
         )
         val radius = sqrt(size.width * size.width + size.height * size.height) / 2f + 2f
         val u = 1.dp.toPx()
-        // Micro-étoiles du coin haut droit : (dx depuis le bord droit, dy, taille, vitesse de scintillement)
         val spark = floatArrayOf(
             14f, 11f, 3.2f, 3f,
             27f, 6f, 2.0f, 5f,
@@ -503,10 +465,6 @@ fun cosmosCardModifier(): Modifier {
         }
     }
 }
-
-// ---------------------------------------------------------------------
-// En-tête : la moyenne est l'astre central, les UE gravitent autour
-// ---------------------------------------------------------------------
 
 private val CosmosOrbitTilt = floatArrayOf(-10f, 7f, -16f, 12f, -4f, 18f, -20f, 3f)
 private val CosmosOrbitFlat = floatArrayOf(0.3f, 0.26f, 0.34f, 0.24f, 0.32f, 0.28f, 0.3f, 0.26f)
@@ -546,7 +504,6 @@ fun CosmosHeaderBackdrop(r: Releve, modifier: Modifier) {
             val pDepth = FloatArray(n)
             onDrawBehind {
                 val tc = clock.value
-                // Position de chaque planète
                 for (i in 0 until n) {
                     val k = i % CosmosOrbitTilt.size
                     val rx = rxs[i]
@@ -557,9 +514,8 @@ fun CosmosHeaderBackdrop(r: Releve, modifier: Modifier) {
                     val phi = CosmosOrbitTilt[k] * (PI.toFloat() / 180f)
                     px[i] = cx + ex * cos(phi) - ey * sin(phi)
                     py[i] = cy + ex * sin(phi) + ey * cos(phi)
-                    pDepth[i] = sin(th) // > 0 : devant, < 0 : derrière
+                    pDepth[i] = sin(th)
                 }
-                // Orbites en pointillés
                 for (i in 0 until n) {
                     val k = i % CosmosOrbitTilt.size
                     val rx = rxs[i]
@@ -571,9 +527,7 @@ fun CosmosHeaderBackdrop(r: Releve, modifier: Modifier) {
                         )
                     }
                 }
-                // Planètes derrière l'astre
                 for (i in 0 until n) if (pDepth[i] < 0f) cosmosUePlanet(i, px[i], py[i], pDepth[i], colors[i], labels[i], c, coronaR, u)
-                // L'astre : couronne solaire qui respire + éclat horizontal
                 val pulse = 1f + 0.05f * sin(tc * COSMOS_TAU * 30f)
                 val cr = coronaR * pulse
                 drawCircle(
@@ -594,7 +548,6 @@ fun CosmosHeaderBackdrop(r: Releve, modifier: Modifier) {
                     ),
                     Offset(cx - flare, cy), Offset(cx + flare, cy), strokeWidth = 1f * u,
                 )
-                // Planètes devant
                 for (i in 0 until n) if (pDepth[i] >= 0f) cosmosUePlanet(i, px[i], py[i], pDepth[i], colors[i], labels[i], c, coronaR, u)
             }
         },
@@ -608,7 +561,6 @@ private fun DrawScope.cosmosUePlanet(
     val scale = 0.72f + 0.28f * depth
     var a = 0.4f + 0.6f * (depth * 0.5f + 0.5f)
     if (depth < 0f) {
-        // Éclipsée par l'astre quand elle passe derrière
         val dx = x - star.x
         val dy = y - star.y
         val d = sqrt(dx * dx + dy * dy)
@@ -624,7 +576,6 @@ private fun DrawScope.cosmosUePlanet(
         ),
         pr, p,
     )
-    // Petit anneau sur une planète sur trois
     if (i % 3 == 1) {
         drawOval(
             Color.White.copy(alpha = 0.45f * a), Offset(x - pr * 1.8f, y - pr * 0.5f), Size(pr * 3.6f, pr),
@@ -637,11 +588,6 @@ private fun DrawScope.cosmosUePlanet(
     }
 }
 
-// ---------------------------------------------------------------------
-// Remplissage du gros chiffre : lumière blanche → bleu pâle → orange solaire
-// ---------------------------------------------------------------------
-
-/** Dégradé qui glisse ; l'état est lu dans createShader (phase de dessin du texte), sans recomposition. */
 private class CosmosSlideBrush(private val shift: State<Float>) : ShaderBrush() {
     override fun createShader(size: Size): Shader {
         val w = max(size.width, 1f)

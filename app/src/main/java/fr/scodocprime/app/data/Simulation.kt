@@ -2,26 +2,9 @@ package fr.scodocprime.app.data
 
 import kotlin.math.ceil
 
-/**
- * Moteur de calcul des moyennes à partir du relevé, au niveau des évaluations.
- * Kotlin pur (aucune dépendance Android) : utilisé par le simulateur, et plus tard
- * par les notifications « impact » et la courbe de progression.
- *
- * Règles (BUT, ScoDoc) :
- * - module dans une UE = Σ note × coef × poids de l'éval dans cette UE / Σ coef × poids,
- *   sur les évals ayant une note (ABS = 0, EXC/ATT ne comptent pas) : un même module a une moyenne par UE ;
- * - rattrapage : remplace la moyenne du module s'il est meilleur ; session 2 : la remplace toujours ;
- *   éval bonus : points ajoutés (selon le poids dans l'UE) ;
- * - UE = Σ moyenne du module dans l'UE × coef du module / Σ coef, + bonus − malus, bornée à [0, 20] ;
- * - générale = moyenne des UE pondérée par leurs ECTS (moyenne simple si un ECTS manque).
- *
- * Le relevé ne montre pas tout (notes pas encore publiées, UE capitalisées…) : sauf pour la courbe,
- * le résultat est calé sur les moyennes affichées par ScoDoc, auxquelles s'ajoute l'effet des notes simulées.
- */
 object Sim {
 
     data class Result(
-        /** Moyenne simple de chaque module (toutes UE confondues), pour l'affichage. */
         val modules: Map<String, Double?>,
         val ues: Map<String, Double?>,
         val general: Double?,
@@ -29,31 +12,22 @@ object Sim {
         fun ue(code: String): Double? = ues[code]
     }
 
-    /** Une évaluation pas encore notée, qui compte dans au moins une UE. */
     data class Pending(val module: Module, val eval: Evaluation)
 
-    /** Ce qu'on cherche à atteindre. */
     sealed interface Target {
         data class General(val value: Double) : Target
         data class OneUe(val code: String, val value: Double) : Target
-        /** Toutes les UE au-dessus de [value] (10 pour tout valider). */
         data class AllUes(val value: Double = 10.0) : Target
     }
 
-    /** Réponse du solveur : note uniforme à avoir sur toutes les évals restantes. */
     sealed interface Need {
-        /** Il faut au moins [note] partout. */
         data class AtLeast(val note: Double) : Need
-        /** Atteint même avec 0 partout. */
         data object Safe : Need
-        /** Inatteignable même avec 20 partout ([note] = ce qu'il faudrait, si calculable). */
         data class Impossible(val note: Double?) : Need
     }
 
-    /** Note réelle d'une éval, ou null (pas notée, ABS, EXC…). */
     fun realNote(e: Evaluation): Double? = if (e.hasNote) e.note?.numeric else null
 
-    /** Note qui entre dans les moyennes : simulée, sinon réelle ; ABS compte 0 (règle ScoDoc). */
     private fun noteOf(e: Evaluation, notes: Map<String, Double>): Double? {
         notes[e.key]?.let { return it }
         if (!e.hasNote) return null
@@ -66,14 +40,11 @@ object Sim {
     private fun inTime(e: Evaluation, until: String?): Boolean =
         until == null || e.date?.take(10)?.let { it <= until } == true
 
-    /** UE où le module compte (coef > 0). */
     private fun countingUes(r: Releve, code: String): List<String> =
         r.uesOf(code).filter { (it.second.coef ?: 0.0) > 0 }.map { it.first.code }
 
-    /** Ordre des matières : ressources (R1.01, R1.02… R1.10) puis SAÉ, codes comparés nombre par nombre. */
     val moduleOrder: Comparator<Module> = compareBy<Module> { it.sae }.thenComparator { a, b -> naturalCompare(a.code, b.code) }
 
-    /** « R1.2 » < « R1.10 » : les nombres sont comparés comme des nombres, le reste sans casse. */
     fun naturalCompare(a: String, b: String): Int {
         val ta = Regex("\\d+|\\D+").findAll(a).map { it.value }.toList()
         val tb = Regex("\\d+|\\D+").findAll(b).map { it.value }.toList()
@@ -90,10 +61,6 @@ object Sim {
         return ta.size - tb.size
     }
 
-    /**
-     * Évals normales pas encore notées qui comptent dans au moins une UE (pas les rattrapages),
-     * rangées par matière ([moduleOrder]), dans l'ordre du relevé pour une même matière.
-     */
     fun pending(r: Releve): List<Pending> = r.modules.sortedWith(moduleOrder).flatMap { m ->
         val ues = countingUes(r, m.code)
         m.evaluations.filter { e ->
@@ -101,7 +68,6 @@ object Sim {
         }.map { Pending(m, it) }
     }
 
-    /** Moyenne du module [m] dans l'UE [ue]. */
     private fun moduleInUe(m: Module, ue: String, notes: Map<String, Double>, until: String?): Double? {
         var sum = 0.0
         var w = 0.0
@@ -125,7 +91,6 @@ object Sim {
         return avg?.let { (it + bonus).coerceIn(0.0, 20.0) }
     }
 
-    /** Moyenne simple du module, toutes UE confondues (affichage, scénario « comme d'hab »). */
     private fun plainModule(m: Module, notes: Map<String, Double>, until: String?): Double? {
         var sum = 0.0
         var w = 0.0
@@ -140,19 +105,12 @@ object Sim {
         return if (w > 0) sum / w else null
     }
 
-    /**
-     * Calcule toutes les moyennes.
-     * @param notes notes simulées par clé d'éval (remplacent la vraie note si elle existe).
-     * @param until date ISO (yyyy-MM-dd) : seules les évals datées jusqu'à ce jour comptent (courbe, sans calage).
-     * @param calibrate caler sur les moyennes de ScoDoc (false = calcul de l'appli seul).
-     */
     fun compute(r: Releve, notes: Map<String, Double> = emptyMap(), until: String? = null, calibrate: Boolean = true): Result {
         val own = own(r, notes, until)
         if (until != null || !calibrate) return own
         return anchor(r, own, if (notes.isEmpty()) own else own(r, emptyMap(), null))
     }
 
-    /** Calcul de l'appli à partir des évaluations du relevé. */
     private fun own(r: Releve, notes: Map<String, Double>, until: String?): Result {
         val modules = r.modules.associate { it.code to plainModule(it, notes, until) }
         val ueAvg = LinkedHashMap<String, Double?>()
@@ -162,7 +120,6 @@ object Sim {
             for (um in ue.modules) {
                 val c = um.coef ?: 0.0
                 if (c <= 0) continue
-                // Module absent du relevé : on garde la moyenne donnée par ScoDoc (sauf pour la courbe).
                 val m = r.module(um.code)
                 val avg = if (m != null) moduleInUe(m, ue.code, notes, until) else if (until == null) um.moyenne else null
                 if (avg == null) continue
@@ -178,7 +135,6 @@ object Sim {
         return Result(modules, ueAvg, general(r, ueAvg))
     }
 
-    /** Moyennes de ScoDoc + effet des notes simulées ([sim] − [real], tous deux calculés par l'appli). */
     private fun anchor(r: Releve, sim: Result, real: Result): Result {
         val ues = LinkedHashMap<String, Double?>()
         val realUes = LinkedHashMap<String, Double?>()
@@ -200,7 +156,6 @@ object Sim {
         return Result(sim.modules, ues, gen)
     }
 
-    /** ECTS de l'UE (le total, pas ceux déjà acquis). */
     private fun ects(ue: Ue): Double? = ue.ects?.let { (if ('/' in it) it.substringAfter('/') else it).toD() }
 
     private fun general(r: Releve, ueAvg: Map<String, Double?>): Double? {
@@ -214,18 +169,12 @@ object Sim {
         }
     }
 
-    /** Toutes les évals restantes à [x], par-dessus les notes simulées des évals déjà notées. */
     private fun fillPending(r: Releve, notes: Map<String, Double>, x: Double): Map<String, Double> {
         val out = HashMap(notes)
         for (p in pending(r)) out[p.eval.key] = x
         return out
     }
 
-    /**
-     * Note uniforme minimale à avoir sur toutes les évals restantes pour atteindre [target].
-     * Les notes simulées des évals déjà notées (« et si j'avais eu… ») sont conservées.
-     * Exact : à ensemble d'évals fixé, chaque moyenne est affine en cette note.
-     */
     fun solve(r: Releve, notes: Map<String, Double>, target: Target): Need {
         val lo = compute(r, fillPending(r, notes, 0.0))
         val hi = compute(r, fillPending(r, notes, 20.0))
@@ -255,11 +204,6 @@ object Sim {
         }
     }
 
-    /**
-     * Poids de chaque éval restante : de combien bouge la moyenne générale (et chaque UE) pour 1 point
-     * sur cette éval, une fois tout le semestre noté. Les autres évals restantes sont posées à 10
-     * (ou à leur note simulée) pour que toutes comptent.
-     */
     data class Weight(val general: Double, val ues: Map<String, Double>)
 
     fun weights(r: Releve, notes: Map<String, Double>): Map<String, Weight> {
@@ -284,7 +228,6 @@ object Sim {
         return out
     }
 
-    /** Scénarios « en 1 tap » pour remplir toutes les évals restantes. */
     enum class Scenario { Catastrophe, Habituel, Promo, Top }
 
     fun scenario(r: Releve, s: Scenario): Map<String, Double> {

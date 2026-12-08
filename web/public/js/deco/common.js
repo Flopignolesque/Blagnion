@@ -1,12 +1,9 @@
-// Décors communs, portage de ui/Decorations.kt (ceux qu'utilisent les 10 thèmes).
-// Les Légendaires (étapes 9 à 11) les remplacent par leur propre décor interactif.
 import { canvasDeco } from "./canvas.js";
 
 const TAU = Math.PI * 2;
 const rnd = (n, k) => Array.from({ length: n }, () => Array.from({ length: k }, Math.random));
 const mod1 = (x) => ((x % 1) + 1) % 1;
 
-/** Casino : tapis vert à losanges + pièces d'or qui tombent. */
 const Casino = canvasDeco({
   init: () => ({ coins: rnd(16, 3).map(([x, y, s]) => [x, y, 0.5 + s]) }),
   paint(g, w, h, t, st) {
@@ -36,7 +33,6 @@ const Casino = canvasDeco({
   },
 });
 
-/** Noir & or : veines de marbre + reflet doré qui passe + filet d'or. */
 const Marble = canvasDeco({
   init: () => ({ veins: rnd(9, 5) }),
   paint(g, w, h, t, st) {
@@ -64,7 +60,6 @@ const Marble = canvasDeco({
   },
 });
 
-/** Aquarium : poissons qui nagent, bulles qui montent, sable au fond. */
 const FISH = ["#FF9F5A", "#FFD166", "#7FDBFF", "#FF6B9A"];
 const Aquarium = canvasDeco({
   init: () => ({ fish: rnd(7, 4).map(([a, b, c, d]) => [a, 0.1 + b * 0.8, 0.5 + c, d]), bubbles: rnd(25, 3).map(([x, y, s]) => [x, y, 0.5 + s]) }),
@@ -114,7 +109,6 @@ const Aquarium = canvasDeco({
   },
 });
 
-/** Cosmos : trois couches d'étoiles, planète à anneau, petite lune en orbite. */
 const Cosmos = canvasDeco({
   init: () => ({ layers: [1, 2, 3].map((d) => [rnd(60, 3), d]) }),
   paint(g, w, h, t, st) {
@@ -154,7 +148,6 @@ const Cosmos = canvasDeco({
   },
 });
 
-/** Arc-en-ciel : teintes qui tournent en continu sur tout l'écran. */
 const Rainbow = canvasDeco({
   paint(g, w, h, t) {
     const p = (t / 8) % 1;
@@ -165,7 +158,6 @@ const Rainbow = canvasDeco({
   },
 });
 
-/** Le Néant : quelques particules qui dérivent dans le noir. */
 const Void = canvasDeco({
   init: () => ({ dots: rnd(40, 3) }),
   paint(g, w, h, t, st) {
@@ -179,7 +171,6 @@ const Void = canvasDeco({
   },
 });
 
-/** Divin : rayons de lumière dorés qui tournent lentement + halo. */
 const Divine = canvasDeco({
   paint(g, w, h, t) {
     const p = (t / 30) % 1;

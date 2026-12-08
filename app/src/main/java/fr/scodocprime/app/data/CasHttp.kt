@@ -8,11 +8,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/**
- * HTTP avec suivi manuel des redirections et connexion CAS automatique.
- * Cookies partagés avec les WebView (CAS, passerelle ScoDoc, webmail Partage).
- * Utilisé par la passerelle ScoDoc et par la messagerie Partage.
- */
 class CasHttp(context: Context, private val creds: Credentials?) {
     private val prefs = Prefs(context)
     private val cookies: CookieManager = CookieManager.getInstance().apply { setAcceptCookie(true) }
@@ -35,15 +30,8 @@ class CasHttp(context: Context, private val creds: Credentials?) {
     fun host(u: String): String = try { URL(u).host.lowercase() } catch (e: Exception) { "" }
     private fun https(u: String) = u.startsWith("https://", ignoreCase = true)
 
-    /**
-     * Remplit et envoie le formulaire CAS. Le mot de passe n'est envoyé que si :
-     * la page et la cible du formulaire sont en HTTPS, sur le même hôte, et cet hôte est
-     * le CAS déjà connu (ou la passerelle elle-même). Une page atteinte depuis la passerelle
-     * peut être apprise comme CAS uniquement lors d'une connexion tapée par l'utilisateur.
-     */
     fun login(page: Resp, base: String, allowLearnCas: Boolean, extraTrusted: Set<String> = emptySet()) {
         val c = creds ?: throw AuthRequiredException()
-        // Mot de passe déjà refusé : on ne le renvoie pas (évite de bloquer le compte).
         if (prefs.credsRejected) throw BadCredentialsException()
         val form = CasLogin.findForm(page.body, page.url) ?: throw AuthRequiredException()
         val pageHost = host(page.url)
@@ -63,7 +51,6 @@ class CasHttp(context: Context, private val creds: Credentials?) {
         if (pageHost != host(base) && allowLearnCas) prefs.casHost = pageHost
     }
 
-    /** Requête HTTP avec suivi manuel des redirections (multi-domaines, cookies gérés à chaque saut). */
     fun request(startUrl: String, postBody: String? = null, referer: String? = null): Resp {
         var url = startUrl
         var body = postBody

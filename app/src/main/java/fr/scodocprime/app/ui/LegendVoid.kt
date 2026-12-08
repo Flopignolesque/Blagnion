@@ -55,21 +55,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-// =====================================================================
-// Le Néant (thème SECRET) : poussière, mots chuchotés, lampe torche,
-// cartes qui s'effritent, trou noir derrière la moyenne.
-// =====================================================================
-
 private const val VD_TWO_PI = (2.0 * PI).toFloat()
 private val VD_DUST = Color(0xFF9A9A9A)
 private val VD_WORD = Color(0xFFBDBDBD)
 private val VD_EDGE = Color(0xFF8C8C8C)
 private val VD_FRAG = Color(0xFFC8C8C8)
 private val VD_WORDS = listOf("rien", "ici", "tu es seul", "0", "…", "écoute", "vide")
-
-// ---------------------------------------------------------------------
-// Décor plein écran : poussière grise + mots chuchotés
-// ---------------------------------------------------------------------
 
 private class VdDust(val n: Int, val dens: Float) {
     var w = 0f
@@ -83,12 +74,11 @@ private class VdDust(val n: Int, val dens: Float) {
     val vy = FloatArray(n)
     val rad = FloatArray(n)
     val alpha = FloatArray(n)
-    val dis = FloatArray(n) { -1f } // progression de la dissolution (< 0 : intacte)
-    val fade = FloatArray(n) { 1f } // apparition après renaissance
+    val dis = FloatArray(n) { -1f }
+    val fade = FloatArray(n) { 1f }
     val ang = FloatArray(n)
     val spd = FloatArray(n)
 
-    // Mots chuchotés (3 emplacements)
     val wIdx = IntArray(3) { -1 }
     val wx = FloatArray(3)
     val wy = FloatArray(3)
@@ -151,14 +141,12 @@ private class VdDust(val n: Int, val dens: Float) {
                 continue
             }
             if (fade[i] < 1f) fade[i] = min(1f, fade[i] + dt / 3f)
-            // Dérive très lente, presque immobile
             val a = ang[i] + t * 0.05f
             val tx = cos(a) * spd[i]
             val ty = sin(a * 1.3f) * spd[i] - 1.2f * dens
             val k = min(1f, dt * 0.8f)
             vx[i] += (tx - vx[i]) * k
             vy[i] += (ty - vy[i]) * k
-            // Près du doigt : la poussière fuit et se désagrège
             if (active && finger != null) {
                 val dx = x[i] - finger.x
                 val dy = y[i] - finger.y
@@ -171,7 +159,6 @@ private class VdDust(val n: Int, val dens: Float) {
                     if (d < fr * 0.55f && rnd.nextFloat() < dt * 3f) dis[i] = 0f
                 }
             }
-            // De temps en temps, une particule se dissout d'elle-même
             if (rnd.nextFloat() < dt * 0.004f) dis[i] = 0f
             x[i] += vx[i] * dt
             y[i] += vy[i] * dt
@@ -220,7 +207,6 @@ private class VdDust(val n: Int, val dens: Float) {
     }
 }
 
-/** Le Néant : poussière grise quasi invisible, qui se dissout et fuit le doigt ; mots chuchotés. */
 @Composable
 fun VoidDecor() {
     val touch = LocalTouch.current
@@ -251,16 +237,12 @@ fun VoidDecor() {
         }
     }
     Canvas(Modifier.fillMaxSize()) {
-        if (frame < 0L) return@Canvas // lecture du state : redessin à chaque frame
+        if (frame < 0L) return@Canvas
         sim.w = size.width
         sim.h = size.height
         sim.draw(this, words)
     }
 }
-
-// ---------------------------------------------------------------------
-// Cartes : contour qui respire ; tap = le bord s'effrite puis se reforme
-// ---------------------------------------------------------------------
 
 private class VdCardFx {
     var bounds = Rect.Zero
@@ -282,7 +264,6 @@ private class VdCardFx {
     }
 }
 
-/** Point du périmètre (paramètre 0..1) d'un rectangle w×h et sa normale sortante, dans out[0..3]. */
 private fun vdPerimeter(t: Float, w: Float, h: Float, out: FloatArray) {
     var d = t * 2f * (w + h)
     if (d < w) {
@@ -300,7 +281,6 @@ private fun vdPerimeter(t: Float, w: Float, h: Float, out: FloatArray) {
     out[0] = 0f; out[1] = (h - d).coerceAtLeast(0f); out[2] = -1f; out[3] = 0f
 }
 
-/** Le Néant : à placer sur le Modifier de chaque carte. */
 @Composable
 fun voidCardModifier(): Modifier {
     val touch = LocalTouch.current
@@ -363,7 +343,6 @@ fun voidCardModifier(): Modifier {
                     vdPerimeter(fx.t[i], w, h, out)
                     val dx = out[2] * fx.cj[i] - out[3] * fx.sj[i]
                     val dy = out[2] * fx.sj[i] + out[3] * fx.cj[i]
-                    // Effritement : chaque grain se détache à son tour et s'envole
                     if (q < 1f) {
                         val local = ((q - fx.delay[i]) / (1f - fx.delay[i])).coerceIn(0f, 1f)
                         val inv = 1f - local
@@ -378,7 +357,6 @@ fun voidCardModifier(): Modifier {
                             )
                         }
                     }
-                    // Reformation : les grains reviennent se coller au bord
                     if (p > 0.6f) {
                         val rem = 1f - (p - 0.6f) / 0.4f
                         val a = (0.35f * rem * (1f - rem) * 4f).coerceIn(0f, 0.35f)
@@ -395,13 +373,8 @@ fun voidCardModifier(): Modifier {
                 }
             }
         }
-        // Le contenu de la carte dans sa propre couche : redessiner le contour ne redessine pas le texte.
         .graphicsLayer {}
 }
-
-// ---------------------------------------------------------------------
-// En-tête : trou noir discret derrière le chiffre
-// ---------------------------------------------------------------------
 
 private class VdSpecks(val n: Int) {
     private val rnd = Random(System.nanoTime())
@@ -411,11 +384,9 @@ private class VdSpecks(val n: Int) {
     val sz = FloatArray(n) { 0.6f + rnd.nextFloat() * 0.8f }
 }
 
-/** Le Néant : trou noir (disque noir, anneau d'accrétion gris pâle qui tourne, lentille) derrière la moyenne. */
 @Composable
 fun VoidHeaderBackdrop(r: Releve, modifier: Modifier) {
     val m = r.moyenne?.numeric
-    // Plus la moyenne est basse, plus le trou est gros.
     val holeScale = remember(m) { if (m == null) 1f else (1f + ((20.0 - m.coerceIn(0.0, 20.0)) / 20.0).toFloat() * 0.3f) }
     val specks = remember { VdSpecks(16) }
     val phase = rememberInfiniteTransition(label = "voidHole").animateFloat(
@@ -456,9 +427,8 @@ fun VoidHeaderBackdrop(r: Releve, modifier: Modifier) {
             val stl = sin(tiltRad)
             onDrawBehind {
                 val t = phase.value * 60f
-                val spin = t * 12f // 720° en 60 s : boucle parfaite
+                val spin = t * 12f
                 drawCircle(halo, rr * 3.2f, c)
-                // Moitié arrière du disque d'accrétion (passe derrière le trou)
                 withTransform({
                     rotate(tilt, c)
                     scale(1f, squash, c)
@@ -467,9 +437,7 @@ fun VoidHeaderBackdrop(r: Releve, modifier: Modifier) {
                         rotate(spin, c) { drawCircle(disk, rr * 1.9f, c, style = diskStroke) }
                     }
                 }
-                // Image lentillée du disque, autour du trou
                 rotate(-spin * 0.5f, c) { drawCircle(lens, rr * 1.18f, c, style = lensStroke) }
-                // Grains de poussière qui spiralent vers l'horizon
                 for (i in 0 until specks.n) {
                     val u = (specks.off[i] + t * specks.speed[i]) % 1f
                     val dist = rr * (3.2f - u * 2.2f)
@@ -481,10 +449,8 @@ fun VoidHeaderBackdrop(r: Releve, modifier: Modifier) {
                     val a = 0.35f * sin(u * PI.toFloat())
                     drawCircle(VD_FRAG, specks.sz[i] * dotR * (1f - 0.5f * u), Offset(px, py), alpha = a)
                 }
-                // L'horizon : disque noir + anneau de photons
                 drawCircle(Color.Black, rr, c)
                 drawCircle(Color(0xFFE0E0E0), rr * 1.04f, c, style = photon, alpha = 0.22f + 0.06f * sin(t * 0.8f))
-                // Moitié avant du disque (passe devant le trou)
                 withTransform({
                     rotate(tilt, c)
                     scale(1f, squash, c)
@@ -498,12 +464,6 @@ fun VoidHeaderBackdrop(r: Releve, modifier: Modifier) {
     )
 }
 
-// ---------------------------------------------------------------------
-// Remplissage du gros chiffre : blanc → gris → blanc, ondule, scintille,
-// et parfois semble aspiré
-// ---------------------------------------------------------------------
-
-/** Le Néant : dégradé blanc/gris qui ondule lentement, scintille et, parfois, s'assombrit comme aspiré. */
 @Composable
 fun voidMoyenneBrush(): Brush {
     val p by rememberInfiniteTransition(label = "voidBrush").animateFloat(
@@ -511,10 +471,9 @@ fun voidMoyenneBrush(): Brush {
         animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing)),
         label = "p",
     )
-    val wave = sin(p * VD_TWO_PI * 4f) // ondulation, période 6 s
+    val wave = sin(p * VD_TWO_PI * 4f)
     val wave2 = sin(p * VD_TWO_PI * 3f + 1f)
     val flick = 0.6f * sin(p * VD_TWO_PI * 37f) + 0.4f * sin(p * VD_TWO_PI * 53f + 2f)
-    // Aspiration : une fois par cycle (~2,5 s), le chiffre se ternit et le dégradé se resserre vers la gauche.
     val sx = ((p - 0.80f) / 0.11f).coerceIn(0f, 1f)
     val suck = sin(sx * PI.toFloat())
     val hi = (0.97f + 0.03f * flick).coerceIn(0f, 1f)

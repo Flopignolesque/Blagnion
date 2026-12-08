@@ -19,7 +19,6 @@ android {
     }
 
     signingConfigs {
-        // Clé privée : fournie par la CI via des secrets GitHub, jamais dans le dépôt.
         val ks = System.getenv("SIGNING_KEYSTORE_PATH")
         if (ks != null) {
             create("release") {
@@ -34,7 +33,6 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Sans clé (build local), l'APK release n'est pas signé : impossible de publier par erreur un APK mal signé.
             signingConfig = signingConfigs.findByName("release")
         }
     }

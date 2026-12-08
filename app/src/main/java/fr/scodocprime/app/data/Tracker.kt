@@ -5,7 +5,6 @@ import org.json.JSONObject
 
 data class NewNote(val module: Module, val eval: Evaluation)
 
-/** Une note détectée (historique de l'onglet Nouveautés). */
 data class NoteEvent(
     val key: String,
     val semId: String,
@@ -59,10 +58,6 @@ object Tracker {
             m.evaluations.mapNotNull { e -> e.note?.value?.takeIf { isReal(it) }?.let { e.key to it } }
         }.toMap()
 
-    /**
-     * Compare le relevé à l'instantané précédent, enregistre les nouvelles notes dans l'historique
-     * et renvoie la liste (vide au tout premier passage sur un semestre).
-     */
     @Synchronized
     fun update(prefs: Prefs, semId: String, r: Releve, seenByUser: Boolean): List<NewNote> {
         val current = noteMap(r)

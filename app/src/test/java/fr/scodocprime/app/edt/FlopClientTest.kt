@@ -12,7 +12,6 @@ import kotlin.test.assertTrue
 class FlopClientTest {
     private val w48 = IsoWeek(2026, 48)
 
-    /** Faux réseau : sert les fixtures, compte les appels, peut tomber en panne. */
     private class FakeFetcher : Fetcher {
         var calls = 0
         var fail: FlopError? = null

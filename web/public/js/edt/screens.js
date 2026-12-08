@@ -1,23 +1,16 @@
-// Onglet emploi du temps, portage de ui/edt (Timetable, GroupPicker, CourseSheet, MenuCard, Search, Lister,
-// EdtSettings). Les données de flopEDT et le menu du Crous passent par le Worker web (/api/edt/…, /api/crous) :
-// le navigateur ne peut pas les lire directement. Données publiques, aucune donnée personnelle.
 import { el } from "../dom.js";
 import { actions, registry, rerender, state } from "../state.js";
 import { registerTab } from "../tabs.js";
 import * as vault from "../vault.js";
 import * as L from "./logic.js";
 
-// ---------------------------------------------------------------------------
-// Client flopEDT (FlopClient.kt) : cache mémoire 5 min, copie hors ligne des semaines et des groupes
-// ---------------------------------------------------------------------------
-
 const TTL = 5 * 60_000;
 const MAX_COPIES = 12;
 const PERSISTED = ["api/fetch/scheduledcourses/", "api/fetch/constraints/", "api/groups/structural/tree/", "api/groups/transversal/"];
-const mem = new Map(); // chemin -> { at, value }
-const stale = new Map(); // chemin -> date de la copie hors ligne utilisée
-let copies = null; // chemin -> { at, body }
-let gen = 0; // change à chaque « tout effacer » : une réponse arrivée après n'écrit plus rien
+const mem = new Map();
+const stale = new Map();
+let copies = null;
+let gen = 0;
 
 class FlopError extends Error {
   constructor(network) {
@@ -105,7 +98,6 @@ export const client = {
     }
   },
   icsLinks: (d) => cached(`ics/${d}/`, L.parseIcsLinks),
-  /** Menu du Resto U' ; vide en cas de souci (la carte est un bonus). */
   async crousMenu() {
     const hit = mem.get("crous");
     if (hit && Date.now() - hit.at < TTL) return hit.value;
@@ -120,10 +112,6 @@ export const client = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Réglages (Prefs.kt) : gardés dans le coffre chiffré de l'appareil, effacés avec tout le reste
-// ---------------------------------------------------------------------------
-
 export const prefs = { dept: null, group: null, compact: false, showMenu: true };
 let prefsReady = null;
 const loadPrefs = () =>
@@ -132,10 +120,6 @@ const loadPrefs = () =>
     .then((p) => p && Object.assign(prefs, p))
     .catch(() => {}));
 const savePrefs = () => vault.savePref("edt", { ...prefs }).catch(() => {});
-
-// ---------------------------------------------------------------------------
-// Petits morceaux d'interface
-// ---------------------------------------------------------------------------
 
 const isDark = () => document.documentElement.classList.contains("mode-dark");
 const PAL = {
@@ -158,7 +142,6 @@ function errorState(onRetry) {
   return stateBox(el("strong", { text: "Impossible de joindre flopEDT" }), el("p", { class: "meta", text: "Vérifie ta connexion, puis réessaie." }), btn("btn small", "Réessayer", onRetry));
 }
 
-/** Glissement horizontal (60 px) : -1 vers la droite (précédent), +1 vers la gauche (suivant). */
 function swipe(node, onSwipe) {
   let x0 = null;
   let y0 = 0;
@@ -209,7 +192,6 @@ function courseCard(c, { showGroups, state: st, compact = false, showTime = fals
 }
 
 const MAIN = /traditionnel|plat/i;
-/** Menu du Resto U' (plats principaux ; entrées et desserts dépliables). */
 function menuCard(day, ui) {
   const open = ui.menuOpen === day.date;
   return el(
@@ -237,7 +219,6 @@ function menuCard(day, ui) {
   );
 }
 
-/** Fiche d'un cours ; prof, salle, groupe et module ouvrent leur emploi du temps. */
 function courseSheet(c, tutors, { onClose, onTimetable, onLister }) {
   const rooms = c.room ? c.room.split("+") : [];
   const line = (label, ...content) => el("div", { class: "sheet-line" }, el("span", { class: "sheet-label", text: label }), el("span", { class: "sheet-val" }, ...content));
@@ -266,10 +247,6 @@ function courseSheet(c, tutors, { onClose, onTimetable, onLister }) {
   );
   return sheet;
 }
-
-// ---------------------------------------------------------------------------
-// Un emploi du temps affiché (EdtViewModel.kt)
-// ---------------------------------------------------------------------------
 
 class Timetable {
   constructor() {
@@ -352,7 +329,6 @@ class Timetable {
     rerender();
   }
 
-  /** Glissement d'un jour ; au bord de la semaine, on passe à la semaine voisine. */
   swipeDay(step) {
     const days = this.days;
     const i = days.indexOf(this.day) + step;
@@ -394,7 +370,6 @@ class Timetable {
     this.load(this.week, false);
   }
 
-  /** Au retour sur l'onglet : recharge en douce si les données ont plus de 5 min. */
   refreshIfOld() {
     if (!this.dept) return;
     if (this.meta.status === "error") this.loadMeta();
@@ -404,7 +379,6 @@ class Timetable {
   }
 }
 
-/** Écran d'un emploi du temps (barre du haut + jour ou semaine + fiche cours). */
 function timetableView(tt, { onChangeTarget, onOpenTimetable, onOpenLister }) {
   const target = tt.target;
   const now = new Date();
@@ -581,10 +555,6 @@ function weekGrid(week, days, courses, now, onOpen) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Choix du groupe (GroupPicker.kt)
-// ---------------------------------------------------------------------------
-
 function newPicker(initialDept) {
   const p = { depts: null, dept: initialDept, index: null, failed: false, promo: null, path: [], seq: 0 };
   client.departments().then((d) => {
@@ -663,7 +633,6 @@ function pickerView(p, { onPick, onCancel }) {
     return pickerView(p, { onPick, onCancel });
   }
   out.push(level(root.label));
-  // Un niveau de puces par profondeur, jusqu'au dernier groupe choisi
   let cur = idx.nodes.get(root.root);
   let depth = 0;
   while (cur && cur.children.length) {
@@ -705,10 +674,6 @@ function pickerView(p, { onPick, onCancel }) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Onglet EDT (EdtScreens.kt) et vues empilées
-// ---------------------------------------------------------------------------
-
 const own = { tt: new Timetable(), picker: null, picking: null, seenAt: 0 };
 
 function edtTab() {
@@ -721,7 +686,6 @@ function edtTab() {
   }
   const hasSaved = !!(prefs.dept && prefs.group);
   if (own.picking == null) own.picking = !hasSaved;
-  // Groupe enregistré disparu de l'arbre flopEDT (nouvelle année…) : on redemande.
   const idx = own.tt.meta.index;
   if (!own.picking && idx && own.tt.target?.id === prefs.group && L.savedGroupOrNull(idx, prefs.group) == null) own.picking = true;
 
@@ -785,10 +749,6 @@ function timetableScreen(v) {
     }),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Recherche (Search.kt)
-// ---------------------------------------------------------------------------
 
 const KINDS = [
   { k: "tutor", label: "Profs", placeholder: "Nom ou initiales du prof" },
@@ -858,7 +818,6 @@ function searchScreen(v) {
     on: {
       input: (e) => {
         s.q = e.target.value;
-        // Pas de re-rendu complet pendant la frappe (le champ garderait mal le focus) : on refait la liste seule.
         const ws = L.foldSearch(s.q).split(/\s+/).filter(Boolean);
         const rs = (s.items || []).filter((i) => ws.every((w) => i.hay.includes(w))).slice(0, 60);
         list.replaceChildren(
@@ -914,10 +873,6 @@ function reloadSearch(s) {
     .catch(() => seq === s.seq && (s.failed = true))
     .finally(rerender);
 }
-
-// ---------------------------------------------------------------------------
-// Prochains cours (Lister.kt)
-// ---------------------------------------------------------------------------
 
 const LISTER_WEEKS = 4;
 
@@ -1002,10 +957,6 @@ function listerScreen(v) {
       : null,
   );
 }
-
-// ---------------------------------------------------------------------------
-// Réglages (EdtSettings.kt)
-// ---------------------------------------------------------------------------
 
 const settingsUi = { key: null, label: null, ics: null, icsLoaded: false, copied: false };
 
@@ -1095,18 +1046,12 @@ function edtSettings() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Branchements
-// ---------------------------------------------------------------------------
-
 registerTab({ id: "edt", screen: edtTab });
 registry.views.edtTimetable = timetableScreen;
 registry.views.edtLister = listerScreen;
 registry.views.edtSearch = searchScreen;
 registry.settings.push(edtSettings);
 
-// Heure courante : l'emploi du temps se redessine toutes les 30 s (cours en cours, trait de l'heure)
-// seulement s'il est affiché et que personne n'est en train d'écrire.
 setInterval(() => {
   const top = state.stack[state.stack.length - 1];
   const onEdt = top ? /^edt/.test(top.type) : state.tab === "edt";
@@ -1114,14 +1059,13 @@ setInterval(() => {
   if (onEdt && !typing && !document.hidden) rerender();
 }, 30_000);
 
-// « Tout effacer » : on oublie aussi le groupe, les réglages et les copies gardées en mémoire.
 const prevWipe = actions.beforeWipe;
 actions.beforeWipe = async () => {
   gen++;
   Object.assign(prefs, { dept: null, group: null, compact: false, showMenu: true });
   mem.clear();
   stale.clear();
-  copies = {}; // pas de relecture : la base vient d'être supprimée
+  copies = {};
   own.tt = new Timetable();
   own.picker = null;
   own.picking = null;

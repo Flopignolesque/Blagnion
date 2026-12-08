@@ -1,4 +1,3 @@
-// Test navigateur (Chromium préinstallé, profil iPhone) : parcours complet + attaques XSS via le relevé.
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -97,7 +96,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     );
     ok(extractable === false, "clé de l'appareil non exportable");
 
-    // Étape 2 : détail d'un module, UE + simulateur, absences, bouton retour.
     await page.waitForFunction(() => !document.querySelector(".status .spin"), null, { timeout: 20000 });
     ok(JSON.stringify(await page.$$eval(".tabs .tab", (n) => n.map((x) => x.textContent.trim()))) === JSON.stringify(["Accueil", "Notes", "EDT", "Mails", "Plus"]), "barre du bas : Accueil, Notes, EDT, Mails, Plus");
     await page.click("[data-tab=notes]");
@@ -151,11 +149,8 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.click("[data-tab=accueil]");
     ok((await page.evaluate(() => window.__xss)) === undefined && (await page.locator("img, script:not([src])").count()) === 0, "écrans de détail : toujours aucun script injecté");
 
-    // Le mode en ligne n'existe plus sur le site.
     ok((await page.locator("[data-tab=online]").count()) === 0, "pas d'onglet « En ligne »");
 
-    // Emploi du temps : flopEDT et le Crous sont simulés au niveau du navigateur (le relais du Worker a ses
-    // propres tests). La même semaine de cours est servie pour la semaine affichée, rien pour les autres.
     {
       const L = await import("../public/js/edt/logic.js");
       const FX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures/edt");
@@ -194,7 +189,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       ok(/BUT1 · 1A/.test(await page.textContent(".edt-title")), "EDT : groupe choisi affiché en titre");
       ok((await page.textContent(".edt-week-label")) === L.formatWeekLabel(shown), "EDT : semaine affichée");
       ok((await page.locator(".edt-day").count()) >= 5, "EDT : bandeau des jours");
-      // Un jour avec cours, puis la fiche du premier
       const busy = page.locator(".edt-day:has(.d-dot.on)").first();
       await busy.click();
       await page.waitForSelector(".edt-dayview .edt-course");
@@ -215,7 +209,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       ok((await page.evaluate(() => window.__xss)) === undefined && (await page.locator("img").count()) === 0, "EDT : un nom de module piégé reste du texte");
       if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "edt-jour.png"), fullPage: true });
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "EDT : pas de défilement horizontal");
-      // Semaine suivante (vide), puis retour
       await page.click(".edt-week-row [data-k=next]");
       await page.waitForSelector("text=Pas de cours cette semaine");
       ok((await page.textContent(".edt-week-label")) === L.formatWeekLabel(L.addWeeks(shown, 1)), "EDT : semaine suivante");
@@ -223,14 +216,12 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       await page.waitForSelector(".edt-course");
       const nx = L.addWeeks(shown, 1);
       ok(edtHits.some((h) => h.includes(`week=${nx.week}&year=${nx.year}`)), "EDT : la semaine suivante est demandée au relais");
-      // Fiche d'un cours -> emploi du temps de la salle
       await page.locator(".edt-course").first().click();
       await page.locator(".edt-sheet .sheet-line:has-text('Salle') .edt-link").first().click();
       await page.waitForSelector(".edt-title:has-text('Salle')");
       ok((await page.locator(".edt-lister-btn").count()) === 1, "EDT : emploi du temps d'une salle, avec « Lister les prochains cours »");
       await page.click(".back");
       await page.waitForSelector(".edt-title");
-      // Semaine compacte (réglage), puis retour au mode jour
       await page.click("[data-tab=plus]");
       await page.click(".plus-entry[data-k=settings]");
       await page.locator(".edt-toggle:has-text('Semaine compacte') input").check();
@@ -242,7 +233,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       await page.click("[data-tab=plus]");
       await page.click(".plus-entry[data-k=settings]");
       await page.locator(".edt-toggle:has-text('Semaine compacte') input").uncheck();
-      // Recherche
       await page.click("[data-tab=edt]");
       await page.click(".edt-search-btn");
       await page.waitForSelector(".edt-results .row");
@@ -253,7 +243,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       await page.unroute("**/api/crous");
     }
 
-    // Thèmes : les 10 de l'appli, tous disponibles.
     await page.click("[data-tab=plus]");
     await page.click(".plus-entry[data-k=settings]");
     await page.click(".theme-open");
@@ -270,7 +259,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     ok((await page.locator(".seg-btn[data-k=light][aria-checked=true]").count()) === 1, "mode Clair choisi");
     await page.click("[data-tab=accueil]");
 
-    // Rechargement : reconnexion automatique avec le blob scellé, sans retaper le mot de passe.
     const nPosts = fake.state.log.filter((l) => l.method === "POST").length;
     await page.reload();
     await page.waitForSelector(".status:not(.is-off) .btn", { timeout: 20000 });
@@ -278,7 +266,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     ok(fake.state.log.filter((l) => l.method === "POST").length > nPosts, "au rechargement : notes actualisées sans retaper le mot de passe");
     ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toUpperCase())) === "#FFC94A", "thème équipé gardé après rechargement");
 
-    // Nouveautés : une note qui tombe entre deux actualisations entre dans l'historique.
     fake.state.extraNote = true;
     await page.click(".status .btn");
     await page.waitForFunction(() => /À jour/.test(document.querySelector(".status")?.textContent || ""), null, { timeout: 20000 });
@@ -293,7 +280,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.goBack();
     await page.waitForSelector(".news-row");
     ok((await page.locator(".news-row.is-unread").count()) === 0, "Nouveautés : ouverte, la note est marquée lue");
-    // Changer de semestre n'est pas une « nouvelle note » : l'historique ne se remplit pas des notes de l'autre semestre.
     const newsBefore = await page.locator(".news-row").count();
     await page.click("[data-tab=accueil]");
     await page.selectOption(".sem select", "1100");
@@ -333,7 +319,6 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     ok(csp.length === 0 && violations.length === 0, "aucune violation de CSP pendant le parcours" + (csp.length ? " : " + csp.join(", ") : ""));
     ok(pageErrors.length === 0, "aucune erreur JavaScript" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 
-    // Le service worker doit pouvoir s'enregistrer malgré Trusted Types.
     const ctx2 = await browser.newContext({ ...devices["iPhone 13"] });
     const p2 = await ctx2.newPage();
     await p2.goto(BASE + "/");

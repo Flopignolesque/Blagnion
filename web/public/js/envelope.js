@@ -1,7 +1,3 @@
-// Enveloppe chiffrée pour le Worker auth : ECDH P-256 (clé éphémère) → HKDF-SHA256 → AES-256-GCM.
-// Utilisé par le navigateur ET par les tests Node (WebCrypto uniquement, aucune dépendance).
-// Le contenu porte un horodatage et un nonce à usage unique : le serveur refuse tout rejeu (fenêtre de 2 min).
-
 const te = new TextEncoder();
 
 export function b64uEnc(bytes) {
@@ -28,12 +24,6 @@ function rand(n) {
   return a;
 }
 
-/**
- * Chiffre `payload` pour le serveur.
- * @param serverKey { kid, jwk: { kty, crv, x, y } } — servie par /api/notes/pubkey
- * @param purpose "login" | "refresh" | …  (lié dans l'AAD : une enveloppe de connexion ne sert pas ailleurs)
- * @param pub identifiant public de la session (lié dans l'AAD : une enveloppe volée ne sert pas dans une autre session)
- */
 export async function sealForServer(serverKey, purpose, pub, payload, now = Date.now()) {
   const srv = await crypto.subtle.importKey(
     "jwk",

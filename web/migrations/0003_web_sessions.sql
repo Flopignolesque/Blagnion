@@ -1,6 +1,3 @@
--- Sessions du site web (cookie __Host-sid). Seule l'empreinte SHA-256 du cookie est stockée.
--- pub_id : identifiant public de la session, lié aux enveloppes chiffrées et aux blobs scellés.
--- user_id : compte du mode en ligne lié à cette session (NULL = notes seulement).
 CREATE TABLE IF NOT EXISTS web_sessions (
   id_hash TEXT PRIMARY KEY,
   pub_id TEXT NOT NULL UNIQUE,

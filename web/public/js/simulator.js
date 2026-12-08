@@ -1,11 +1,6 @@
-// Simulateur de moyennes (page dédiée), portage de ui/SimulatorScreen.kt : même mise en page, mêmes textes.
 import { el, mount } from "./dom.js";
 import { compute, hasNote, pending as pendingOf, scenario, solve, weights } from "./sim.js";
 import { actions, fmt, fmtDate, grade, num, state } from "./state.js";
-
-// ---------------------------------------------------------------------------
-// Textes (purs, testés)
-// ---------------------------------------------------------------------------
 
 export const signed = (d) => (d >= 0 ? "+" : "−") + fmt(Math.abs(d));
 
@@ -29,7 +24,6 @@ export function needText(need) {
   return need.note != null ? `❌ Impossible : il faudrait ${fmt(need.note)}/20` : "❌ Impossible avec les évals qui restent";
 }
 
-/** Le relevé ne suffit pas à retrouver la moyenne de ScoDoc (notes pas encore publiées…) : l'effet simulé est une estimation. */
 export function partialData(r, focus) {
   const official = focus ? num(((r.ues || []).find((u) => u.code === focus) || {}).moyenne?.value) : num(r.moyenne && r.moyenne.value);
   const own = compute(r, {}, { calibrate: false });
@@ -37,15 +31,11 @@ export function partialData(r, focus) {
   return official != null && ownBase != null && Math.abs(official - ownBase) > 0.05;
 }
 
-// ---------------------------------------------------------------------------
-// Écran
-// ---------------------------------------------------------------------------
-
 const half = (v) => Math.round(v * 2) / 2;
 const ueColor = (v) => (v == null ? "none" : v >= 10 ? "ok" : v >= 8 ? "warn" : "low");
 const realNote = (e) => (hasNote(e) ? num(e.note.value) : null);
 
-let target = null; // objectif de moyenne générale, gardé le temps de la visite
+let target = null;
 
 function notesOf() {
   if (!state.simNotes) state.simNotes = {};
@@ -59,7 +49,6 @@ function slider(value, label, onInput, cls = "") {
   });
 }
 
-/** Carte d'une éval avec son curseur. realValue : note reçue (section « Et si j'avais eu… »). */
 function evalCard(m, e, realValue, onChange) {
   const notes = notesOf();
   const val = el("span", { class: "sim-val" });
@@ -133,7 +122,6 @@ export function simulatorScreen(v = {}) {
     if (resetReal) resetReal.hidden = changed === 0;
   };
 
-  // Évals restantes de la vue (toutes, ou celles qui comptent dans l'UE choisie).
   const w0 = weights(r, notes);
   const shown = pend.filter((p) => !f || ((w0[p.eval.key] && w0[p.eval.key].ues[f]) ?? 0) > 1e-9);
   const pendCards = shown.map((p) => {
@@ -142,7 +130,6 @@ export function simulatorScreen(v = {}) {
     return card;
   });
 
-  // « Et si j'avais eu… » : notes déjà reçues, modifiables.
   const focusUe = f ? (r.ues || []).find((u) => u.code === f) : null;
   const gradedList = (r.modules || [])
     .filter((m) => !focusUe || (focusUe.modules || []).some((x) => x.code === m.code && (x.coef || 0) > 0))
@@ -298,7 +285,7 @@ function renderGoals(node, r, notes, pend, sim, f, update) {
   const n = pend.length;
   if (!n) return mount(node, el("p", { text: "Plus aucune éval à venir : rien à viser." }));
   const fillAll = (x) => {
-    const v = Math.min(20, Math.max(0, Math.ceil(x * 2) / 2)); // demi-point supérieur : l'objectif est bien atteint
+    const v = Math.min(20, Math.max(0, Math.ceil(x * 2) / 2));
     for (const p of pend) notes[p.eval.key] = v;
     actions.rerender();
   };
@@ -322,7 +309,6 @@ function renderGoals(node, r, notes, pend, sim, f, update) {
   );
 }
 
-/** Bouton d'accès au simulateur (accueil, onglet Notes, détail d'une UE). */
 export function simulatorButton(ue = null, title = "🧮 Simulateur", subtitle = "Ce qu'il te faut pour valider, et l'effet de chaque éval") {
   return el(
     "button",

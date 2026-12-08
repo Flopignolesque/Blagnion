@@ -9,11 +9,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/**
- * Messagerie Partage (Zimbra) par son API REST, avec la session CAS de l'appli.
- * Si la session webmail a expiré, on rouvre le webmail : le CAS reconnaît son cookie,
- * ou on se reconnecte avec les identifiants enregistrés (jamais vers un nouvel hôte CAS).
- */
 class PartageClient(context: Context, base: String, creds: Credentials?) {
     private val appContext = context.applicationContext
     private val base = base.trimEnd('/')
@@ -23,7 +18,6 @@ class PartageClient(context: Context, base: String, creds: Credentials?) {
         parseInbox(inboxJson(limit))
     }
 
-    /** JSON brut de la boîte (mis en cache par l'appelant). */
     suspend fun inboxJson(limit: Int = 50): String = withContext(Dispatchers.IO) {
         authed("$base/home/~/inbox?fmt=json&limit=$limit") { isJson(it) }.body
     }

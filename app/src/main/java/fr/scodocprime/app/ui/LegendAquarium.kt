@@ -49,11 +49,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-// =====================================================================
-// Thème Légendaire « Aquarium » : récif vivant, poissons qui fuient le doigt,
-// nourriture au tap, cartes en verre d'eau, moyenne dans une bulle.
-// =====================================================================
-
 private const val AQ_PI = 3.1415927f
 private const val AQ_TAU = 6.2831855f
 
@@ -63,26 +58,16 @@ private val AQ_WHITE = Color(0xFFF2FCFF)
 
 private fun aqLerp(a: Float, b: Float, f: Float) = a + (b - a) * f
 
-// ---------------------------------------------------------------------
-// Décor plein écran
-// ---------------------------------------------------------------------
-
-/** Espèces de poissons : dos, flanc, ventre, nageoires, rayures blanches, flanc bicolore (gramma). */
 private class AquaSpecies(
     val top: Color, val body: Color, val belly: Color, val fin: Color,
     val stripes: Boolean, val bicolor: Color? = null,
 )
 
 private val AQ_SPECIES = arrayOf(
-    // Poisson-clown
     AquaSpecies(Color(0xFFE0560A), Color(0xFFFF7A1F), Color(0xFFFFB066), Color(0xFFFF8E3C), stripes = true),
-    // Chirurgien bleu (queue jaune)
     AquaSpecies(Color(0xFF1A3FA8), Color(0xFF2D7DF6), Color(0xFF6FB6FF), Color(0xFFFFD23F), stripes = false),
-    // Chirurgien jaune
     AquaSpecies(Color(0xFFF2B705), Color(0xFFFFD84A), Color(0xFFFFF0A0), Color(0xFFFFE27A), stripes = false),
-    // Gramma royal (violet → jaune)
     AquaSpecies(Color(0xFF7A2FD0), Color(0xFFB05CFF), Color(0xFFD9A6FF), Color(0xFFFFB347), stripes = false, bicolor = Color(0xFFFFC23D)),
-    // Néon
     AquaSpecies(Color(0xFF1FA3B0), Color(0xFF5CE1E6), Color(0xFFD8FFFF), Color(0xFF8FF3F7), stripes = false),
 )
 
@@ -93,7 +78,6 @@ private class AquaSim(val d: Float) {
     var t = 0f
     private var inited = false
 
-    // --- Poissons ---
     val nF = 8
     val fx = FloatArray(nF); val fy = FloatArray(nF)
     val fvx = FloatArray(nF); val fvy = FloatArray(nF)
@@ -108,14 +92,12 @@ private class AquaSim(val d: Float) {
     val tailPath = Path()
     val finPath = Path()
 
-    // --- Nourriture ---
     val nG = 36
     val gx = FloatArray(nG); val gy = FloatArray(nG)
     val gvx = FloatArray(nG); val gvy = FloatArray(nG)
     val gAge = FloatArray(nG); val gPh = FloatArray(nG)
     val gAlive = BooleanArray(nG)
 
-    // --- Bulles ---
     val nB = 80
     val bx = FloatArray(nB); val by = FloatArray(nB)
     val bvx = FloatArray(nB); val br = FloatArray(nB)
@@ -123,18 +105,16 @@ private class AquaSim(val d: Float) {
     val bAlive = BooleanArray(nB)
     private var emitAcc = 0f
 
-    // --- Doigt / tap ---
     var lastTapId = 0L
     var fingerX = 0f
     var fingerY = 0f
     var fingerDown = false
-    var fingerAmt = 0f // influence lissée du doigt (algues)
+    var fingerAmt = 0f
     var tilt = 0f
     var tapX = 0f
     var tapY = 0f
     var tapAge = 99f
 
-    // --- Décor statique (recalculé quand la taille change) ---
     private var preparedW = -1f
     private var preparedH = -1f
     var bgBrush: Brush = Brush.verticalGradient(listOf(Color(0xFF0A5A86), Color(0xFF00121F)))
@@ -157,7 +137,6 @@ private class AquaSim(val d: Float) {
     fun sandTop(x: Float): Float =
         h * 0.885f + sin(x / max(w, 1f) * AQ_PI * 3f) * h * 0.012f + sin(x / max(w, 1f) * AQ_PI * 7f + 1f) * h * 0.006f
 
-    /** Corail branchu en coordonnées dp (y vers le haut négatif) : segments x1,y1,x2,y2,largeur,profondeur. */
     private fun genCoral(seed: Int): FloatArray {
         val r = Random(seed * 7919)
         val out = ArrayList<Float>()
@@ -191,7 +170,6 @@ private class AquaSim(val d: Float) {
             listOf(Color.Transparent, Color(0x00000000), Color(0x66000A14)),
             center = Offset(w / 2f, h * 0.42f), radius = max(w, h) * 0.75f,
         )
-        // Sable
         sandPath.reset()
         sandPath.moveTo(0f, h)
         val steps = 40
@@ -209,7 +187,6 @@ private class AquaSim(val d: Float) {
             sandDots[i * 3 + 1] = top + 4f * d + r.nextFloat() * (h - top - 4f * d)
             sandDots[i * 3 + 2] = (0.6f + r.nextFloat() * 1.2f) * d
         }
-        // Rochers
         val rockXs = floatArrayOf(0.08f, 0.70f, 0.95f)
         val rockRx = floatArrayOf(46f, 34f, 40f)
         val rockRy = floatArrayOf(30f, 22f, 34f)
@@ -232,7 +209,6 @@ private class AquaSim(val d: Float) {
                 startY = cy - rockRy[k] * d, endY = cy + rockRy[k] * d * 0.4f,
             )
         }
-        // Étoile de mer
         starPath.reset()
         val sx = w * 0.52f
         val sy = sandTop(sx) + 14f * d
@@ -301,7 +277,6 @@ private class AquaSim(val d: Float) {
             fTail[i] = rnd.nextFloat() * AQ_TAU
             buildFish(i)
         }
-        // Quelques bulles déjà en route
         for (k in 0 until 18) spawnBubble(rnd.nextFloat() * w, rnd.nextFloat() * h * 0.9f, (1.5f + rnd.nextFloat() * 4f) * d, 0f)
     }
 
@@ -362,7 +337,6 @@ private class AquaSim(val d: Float) {
         fingerAmt += ((if (down) 1f else 0f) - fingerAmt) * min(1f, dt * 5f)
         tapAge += dt
 
-        // --- Nourriture ---
         for (k in 0 until nG) {
             if (!gAlive[k]) continue
             gAge[k] += dt
@@ -376,13 +350,11 @@ private class AquaSim(val d: Float) {
             if (gAge[k] > 16f) gAlive[k] = false
         }
 
-        // --- Poissons ---
         val fleeR = 140f * d
         for (i in 0 until nF) {
             val l = fLen[i]
             val sizeN = ((l / d) - 34f) / 28f
             val cruise = (34f + 26f * (1f - sizeN)) * d
-            // Errance douce
             fWander[i] += (rnd.nextFloat() - 0.5f) * 5f * dt
             var a = fWander[i]
             val m = 30f * d
@@ -394,7 +366,6 @@ private class AquaSim(val d: Float) {
             var dy = sin(a) * 0.45f * cruise
             var hunting = false
 
-            // Nourriture : on converge vers le grain le plus proche
             var best = -1
             var bestD = Float.MAX_VALUE
             for (k in 0 until nG) {
@@ -420,7 +391,6 @@ private class AquaSim(val d: Float) {
                 }
             }
 
-            // Fuite devant le doigt
             if (down) {
                 val ex = fx[i] - px
                 val ey = fy[i] - py
@@ -436,7 +406,6 @@ private class AquaSim(val d: Float) {
                 }
             }
 
-            // Séparation entre poissons
             for (j in 0 until nF) {
                 if (j == i) continue
                 val ex = fx[i] - fx[j]
@@ -452,7 +421,6 @@ private class AquaSim(val d: Float) {
             }
             dx += tiltX * 24f * d
 
-            // Pilotage (steering)
             val rate = 2.0f + fPanic[i] * 7f + (if (hunting) 1.5f else 0f)
             val f = min(1f, rate * dt)
             fvx[i] += (dx - fvx[i]) * f
@@ -462,7 +430,6 @@ private class AquaSim(val d: Float) {
             if (sp > maxSp) { fvx[i] *= maxSp / sp; fvy[i] *= maxSp / sp }
             fx[i] += fvx[i] * dt
             fy[i] += fvy[i] * dt
-            // Murs durs
             if (fx[i] < -l * 0.3f) { fx[i] = -l * 0.3f; fvx[i] = abs(fvx[i]) }
             if (fx[i] > w + l * 0.3f) { fx[i] = w + l * 0.3f; fvx[i] = -abs(fvx[i]) }
             val yMin = h * 0.05f
@@ -476,14 +443,12 @@ private class AquaSim(val d: Float) {
             val spd = sqrt(fvx[i] * fvx[i] + fvy[i] * fvy[i])
             fTail[i] += dt * (5f + spd / l * 5f + fPanic[i] * 14f)
             if (fTail[i] > 1000f) fTail[i] -= AQ_TAU * 150f
-            // Demi-tour progressif (aplatissement = rotation 3D)
             val target = if (fvx[i] > 6f * d) 1f else if (fvx[i] < -6f * d) -1f else fTurn[i].let { if (it >= 0f) 1f else -1f }
             fTurn[i] += (target - fTurn[i]) * min(1f, dt * (5f + fPanic[i] * 8f))
             val ang = atan2(fvy[i], abs(fvx[i]) + 1f) * 57.29578f
             fAng[i] += (ang.coerceIn(-40f, 40f) - fAng[i]) * min(1f, dt * 6f)
         }
 
-        // --- Bulles ---
         emitAcc += dt * 3.5f
         while (emitAcc >= 1f) {
             emitAcc -= 1f
@@ -505,8 +470,6 @@ private class AquaSim(val d: Float) {
             if (by[k] < -br[k] * 2f) bAlive[k] = false
         }
     }
-
-    // ---------------- Dessin ----------------
 
     fun DrawScope.drawAquarium() {
         if (w <= 0f || h <= 0f) return
@@ -557,7 +520,6 @@ private class AquaSim(val d: Float) {
         }
     }
 
-    /** Lignes lumineuses entrecroisées qui ondulent : effet de caustiques. */
     private fun DrawScope.drawCaustics(top: Float, bottom: Float, rows: Int, alpha: Float, amp: Float) {
         val segs = 28
         val stroke = Stroke(width = 1.4f * d, cap = StrokeCap.Round)
@@ -609,7 +571,6 @@ private class AquaSim(val d: Float) {
         var py = baseY
         val c1 = Color(0xFF1F6B45)
         val c2 = Color(0xFF6BDB8F)
-        // Le doigt écarte les algues
         var push = 0f
         if (fingerAmt > 0.01f) {
             val dx = baseX - fingerX
@@ -665,7 +626,6 @@ private class AquaSim(val d: Float) {
             scale(sx * chomp, chomp, Offset.Zero)
             rotate(fAng[i], Offset.Zero)
         }) {
-            // Queue qui bat
             val bxT = -0.29f * l
             val cs = cos(swing)
             val sn = sin(swing)
@@ -680,7 +640,6 @@ private class AquaSim(val d: Float) {
             drawPath(tailPath, sp.fin, alpha = 0.92f)
             drawPath(fDorsal[i], sp.fin, alpha = 0.85f)
             drawPath(fVentral[i], sp.fin, alpha = 0.8f)
-            // Corps
             drawPath(fBody[i], brush)
             if (sp.stripes) {
                 clipPath(fBody[i]) {
@@ -690,9 +649,7 @@ private class AquaSim(val d: Float) {
                     drawRect(Color.White, topLeft = Offset(-0.11f * l, -0.4f * l), size = Size(0.08f * l, 0.8f * l), alpha = 0.95f)
                 }
             }
-            // Reflet sur le dos
             drawOval(Color.White, topLeft = Offset(-0.05f * l, -0.2f * l), size = Size(0.4f * l, 0.07f * l), alpha = 0.18f)
-            // Nageoire pectorale qui bat
             val flap = sin(fTail[i] * 1.3f + 1f)
             finPath.reset()
             finPath.moveTo(0.16f * l, 0.03f * l)
@@ -700,7 +657,6 @@ private class AquaSim(val d: Float) {
             finPath.lineTo(-0.02f * l, (0.13f + 0.05f * flap) * l)
             finPath.close()
             drawPath(finPath, sp.fin, alpha = 0.75f)
-            // Œil
             val eye = Offset(0.31f * l, -0.06f * l)
             drawCircle(Color.White, radius = 0.075f * l, center = eye)
             drawCircle(Color(0xFF0B0B14), radius = 0.046f * l, center = Offset(eye.x + 0.012f * l, eye.y))
@@ -709,7 +665,6 @@ private class AquaSim(val d: Float) {
     }
 }
 
-/** Décor plein écran du thème Aquarium : récif, rayons de lumière, poissons vivants, nourriture au tap. */
 @Composable
 fun AquariumDecor() {
     val d = LocalDensity.current.density
@@ -739,15 +694,11 @@ fun AquariumDecor() {
         }
     }
     Canvas(Modifier.fillMaxSize()) {
-        frame.longValue // lu ici : redessin à chaque frame sans recomposition
+        frame.longValue
         sim.ensureSize(size.width, size.height)
         with(sim) { drawAquarium() }
     }
 }
-
-// ---------------------------------------------------------------------
-// Cartes : verre d'eau (caustiques légères + onde au tap)
-// ---------------------------------------------------------------------
 
 private class AquaCardFx(var seen: Long) {
     var bounds: Rect? = null
@@ -772,7 +723,6 @@ private class AquaCardFx(var seen: Long) {
     }
 }
 
-/** Effet appliqué à chaque carte du thème Aquarium. */
 @Composable
 fun aquariumCardModifier(): Modifier {
     val touch = LocalTouch.current
@@ -791,7 +741,6 @@ fun aquariumCardModifier(): Modifier {
             val p = ph.value
             val a = p * AQ_TAU
             fx.prepare(size, 26f * d)
-            // Nouveau tap dans la carte ?
             val last = touch.taps.lastOrNull()
             if (last != null && last.id != fx.seen) {
                 fx.seen = last.id
@@ -803,7 +752,6 @@ fun aquariumCardModifier(): Modifier {
                 }
             }
             clipPath(fx.clip) {
-                // Reflets de caustiques qui dérivent
                 val segs = 20
                 for (r in 0 until 3) {
                     val y0 = size.height * (0.2f + r * 0.32f) + sin(a + r * 2f) * size.height * 0.08f
@@ -815,13 +763,11 @@ fun aquariumCardModifier(): Modifier {
                     }
                     drawPath(fx.wave, Color.White, alpha = 0.045f + 0.025f * sin(a * 4f + r * 2.2f), style = Stroke(1.6f * d, cap = StrokeCap.Round))
                 }
-                // Reflet qui passe en diagonale
                 val sheen = fx.sheen
                 if (sheen != null) {
                     val dx = (p * 2.4f - 1.2f) * size.width
                     translate(left = dx) { drawRect(sheen, topLeft = Offset(-size.width, 0f), size = Size(size.width * 3f, size.height)) }
                 }
-                // Onde au tap
                 if (fx.rt > 0L) {
                     val age = (SystemClock.uptimeMillis() - fx.rt) / 1000f
                     if (age in 0f..1.4f) {
@@ -842,10 +788,6 @@ fun aquariumCardModifier(): Modifier {
             }
         }
 }
-
-// ---------------------------------------------------------------------
-// En-tête : la moyenne dans une grosse bulle qui respire
-// ---------------------------------------------------------------------
 
 private class AquaHeaderFx {
     var bounds: Rect? = null
@@ -873,7 +815,6 @@ private class AquaHeaderFx {
     }
 }
 
-/** Décor derrière l'en-tête de l'accueil (thème Aquarium). */
 @Composable
 fun AquariumHeaderBackdrop(r: Releve, modifier: Modifier) {
     val d = LocalDensity.current.density
@@ -923,10 +864,8 @@ fun AquariumHeaderBackdrop(r: Releve, modifier: Modifier) {
                 center = c,
             )
         }
-        // Halo teinté par la moyenne
         fx.glow?.let { drawCircle(it, radius = rad * 1.6f, center = Offset(cx, cy)) }
 
-        // Petites bulles qui remontent autour
         for (i in 0 until 16) {
             val spanL = max(0f, cx - rad * 1.5f)
             val spanR = min(w, cx + rad * 2.4f)
@@ -941,7 +880,6 @@ fun AquariumHeaderBackdrop(r: Releve, modifier: Modifier) {
             drawCircle(Color.White, radius = rr * 0.3f, center = Offset(x - rr * 0.35f, y - rr * 0.35f), alpha = 0.7f * fade)
         }
 
-        // Grosse bulle déformée qui respire
         val breathe = 1f + 0.035f * sin(t * 1.3f)
         val jig = fx.jig * fx.jig
         val n = 72
@@ -961,7 +899,6 @@ fun AquariumHeaderBackdrop(r: Releve, modifier: Modifier) {
         withTransform({ scale(0.95f, 0.95f, Offset(cx, cy)) }) {
             drawPath(fx.bubble, Color.White, alpha = 0.12f, style = Stroke(1f * d))
         }
-        // Reflets spéculaires
         val rb = rad * breathe
         drawArc(
             Color.White, startAngle = 198f, sweepAngle = 52f, useCenter = false,
@@ -979,10 +916,6 @@ fun AquariumHeaderBackdrop(r: Releve, modifier: Modifier) {
     }
 }
 
-// ---------------------------------------------------------------------
-// Remplissage du gros chiffre : aqua → blanc → corail qui ondule
-// ---------------------------------------------------------------------
-
 @Composable
 fun aquariumMoyenneBrush(): Brush {
     val d = LocalDensity.current.density
@@ -992,7 +925,6 @@ fun aquariumMoyenneBrush(): Brush {
         animationSpec = infiniteRepeatable(tween(6000, easing = LinearEasing)),
         label = "aquaMoyPh",
     )
-    // ~20 mises à jour par seconde : évite de recomposer l'en-tête à chaque frame.
     val step by remember { derivedStateOf { (ph.value * 120f).toInt() % 120 } }
     return remember(step, d) {
         val f = step / 120f

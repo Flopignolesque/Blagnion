@@ -1,7 +1,3 @@
-// Construction du DOM sans jamais interpréter de HTML.
-// Règle du projet : aucune donnée n'est insérée via innerHTML / outerHTML / insertAdjacentHTML / document.write.
-// Tout texte passe par des nœuds texte ; les attributs sont filtrés par liste blanche.
-
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SVG_TAGS = new Set(["svg", "path", "rect", "circle", "line", "polyline", "g", "text"]);
 
@@ -10,25 +6,19 @@ const ATTRS = new Set([
   "role", "tabindex", "title", "min", "max", "step", "minlength", "maxlength", "spellcheck", "autocapitalize",
   "aria-label", "aria-live", "aria-expanded", "aria-controls", "aria-hidden", "aria-current", "aria-describedby",
   "aria-invalid", "aria-busy", "aria-selected", "aria-checked", "data-tab", "data-k", "rows", "accept",
-  // SVG
   "viewBox", "d", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "width", "height", "points",
   "fill", "stroke", "stroke-width", "stroke-linecap", "preserveAspectRatio", "text-anchor", "focusable",
 ]);
 const BOOL = new Set(["disabled", "checked", "required", "open", "hidden", "autofocus", "selected", "readonly", "multiple"]);
 
-/** Seuls liens vers l'extérieur : la messagerie et Iris de l'université (ouverts dans un nouvel onglet). */
 export const EXTERNAL = new Set(["https://mail.univ-tlse2.fr", "https://iris.univ-tlse2.fr"]);
 
 function safeHref(v) {
   const s = String(v);
   if (EXTERNAL.has(s)) return s;
-  return /^(\/(?!\/)|#)/.test(s) ? s : null; // sinon, liens internes uniquement
+  return /^(\/(?!\/)|#)/.test(s) ? s : null;
 }
 
-/**
- * el("div", { class: "x", on: { click: fn }, text: "…" }, enfant, "texte", …)
- * Les chaînes deviennent des nœuds texte. `style` est un objet de variables CSS (--x) appliqué via CSSOM.
- */
 export function el(tag, props = {}, ...children) {
   const svg = SVG_TAGS.has(tag);
   const node = svg ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
@@ -80,5 +70,4 @@ export function mount(node, ...children) {
   return append(node, children);
 }
 
-/** Couleur CSS sûre (hex uniquement) ou valeur par défaut. */
 export const safeColor = (c, def) => (typeof c === "string" && /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : def);

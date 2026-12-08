@@ -58,10 +58,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-// =====================================================================
-// Simulateur de moyennes (page dédiée)
-// =====================================================================
-
 private fun half(v: Float): Double = (v * 2).roundToInt() / 2.0
 
 private fun signed(d: Double): String = (if (d >= 0) "+" else "−") + fmt(abs(d))
@@ -82,7 +78,6 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
     val pending = remember(r) { Sim.pending(r) }
     val weights = remember(r, notes) { Sim.weights(r, notes) }
 
-    // Évals restantes de la vue (toutes, ou celles qui comptent dans l'UE choisie), par matière : R1.01, R1.02… puis SAÉ.
     val shown = pending.filter { p -> f == null || (weights[p.eval.key]?.ues?.get(f) ?: 0.0) > 1e-9 }
 
     val title = f?.let { "Simulateur · $it" } ?: "Simulateur"
@@ -152,10 +147,6 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
     }
 }
 
-// ---------------------------------------------------------------------
-// En-tête : moyenne simulée, écart, pastilles d'UE, verdict
-// ---------------------------------------------------------------------
-
 @Composable
 private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: String?) {
     val main = if (focus != null) sim.ue(focus) else sim.general
@@ -220,8 +211,6 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                     color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
 
-            // Honnêteté : les moyennes partent de celles de ScoDoc ; si le relevé ne suffit pas à les
-            // retrouver (notes pas encore publiées…), l'effet des notes simulées est une estimation.
             val official = if (focus != null) r.ue(focus)?.moyenne?.numeric else r.moyenne?.numeric
             val own = remember(r) { Sim.compute(r, calibrate = false) }
             val ownBase = if (focus != null) own.ue(focus) else own.general
@@ -236,10 +225,6 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
         }
     }
 }
-
-// ---------------------------------------------------------------------
-// Scénarios en 1 tap
-// ---------------------------------------------------------------------
 
 @Composable
 private fun Scenarios(vm: MainViewModel, r: Releve, pending: List<Sim.Pending>) {
@@ -268,10 +253,6 @@ private fun Scenarios(vm: MainViewModel, r: Releve, pending: List<Sim.Pending>) 
     }
 }
 
-// ---------------------------------------------------------------------
-// Objectifs : note minimum exacte sur tout ce qui reste
-// ---------------------------------------------------------------------
-
 @Composable
 private fun Objectives(
     vm: MainViewModel, r: Releve, notes: Map<String, Double>, pending: List<Sim.Pending>,
@@ -282,7 +263,7 @@ private fun Objectives(
     val n = pending.size
 
     fun fillAll(x: Double) {
-        val v = ceil(x * 2) / 2.0 // arrondi au demi-point supérieur, pour que l'objectif soit bien atteint
+        val v = ceil(x * 2) / 2.0
         pending.forEach { vm.simNotes[it.eval.key] = v.coerceIn(0.0, 20.0) }
     }
 
@@ -304,7 +285,6 @@ private fun Objectives(
                 } else {
                     add("$focus ≥ 10" to Sim.solve(r, notes, Sim.Target.OneUe(focus, 10.0)))
                 }
-                // UE en danger (sous 10 dans la simulation ou sur les vraies notes), hors UE déjà affichée
                 r.ues.filter { it.code != focus && (sim.ue(it.code) ?: 99.0) < 10.0 }.forEach { ue ->
                     add("${ue.code} ≥ 10" to Sim.solve(r, notes, Sim.Target.OneUe(ue.code, 10.0)))
                 }
@@ -353,10 +333,6 @@ private fun NeedRow(label: String, need: Sim.Need, onApply: (Double) -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------------
-// Une éval avec son curseur
-// ---------------------------------------------------------------------
-
 @Composable
 private fun EvalSlider(
     module: Module, e: Evaluation, value: Double?, realValue: Double?, impact: String?,
@@ -394,10 +370,6 @@ private fun EvalSlider(
     }
 }
 
-// ---------------------------------------------------------------------
-// « Et si j'avais eu… » : notes déjà reçues, modifiables
-// ---------------------------------------------------------------------
-
 @Composable
 private fun GradedSection(vm: MainViewModel, r: Releve, notes: Map<String, Double>, focus: String?) {
     var open by remember { mutableStateOf(false) }
@@ -433,7 +405,6 @@ private fun GradedSection(vm: MainViewModel, r: Releve, notes: Map<String, Doubl
     }
 }
 
-/** Bouton d'accès au simulateur (accueil, onglet Notes, détail d'une UE). */
 @Composable
 fun SimulatorButton(title: String = "🧮 Simulateur", subtitle: String = "Ce qu'il te faut pour valider, et l'effet de chaque éval", onClick: () -> Unit) {
     AppCard(

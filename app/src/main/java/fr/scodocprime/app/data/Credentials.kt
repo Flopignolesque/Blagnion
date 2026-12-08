@@ -11,7 +11,6 @@ import javax.crypto.spec.GCMParameterSpec
 
 data class Credentials(val user: String, val pass: String)
 
-/** Chiffrement AES-256-GCM avec une clé stockée dans le coffre matériel Android (non exportable). */
 object Crypto {
     private const val ALIAS = "scodocprime_creds"
     private const val TRANSFORM = "AES/GCM/NoPadding"
@@ -69,6 +68,5 @@ class CredentialStore(private val prefs: Prefs) {
         prefs.credPass = null
     }
 
-    /** Identifiants à utiliser pour la reconnexion automatique, si activée. */
     fun forAutoLogin(): Credentials? = if (prefs.autoLogin) load() else null
 }

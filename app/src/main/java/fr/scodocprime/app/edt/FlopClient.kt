@@ -15,7 +15,6 @@ class FlopError(val kind: Kind, val status: Int? = null) : Exception("flopEDT ${
     enum class Kind { Network, Http, Parse }
 }
 
-/** Lit une URL et renvoie le corps ; lève [FlopError]. */
 fun interface Fetcher {
     fun get(url: String): String
 }
@@ -41,11 +40,6 @@ object HttpFetcher : Fetcher {
     }
 }
 
-/**
- * Client flopEDT (portage de betterflop/src/api/client.ts + flop.ts) :
- * cache mémoire de 5 min par URL, et copie hors ligne des données d'emploi du temps
- * servie seulement quand le réseau est injoignable.
- */
 class FlopClient(
     private val fetcher: Fetcher,
     private val offlineDir: File,
@@ -61,7 +55,6 @@ class FlopClient(
         stale.clear()
     }
 
-    /** Si les données de `path` viennent de la copie hors ligne : la date où elle a été enregistrée. */
     fun offlineSince(path: String): Long? = stale[path]
 
     private fun api(path: String, vararg params: Pair<String, Any>): String =
@@ -69,8 +62,6 @@ class FlopClient(
 
     fun scheduledCoursesPath(dept: String, week: IsoWeek): String =
         api("fetch/scheduledcourses/", "dept" to dept, "week" to week.week, "year" to week.year, "work_copy" to 0)
-
-    // ---------- copie hors ligne ----------
 
     private fun persisted(path: String) = PERSISTED.any { it in path }
 
@@ -101,8 +92,6 @@ class FlopClient(
         }
     }
 
-    // ---------- requêtes ----------
-
     private fun requestWithCopy(url: String, path: String): String = try {
         fetcher.get(url).also { stale.remove(path) }
     } catch (e: FlopError) {
@@ -120,15 +109,13 @@ class FlopClient(
             if (e is FlopError) throw e else throw FlopError(FlopError.Kind.Parse)
         }
         if (stale.containsKey(path)) {
-            memory.remove(url) // on retentera le réseau la prochaine fois
+            memory.remove(url)
         } else {
             if (persisted(path)) writeStored(path, body)
             memory[url] = Entry(clock(), value)
         }
         value
     }
-
-    // ---------- données ----------
 
     suspend fun constraints(dept: String): Map<String, Int> = cached(api("fetch/constraints/", "dept" to dept)) { parseConstraints(it) }
 
@@ -158,7 +145,6 @@ class FlopClient(
 
     suspend fun icsLinks(dept: String): IcsLinks = cached("/$FLOP_LANG/ics/${URLEncoder.encode(dept, "UTF-8")}/") { parseIcsLinks(it) }
 
-    /** Menu du Resto U' de Blagnac ; vide en cas de souci (la carte est un bonus). */
     suspend fun crousMenu(): List<DayMenu> = try {
         cached("crous:menu", CROUS_URL) { parseCrousMenu(it) }
     } catch (e: FlopError) {

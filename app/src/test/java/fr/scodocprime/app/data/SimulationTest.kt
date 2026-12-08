@@ -5,15 +5,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/**
- * Relevé BUT au format ScoDoc : chaque évaluation a un poids par UE, il y a un rattrapage et une absence.
- *
- * Calcul ScoDoc attendu :
- * - R1.01 dans UE1.1 : seule e1 compte (16) ; le rattrapage (12) est moins bon → 16.
- * - R1.01 dans UE1.2 : seule e2 compte (8) ; le rattrapage (12) est meilleur → 12.
- * - SAE1.01 : 14 et ABS (= 0) → 7 dans les deux UE.
- * - UE1.1 = (3 × 16 + 2 × 7) / 5 = 12,4 ; UE1.2 = (1 × 12 + 4 × 7) / 5 = 8 ; générale = 10,2.
- */
 class SimulationTest {
     private fun releve(ue1: String = "12.40", ue2: String = "08.00", gen: String = "10.20") = Parser.releve(
         JSONObject(
@@ -79,7 +70,6 @@ class SimulationTest {
     }
 
     @Test fun realNotesGiveExactlyWhatScodocShows() {
-        // ScoDoc voit des notes absentes du relevé : ses moyennes priment.
         val res = Sim.compute(releve(ue1 = "13.00", ue2 = "09.10", gen = "11.05"))
         near(13.0, res.ue("UE1.1"))
         near(9.1, res.ue("UE1.2"))
@@ -89,9 +79,7 @@ class SimulationTest {
     @Test fun simulatedNoteAddsItsEffectOnTopOfScodoc() {
         val r = releve(ue1 = "13.00", ue2 = "09.10", gen = "11.05")
         val res = Sim.compute(r, mapOf("R1.01|3" to 20.0))
-        // UE1.1 : R1.01 passe de 16 à 18 → +3 × 2 / 5 = +1,2.
         near(14.2, res.ue("UE1.1"))
-        // UE1.2 : R1.01 = (8 × 2 + 20) / 3 = 12, pas mieux que le rattrapage (12) → inchangée.
         near(9.1, res.ue("UE1.2"))
         near(11.65, res.general)
     }

@@ -1,19 +1,17 @@
-// État partagé de l'appli + petites fonctions de mise en forme.
-
 export const state = {
   releve: null,
   fetchedAt: null,
   fresh: new Set(),
-  dist: {}, // id d'évaluation -> { bins, n } | { few: true } | null
+  dist: {},
   distLoading: false,
   tab: "accueil",
-  stack: [], // vues empilées au-dessus de l'onglet : { type: "module" | "ue" | …, … }
+  stack: [],
   busy: false,
   error: null,
   offline: false,
-  netDown: false, // serveur injoignable (réseau coupé) : bandeau « hors ligne » du thème
+  netDown: false,
   hasSealed: false,
-  simNotes: {}, // notes simulées par clé d'éval (« R1.01|42 »), gardées le temps de la visite
+  simNotes: {},
 };
 
 let renderFn = () => {};
@@ -59,7 +57,6 @@ export function timeAgo(ms) {
 
 export const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
-/** Actions fournies par app.js (navigation, actualisation…), utilisées par les écrans. */
 export const actions = {
   go: () => {},
   back: () => {},
@@ -67,5 +64,4 @@ export const actions = {
   loadDist: async () => {},
 };
 
-/** Points d'extension pour les modules optionnels (thèmes, notifications) : vues et sections de réglages. Onglets : tabs.js. */
 export const registry = { settings: [], views: {} };

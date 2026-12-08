@@ -43,7 +43,6 @@ class ColorsTest {
 
     @Test
     fun matchesBetterFlopHex() {
-        // Valeurs sorties par colors.ts (node)
         assertEquals(ModuleColors(0xFFE5ECF5L, 0xFF1C2430L, 0xFF3F6AA6L), moduleColor("R101", false))
         assertEquals(ModuleColors(0xFF2A3441L, 0xFFE4E8EEL, 0xFF7E9FCEL), moduleColor("R101", true))
         assertEquals(ModuleColors(0xFFF5EFE5L, 0xFF1C2430L, 0xFFA67F3FL), moduleColor("SAÉ1.02", false))

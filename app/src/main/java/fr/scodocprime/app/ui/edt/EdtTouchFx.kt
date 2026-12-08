@@ -35,13 +35,8 @@ private const val MAX_PARTICLES = 12
 
 private class Burst(val pos: Offset, val start: Long, val seed: Int)
 
-/** Arc-en-ciel et Divin réagissent déjà au doigt partout (LegendOverlay) : rien de plus ici. */
 private val NO_FX = setOf("arcenciel", "divin")
 
-/**
- * Seul effet de thème sur l'emploi du temps : une lueur douce sous le doigt et une petite gerbe
- * de ~600 ms au tap. Dessin seul (aucune gestion de gestes) : ne bloque ni les taps ni les glissements.
- */
 @Composable
 fun EdtTouchFx(themeId: String, modifier: Modifier) {
     if (themeId in NO_FX) return
@@ -73,7 +68,7 @@ fun EdtTouchFx(themeId: String, modifier: Modifier) {
     }
 
     Canvas(modifier.clipToBounds().onGloballyPositioned { origin = it.positionInRoot() }) {
-        if (frame < 0) return@Canvas // lit `frame` pour redessiner à chaque image
+        if (frame < 0) return@Canvas
         val now = SystemClock.uptimeMillis()
         val pos = touch.pos
         if (touch.down && pos != null) glow(themeId, pos - origin, primary)

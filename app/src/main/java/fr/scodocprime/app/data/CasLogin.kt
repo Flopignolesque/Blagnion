@@ -4,7 +4,6 @@ import java.net.URL
 
 data class LoginForm(val action: String, val fields: Map<String, String>, val userField: String, val passField: String)
 
-/** Lecture du formulaire de connexion CAS pour la reconnexion automatique. */
 object CasLogin {
     private val formRe = Regex("""<form\b([^>]*)>(.*?)</form>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val inputRe = Regex("""<(input|button)\b([^>]*)>""", RegexOption.IGNORE_CASE)

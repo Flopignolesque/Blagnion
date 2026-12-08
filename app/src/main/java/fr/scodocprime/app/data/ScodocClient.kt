@@ -13,16 +13,10 @@ import java.net.URLEncoder
 open class AuthRequiredException(msg: String = "Connexion requise") : Exception(msg)
 class BadCredentialsException : AuthRequiredException("Identifiants refusés par le CAS")
 
-/**
- * Client de la passerelle "ScoDoc étudiant" (services/data.php).
- * Les cookies sont partagés avec la WebView de connexion (CAS). Si des identifiants sont fournis,
- * le client se reconnecte tout seul au CAS quand la session expire.
- */
 class ScodocClient(
     context: Context,
     base: String,
     private val creds: Credentials? = null,
-    /** true = connexion tapée par l'utilisateur : autorise à (ré)apprendre l'hôte du CAS. */
     private val interactive: Boolean = false,
 ) {
     private val base = base.trimEnd('/')
@@ -42,10 +36,6 @@ class ScodocClient(
             ?: throw IOException("Réponse inattendue du serveur")
     }
 
-    /**
-     * Notes de toute la promo pour une évaluation (même requête que le bouton histogramme du site).
-     * @return la liste des notes, ou null s'il y a trop peu d'étudiants ("too low").
-     */
     suspend fun listeNotes(evalId: String): List<Double>? = withContext(Dispatchers.IO) {
         val arr = getData("listeNotes", "&eval=" + enc(evalId)) as? JSONArray
             ?: throw IOException("Réponse inattendue du serveur")
@@ -75,7 +65,6 @@ class ScodocClient(
             val r = request(url)
             val parsed = parseJson(r.body)
             if (parsed is JSONObject && parsed.has("redirect")) {
-                // Session passerelle expirée : on passe par le CAS (cookie TGC encore valide, ou reconnexion).
                 if (attempts++ >= 2) throw AuthRequiredException()
                 val page = request(URL(URL("$base/"), parsed.getString("redirect")).toString())
                 if (CasLogin.findForm(page.body, page.url) != null) login(page)

@@ -56,28 +56,21 @@ import fr.scodocprime.app.work.Notifier
 
 const val MAIL_URL = "https://mail.univ-tlse2.fr/mail"
 const val IRIS_URL = "https://iris.univ-tlse2.fr/course/index.php?categoryid=560"
-/** Connexion Iris : passe par le CAS de l'ENT (sans formulaire si la session ENT est ouverte). */
 private const val IRIS_LOGIN_URL = "https://iris.univ-tlse2.fr/login/index.php"
 
-/** État d'un site intégré, gardé en vie quand on change d'onglet. */
 class SiteState(val startUrl: String) {
     var web: WebView? = null
     var progress by mutableIntStateOf(0)
-    /** Hôte d'une page de connexion inconnue : on demande avant de remplir. */
     var askFill by mutableStateOf<String?>(null)
     var autoSubmitted = false
     val declined = HashSet<String>()
     var lastTick: Int? = null
     var fileCallback: ValueCallback<Array<Uri>>? = null
-    /** Sélecteur de fichiers de la composition en cours (le WebChromeClient survit aux compositions). */
     var launchChooser: ((Intent) -> Unit)? = null
 
-    /** Page chargée mais rien d'affiché : on propose l'onglet Chrome. */
     var blank by mutableStateOf(false)
-    /** Iris : page à rouvrir une fois connecté, et connexion automatique déjà tentée. */
     var pendingTarget: String? = null
     var loginTried = false
-    /** PDF ouvert par-dessus la page (avant de l'enregistrer). */
     var doc by mutableStateOf<DocPreview?>(null)
 
     fun closeDoc() {
@@ -86,7 +79,6 @@ class SiteState(val startUrl: String) {
     }
 }
 
-/** Les sites intégrés (Mails, Iris), un état chacun. À garder avec `remember` au-dessus des onglets. */
 class SiteWebViews {
     private val states = HashMap<String, SiteState>()
     fun get(key: String, startUrl: String) = states.getOrPut(key) { SiteState(startUrl) }
@@ -98,11 +90,6 @@ class SiteWebViews {
 
 private fun host(u: String?): String = runCatching { Uri.parse(u).host?.lowercase() }.getOrNull() ?: ""
 
-/**
- * Un site (webmail Partage, Iris) tel quel, avec connexion automatique :
- * les identifiants enregistrés sont remplis sur le CAS de confiance (ou sur un CAS que tu as accepté).
- * Pas de pont JavaScript ; liens touchés vers d'autres sites → navigateur.
- */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
@@ -122,7 +109,6 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 
     fun trusted(): Set<String> = setOfNotNull(vm.prefs.casHost) + vm.prefs.extraCasHosts
 
-    // Retour : page précédente du site en sautant le CAS (qui renverrait aussitôt ici), sinon Accueil.
     BackHandler {
         val w = state.web
         val list = w?.copyBackForwardList()
@@ -131,7 +117,6 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
         )
         if (w != null && list != null && target != null) w.goBackOrForward(target - list.currentIndex) else vm.back()
     }
-    // Un PDF ouvert se referme d'abord.
     BackHandler(enabled = state.doc != null) { state.closeDoc() }
 
     fun fill(view: WebView) {
@@ -162,20 +147,14 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
             AndroidView(
                 factory = { c ->
                     val wv = state.web ?: WebView(c).apply {
-                        // Sans taille explicite, Compose donne WRAP_CONTENT et la WebView impose alors une hauteur
-                        // de page nulle : les sites en « height: 100% » (la messagerie Partage) restent blancs.
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.saveFormData = false
-                        // Réglages par défaut pour la mise en page : avec le mode « vue d'ensemble » et le zoom,
-                        // les tiroirs cachés de Moodle élargissaient la page (défilement de côté dans Iris).
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         if (state.startUrl == MAIL_URL) {
-                            // La messagerie Partage est faite pour ordinateur : à 400 px elle est illisible.
-                            // Comme Chrome mobile : page de 980 px réduite à l'écran, zoom au doigt.
                             settings.useWideViewPort = true
                             settings.loadWithOverviewMode = true
                             settings.setSupportZoom(true)
@@ -223,10 +202,8 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 val h = host(url)
                                 view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
                                     if (host(view.url) != h) return@evaluateJavascript
-                                    // Connecté (pas de formulaire) : on réautorise un envoi auto pour la prochaine expiration.
                                     if (has != "true") { state.autoSubmitted = false; return@evaluateJavascript }
                                     if (!vm.hasCreds) return@evaluateJavascript
-                                    // Formulaire encore là juste après notre envoi automatique : mot de passe refusé.
                                     if (state.autoSubmitted && h in trusted()) vm.prefs.credsRejected = true
                                     when {
                                         h in trusted() -> fill(view)
@@ -273,13 +250,6 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 
 private val downloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-/**
- * Fichier reçu d'un site (pièce jointe, document Moodle).
- * Un PDF s'affiche d'abord dans l'appli, comme dans un navigateur : on l'enregistre ensuite si on veut.
- * Les autres fichiers vont dans Téléchargements, avec une notification qui les ouvre.
- * Fait par l'appli : à chaque redirection, seuls les cookies du site visité sont envoyés
- * (jamais ceux de la fac vers un autre site), et uniquement en HTTPS.
- */
 private fun download(view: WebView, state: SiteState, url: String, ua: String?, disposition: String?, mime: String?, startHost: String, trusted: Set<String>) {
     val ctx: Context = view.context.applicationContext
     if (!url.startsWith("https://")) {
@@ -292,7 +262,6 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
     }
     val guess = URLUtil.guessFileName(url, disposition, mime)
     state.closeDoc()
-    // Écran de chargement tout de suite si ça ressemble à un PDF (confirmé ou annulé à la réponse).
     var doc: DocPreview? = if (isPdf(mime, guess)) DocPreview(guess).also { state.doc = it } else null
     val id = (System.currentTimeMillis() and 0x3fffffff).toInt()
     var notified = false
@@ -356,7 +325,6 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
     doc?.job = job
 }
 
-/** Suit les redirections (HTTPS seulement, cookies de la fac seulement chez elle) jusqu'à la réponse 200. */
 private fun openFinal(url: String, ua: String?, startHost: String, trusted: Set<String>): Pair<HttpURLConnection, String> {
     var u = url
     repeat(6) {
@@ -386,7 +354,6 @@ private fun openFinal(url: String, ua: String?, startHost: String, trusted: Set<
     error("trop de redirections")
 }
 
-/** Copie le corps de la réponse ; [onProgress] au plus toutes les 500 ms. S'arrête si l'aperçu est fermé. */
 private suspend fun copy(c: HttpURLConnection, out: java.io.OutputStream, total: Long, onProgress: (Long) -> Unit) {
     val ctx = currentCoroutineContext()
     c.inputStream.use { input ->
@@ -409,13 +376,11 @@ private suspend fun copy(c: HttpURLConnection, out: java.io.OutputStream, total:
     }
 }
 
-/** « blank » : messagerie chargée (beaucoup d'éléments) mais rien au centre de l'écran ; « ok » : affichée ; sinon « loading ». */
 private const val BLANK_JS =
     "(function(){if(document.getElementsByTagName('*').length<=500)return 'loading';" +
         "var e=document.elementFromPoint(innerWidth/2,innerHeight/2);" +
         "return (!e||e===document.documentElement||e===document.body)?'blank':'ok'})()"
 
-/** Ouvre le site dans un onglet Chrome intégré à l'appli (Custom Tab), à défaut dans le navigateur. */
 internal fun openInCustomTab(ctx: Context, url: String) {
     val uri = Uri.parse(url)
     runCatching { androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(ctx, uri) }
@@ -442,18 +407,15 @@ private fun BlankFallback(state: SiteState) {
     }
 }
 
-/** Iris : page qui remonte en haut en défilant (voir [SiteRules.IRIS_CSS]). Sans effet ailleurs. */
 private val IRIS_FIX_JS = SiteRules.styleJs("scodoc-iris-fix", SiteRules.IRIS_CSS)
 
 private fun irisFix(view: WebView, url: String?) {
     if (url != null && host(url) == host(IRIS_URL)) view.evaluateJavascript(IRIS_FIX_JS, null)
 }
 
-/** Iris montre la catégorie « connecté anonymement » : la page d'accueil Moodle porte alors la classe notloggedin. */
 private const val MOODLE_GUEST_JS =
     "(function(){return document.body?document.body.classList.contains('notloggedin'):null})()"
 
-/** Iris : en invité, une connexion (CAS de l'ENT, rempli automatiquement) puis retour à la page demandée. */
 private fun moodleAutoLogin(view: WebView, state: SiteState) {
     view.evaluateJavascript(MOODLE_GUEST_JS) { r ->
         val url = view.url ?: return@evaluateJavascript
@@ -471,7 +433,6 @@ private fun moodleAutoLogin(view: WebView, state: SiteState) {
             }
             SiteRules.Moodle.Stay -> {}
         }
-        // Connecté : nouvelle tentative autorisée à la prochaine expiration de session.
         if (loggedIn) state.loginTried = false
     }
 }

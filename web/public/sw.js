@@ -1,4 +1,3 @@
-// Service worker : met en cache UNIQUEMENT les fichiers du site, jamais les réponses /api (notes, sessions).
 const VERSION = "sp-v8";
 const SHELL = [
   "/", "/index.html", "/css/app.css", "/manifest.webmanifest", "/fonts/bricolage.woff2",
@@ -23,8 +22,7 @@ self.addEventListener("activate", (ev) => {
 self.addEventListener("fetch", (ev) => {
   const url = new URL(ev.request.url);
   if (ev.request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return; // toujours le réseau, jamais de cache
-  // Réseau d'abord (pour recevoir les mises à jour), cache si hors ligne.
+  if (url.pathname.startsWith("/api/")) return;
   ev.respondWith(
     fetch(ev.request)
       .then((res) => {
@@ -38,7 +36,6 @@ self.addEventListener("fetch", (ev) => {
   );
 });
 
-// Notifications : texte court venant de notre serveur, affiché tel quel (jamais interprété comme du HTML).
 self.addEventListener("push", (ev) => {
   let d = {};
   try {

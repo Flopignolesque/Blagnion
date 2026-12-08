@@ -28,7 +28,6 @@ import fr.scodocprime.app.edt.formatLongDay
 import fr.scodocprime.app.edt.formatTime
 import fr.scodocprime.app.edt.tutorName
 
-/** Détail d'un cours ; prof, salle, groupe et module ouvrent leur emploi du temps. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CourseSheet(course: Course, tutors: Map<String, Tutor>, onClose: () -> Unit, onTimetable: (Target) -> Unit, onLister: (Target) -> Unit) {

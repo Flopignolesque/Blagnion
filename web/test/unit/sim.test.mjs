@@ -58,7 +58,6 @@ test("semestre sans évaluation : rien en attente, pas de NaN", () => {
 });
 
 test("solveur : note uniforme pour 10,5 de générale, 12 hors d'atteinte", () => {
-  // Calée : générale de 9,0 (0 partout) à 10,8 (20 partout), affine.
   assert.deepEqual(solve(releve(), {}, { kind: "general", value: 10.5 }), { kind: "atLeast", note: 16.67 });
   assert.equal(solve(releve(), {}, { kind: "general", value: 12 }).kind, "impossible");
   assert.deepEqual(solve(releve(), {}, { kind: "general", value: 5 }), { kind: "safe" });

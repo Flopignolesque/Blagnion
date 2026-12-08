@@ -54,7 +54,6 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         }
     }
 
-    /** Nouveaux mails Partage : ne fait jamais échouer la vérification des notes. */
     private suspend fun checkMail(ctx: Context, prefs: Prefs) {
         val base = prefs.partageBase?.takeIf { it == "https://mail.univ-tlse2.fr" } ?: return
         if (!prefs.mailNotif) return
@@ -67,7 +66,6 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             list.maxOfOrNull { it.date }?.let { if (it > prefs.mailLastSeen) prefs.mailLastSeen = it }
             if (prefs.mailLastSeen == 0L) prefs.mailLastSeen = System.currentTimeMillis()
         } catch (e: Exception) {
-            // Hors ligne ou session webmail expirée : on réessaiera au prochain passage.
         }
     }
 
@@ -76,7 +74,6 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         private const val NOW = "notes-check-now"
         private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-        /** Envoie les notifs en attente (hors heures calmes) et les marque comme notifiées. */
         fun flushPending(ctx: Context, prefs: Prefs) {
             if (prefs.isQuietNow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
             val events = prefs.events()

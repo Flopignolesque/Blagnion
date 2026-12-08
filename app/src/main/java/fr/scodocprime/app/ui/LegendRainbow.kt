@@ -41,45 +41,28 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-// =====================================================================
-// Thème SECRET « Arc-en-ciel » : toutes les couleurs à la fois, tout le temps.
-// Décor (rubans arc-en-ciel déformables + ondes de choc), traînée au doigt,
-// cartes à bordure prismatique, arc-en-ciel qui se dessine dans l'en-tête.
-// =====================================================================
-
-/** Nombre de points par courbe des rubans. */
 private const val RB_N = 36
-/** Nombre de bandes de couleur par ruban. */
 private const val RB_BANDS = 7
-/** Durée de vie d'une onde de choc (s). */
 private const val RB_SHOCK_S = 1.4f
-/** Taille du tampon de la traînée. */
 private const val RB_TRAIL = 64
-/** Durée de vie d'un point de la traînée (ms). */
 private const val RB_TRAIL_MS = 600f
-/** Particules d'étincelles max. */
 private const val RB_SPARKS = 120
 
-/** Teintes « classiques » de l'arc (rouge → violet), décalées ensuite par le temps. */
 private val RB_ARC_HUES = floatArrayOf(0f, 30f, 55f, 120f, 190f, 230f, 280f)
 
-/** Palette vive et claire pour le chiffre (lisible sur fond sombre), bouclée pour un défilement sans couture. */
 private val RB_TEXT_COLORS = listOf(
     Color(0xFFFF6B6B), Color(0xFFFFB347), Color(0xFFFFF36B), Color(0xFF6BFF9A),
     Color(0xFF6BDCFF), Color(0xFF9AA8FF), Color(0xFFE88BFF), Color(0xFFFF6B6B),
 )
 
-/** Couleur HSV tolérante (teinte ramenée dans [0, 360[, le reste borné). */
 private fun rbHsv(h: Float, s: Float, v: Float, a: Float): Color {
     var hh = h % 360f
     if (hh < 0f) hh += 360f
     return Color.hsv(hh, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f), a.coerceIn(0f, 1f))
 }
 
-/** Temps global (s) commun à tous les éléments du thème : toutes les cartes restent synchronisées. */
 private fun rbSeconds(frameNanos: Long): Float = ((frameNanos / 1_000_000L) % 3_600_000L) / 1000f
 
-/** Horloge animée, à lire uniquement en phase de dessin. */
 @Composable
 private fun rbClock(): MutableFloatState {
     val s = remember { mutableFloatStateOf(0f) }
@@ -89,7 +72,6 @@ private fun rbClock(): MutableFloatState {
     return s
 }
 
-/** Petite étoile à 4 branches. */
 private fun DrawScope.rbStar(c: Offset, r: Float, color: Color) {
     if (r <= 0.2f) return
     val sw = (r * 0.3f).coerceAtLeast(1f)
@@ -98,21 +80,14 @@ private fun DrawScope.rbStar(c: Offset, r: Float, color: Color) {
     drawCircle(color, sw * 0.9f, c)
 }
 
-// ---------------------------------------------------------------------
-// Décor plein écran
-// ---------------------------------------------------------------------
-
 private class RbDecorState {
-    /** (RB_BANDS + 1) courbes frontières × (RB_N + 1) points × (x, y). */
     val pts = FloatArray((RB_BANDS + 1) * (RB_N + 1) * 2)
     val path = Path()
-    /** Taps actifs : x, y, âge (s). */
     val taps = FloatArray(8 * 3)
     var press = 0f
     var lastNs = 0L
 }
 
-/** Arc-en-ciel : rubans prismatiques qui ondulent, formes douces, ondes de choc au tap, déformation sous le doigt. */
 @Composable
 fun RainbowDecor() {
     val touch = LocalTouch.current
@@ -143,7 +118,6 @@ fun RainbowDecor() {
         val tx = tilt.x
         val ty = tilt.y
 
-        // Taps encore actifs (onde de choc).
         var nTaps = 0
         for (tap in touch.taps) {
             if (nTaps >= 8) break
@@ -155,7 +129,6 @@ fun RainbowDecor() {
             nTaps++
         }
 
-        // 1. Formes douces qui dérivent, teinte tournante.
         for (i in 0 until 5) {
             val fx = 0.5f + 0.4f * sin(t * (0.07f + i * 0.023f) + i * 1.7f)
             val fy = 0.5f + 0.42f * cos(t * (0.05f + i * 0.019f) + i * 2.3f)
@@ -165,11 +138,9 @@ fun RainbowDecor() {
             drawCircle(Brush.radialGradient(listOf(col, Color.Transparent), center = c, radius = rad), rad, c)
         }
 
-        // 2. Deux rubans arc-en-ciel (aurores) qui ondulent.
         rbRibbon(st, t, hue0, 0.18f, 0.48f, 0.05f, 5.0f, 0.5f, h * 0.032f, 0.30f, finger, press, nTaps, tx, ty)
         rbRibbon(st, t + 37f, hue0 + 180f, 0.82f, 0.62f, 0.04f, 4.0f, -0.4f, h * 0.022f, 0.18f, finger, press, nTaps, tx, ty)
 
-        // 3. Lueur sous le doigt.
         if (finger != null && press > 0.01f) {
             val rr = w * 0.32f
             drawCircle(
@@ -178,7 +149,6 @@ fun RainbowDecor() {
             )
         }
 
-        // 4. Ondes de choc concentriques.
         val ringGap = 9.dp.toPx()
         val ringW = 5.dp.toPx()
         for (k in 0 until nTaps) {
@@ -203,7 +173,6 @@ fun RainbowDecor() {
             }
         }
 
-        // 5. Poussière d'étoiles multicolore qui scintille.
         for (s in dust) {
             val tw = 0.5f + 0.5f * sin(t * (1.5f + s[2] * 2f) + s[3] * 6.283f)
             val x = ((s[0] + t * 0.004f * (0.5f + s[2])) % 1f) * w
@@ -215,7 +184,6 @@ fun RainbowDecor() {
     }
 }
 
-/** Un ruban de RB_BANDS bandes contiguës, déformé par le doigt et les ondes de choc. */
 private fun DrawScope.rbRibbon(
     st: RbDecorState, t: Float, hue0: Float,
     yA: Float, yB: Float, amp: Float, freq: Float, speed: Float,
@@ -285,10 +253,6 @@ private fun DrawScope.rbRibbon(
     }
 }
 
-// ---------------------------------------------------------------------
-// Calque par-dessus l'appli : traînée au doigt + étincelles au tap
-// ---------------------------------------------------------------------
-
 private class RbOverlayState {
     val tx = FloatArray(RB_TRAIL)
     val ty = FloatArray(RB_TRAIL)
@@ -300,7 +264,6 @@ private class RbOverlayState {
     var stroke = 0
     var seq = 0
     var wasDown = false
-    /** x, y, vx, vy, vie (1 → 0), teinte. */
     val p = FloatArray(RB_SPARKS * 6)
     var lastTapId = 0L
     var primed = false
@@ -336,7 +299,6 @@ private class RbOverlayState {
     }
 }
 
-/** Calque plein écran par-dessus l'appli (aucun geste capté) : traînée arc-en-ciel qui suit le doigt, éclat au tap. */
 @Composable
 fun RainbowOverlay() {
     val touch = LocalTouch.current
@@ -349,7 +311,6 @@ fun RainbowOverlay() {
             st.lastNs = n
             st.t = rbSeconds(n)
             val now = SystemClock.uptimeMillis()
-            // Traînée
             val pos = touch.pos
             val down = touch.down
             if (down && pos != null) {
@@ -363,7 +324,6 @@ fun RainbowOverlay() {
                 }
             }
             st.wasDown = down
-            // Nouveaux taps → étincelles
             if (!st.primed) {
                 st.lastTapId = touch.taps.lastOrNull()?.id ?: 0L
                 st.primed = true
@@ -375,7 +335,6 @@ fun RainbowOverlay() {
                     }
                 }
             }
-            // Mise à jour des étincelles
             var alive = false
             val drag = (1f - 2.5f * dt).coerceIn(0f, 1f)
             for (i in 0 until RB_SPARKS) {
@@ -390,7 +349,6 @@ fun RainbowOverlay() {
             }
             val trailAlive = st.count > 0 && (now - st.tt[st.head]) < RB_TRAIL_MS + 50f
             val nowActive = alive || trailAlive || down
-            // On ne redessine que s'il y a quelque chose à montrer (ou à effacer).
             if (nowActive || st.active) tick.intValue++
             st.active = nowActive
         }
@@ -401,7 +359,6 @@ fun RainbowOverlay() {
         val now = SystemClock.uptimeMillis()
         val t = st.t
         val maxW = 6.dp.toPx()
-        // Traînée : segments de l'ancien au plus récent, qui s'amincissent et s'effacent.
         for (k in 1 until st.count) {
             val i0 = (st.head - (st.count - k) + RB_TRAIL * 2) % RB_TRAIL
             val i1 = (st.head - (st.count - 1 - k) + RB_TRAIL * 2) % RB_TRAIL
@@ -415,7 +372,6 @@ fun RainbowOverlay() {
             drawLine(rbHsv(hue, 0.8f, 1f, 0.14f * a), p0, p1, strokeWidth = maxW * a * 2.4f, cap = StrokeCap.Round)
             drawLine(rbHsv(hue, 0.75f, 1f, 0.55f * a), p0, p1, strokeWidth = (maxW * a).coerceAtLeast(0.5f), cap = StrokeCap.Round)
         }
-        // Étincelles
         for (i in 0 until RB_SPARKS) {
             val o = i * 6
             val life = st.p[o + 4]
@@ -427,11 +383,6 @@ fun RainbowOverlay() {
     }
 }
 
-// ---------------------------------------------------------------------
-// Cartes
-// ---------------------------------------------------------------------
-
-/** Bordure prismatique fine dont les teintes tournent, et voile de couleur très léger. */
 @Composable
 fun rainbowCardModifier(): Modifier {
     val time = rbClock()
@@ -461,11 +412,6 @@ fun rainbowCardModifier(): Modifier {
     }
 }
 
-// ---------------------------------------------------------------------
-// En-tête de l'accueil
-// ---------------------------------------------------------------------
-
-/** Arc-en-ciel à 7 bandes qui se dessine derrière la moyenne, teintes tournantes, nuages et étincelles. */
 @Composable
 fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
     val time = rbClock()
@@ -490,19 +436,16 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
         val center = Offset(cx, cy)
         val rMid = rIn + band * 3.5f
 
-        // Halo doux au centre de l'arc.
         val haloR = rMid * 1.3f
         drawCircle(
             Brush.radialGradient(listOf(Color.White.copy(alpha = 0.06f * p), Color.Transparent), center = center, radius = haloR),
             haloR, center,
         )
-        // Lueur colorée sous l'arc.
         drawArc(
             rbHsv(hue0 + 120f, 0.6f, 1f, 0.09f * p), 180f, 180f * p, false,
             topLeft = Offset(cx - rMid, cy - rMid), size = Size(rMid * 2f, rMid * 2f),
             style = Stroke(band * 7f + 14.dp.toPx(), cap = StrokeCap.Round),
         )
-        // Les 7 bandes, qui se dessinent l'une après l'autre.
         for (k in 0 until 7) {
             val pk = (p * 1.35f - k * 0.05f).coerceIn(0f, 1f)
             if (pk <= 0f) continue
@@ -513,7 +456,6 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
                 style = Stroke(band * 1.04f),
             )
         }
-        // Reflet qui glisse le long de l'arc.
         if (p >= 1f) {
             val sh = (t * 45f) % 260f - 40f
             if (sh > -20f && sh < 162f) {
@@ -524,7 +466,6 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
                 )
             }
         } else {
-            // Pointe lumineuse pendant le tracé.
             val ang = ((180f + 180f * (p * 1.35f).coerceAtMost(1f)) * PI / 180.0).toFloat()
             val tip = Offset(cx + cos(ang) * rMid, cy + sin(ang) * rMid)
             val tr = 26.dp.toPx()
@@ -533,14 +474,12 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
                 tr, tip,
             )
         }
-        // Petits nuages aux deux pieds de l'arc.
         val cf = ((p - 0.8f) / 0.2f).coerceIn(0f, 1f)
         if (cf > 0f) {
             val bob = sin(t * 0.8f) * 3.dp.toPx()
             rbCloud(Offset(cx - rMid, cy + 4.dp.toPx() + bob), cf)
             rbCloud(Offset(cx + rMid, cy + 4.dp.toPx() - bob), cf)
         }
-        // Étincelles (plus nombreuses quand la moyenne est haute).
         val shown = 10 + (glow * 12f).toInt()
         for (i in 0 until shown.coerceAtMost(stars.size)) {
             val s = stars[i]
@@ -551,7 +490,6 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
     }
 }
 
-/** Nuage stylisé (quelques cercles blancs translucides). */
 private fun DrawScope.rbCloud(c: Offset, a: Float) {
     val col = Color.White.copy(alpha = 0.2f * a)
     val u = 1.dp.toPx()
@@ -561,11 +499,6 @@ private fun DrawScope.rbCloud(c: Offset, a: Float) {
     drawCircle(col, 11f * u, Offset(c.x, c.y + 4f * u))
 }
 
-// ---------------------------------------------------------------------
-// Chiffre de la moyenne
-// ---------------------------------------------------------------------
-
-/** Dégradé arc-en-ciel vif qui défile horizontalement dans le gros chiffre. */
 @Composable
 fun rainbowMoyenneBrush(): Brush {
     val tr = rememberInfiniteTransition(label = "rbMoy")

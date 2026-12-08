@@ -33,7 +33,6 @@ class EdtLogicTest {
         val days = weekDays(emptyList())
         assertEquals(DayRef.W, defaultDay(w48, days, LocalDate.of(2026, 11, 25)))
         assertEquals(DayRef.M, defaultDay(w48, days, LocalDate.of(2026, 12, 2)))
-        // samedi sans cours : pas dans la liste → premier jour
         assertEquals(DayRef.M, defaultDay(w48, days, LocalDate.of(2026, 11, 28)))
     }
 

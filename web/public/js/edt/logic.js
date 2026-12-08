@@ -1,15 +1,7 @@
-// Logique de l'emploi du temps, portée de l'appli (edt/Week.kt, Groups.kt, Courses.kt, EdtLogic.kt, Colors.kt,
-// Directory.kt, Lister.kt). Aucune dépendance au navigateur : testée sous Node (test/unit/edt.test.mjs).
-// Dates : chaînes "AAAA-MM-JJ" ; heures : minutes depuis minuit ; jours : "m" "tu" "w" "th" "f" "sa" "su".
-
 export const FLOP_BASE = "https://flopedt.iut-blagnac.fr";
 export const DAYS = ["m", "tu", "w", "th", "f", "sa", "su"];
 const WEEKDAYS = DAYS.slice(0, 5);
 export const DEFAULT_DURATION = 90;
-
-// ---------------------------------------------------------------------------
-// Semaines ISO 8601
-// ---------------------------------------------------------------------------
 
 const pad = (n) => String(n).padStart(2, "0");
 const toUtc = (iso) => {
@@ -22,9 +14,7 @@ const plusDays = (iso, n) => {
   dt.setUTCDate(dt.getUTCDate() + n);
   return fromUtc(dt);
 };
-/** Index 0 = lundi. */
 const dow = (iso) => (toUtc(iso).getUTCDay() + 6) % 7;
-/** Date locale "AAAA-MM-JJ" d'un instant. */
 export const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export const dayRefOf = (code) => (DAYS.includes(code) ? code : null);
@@ -41,7 +31,6 @@ export const dateOf = (w, day) => plusDays(week1Monday(w.year), (w.week - 1) * 7
 export const addWeeks = (w, n) => isoWeekOf(plusDays(dateOf(w, "m"), 7 * n));
 export const weeksInYear = (year) => isoWeekOf(`${year}-12-28`).week;
 export const sameWeek = (a, b) => a.year === b.year && a.week === b.week;
-/** Le week-end, on affiche déjà la semaine suivante. */
 export function displayWeekFor(iso) {
   const w = isoWeekOf(iso);
   return dow(iso) >= 5 ? addWeeks(w, 1) : w;
@@ -61,21 +50,14 @@ const LONG_DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const SHORT_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const parts = (iso) => iso.split("-").map(Number);
-/** « mer. 25/11 » */
 export const formatDayLabel = (iso) => `${SHORT_DAYS[dow(iso)]} ${pad(parts(iso)[2])}/${pad(parts(iso)[1])}`;
-/** « Mercredi 25 novembre » */
 export const formatLongDay = (iso) => `${LONG_DAYS[dow(iso)]} ${parts(iso)[2]} ${MONTHS[parts(iso)[1] - 1]}`;
-/** « Semaine 48 · 23–27 nov. » */
 export function formatWeekLabel(w, lastDay = "f") {
   const [, am, ad] = parts(dateOf(w, "m"));
   const [, bm, bd] = parts(dateOf(w, lastDay));
   const range = am === bm ? `${ad}–${bd} ${SHORT_MONTHS[bm - 1]}` : `${ad} ${SHORT_MONTHS[am - 1]} – ${bd} ${SHORT_MONTHS[bm - 1]}`;
   return `Semaine ${w.week} · ${range}`;
 }
-
-// ---------------------------------------------------------------------------
-// Groupes (clé « promo|nom » : les noms se répètent d'une promo à l'autre)
-// ---------------------------------------------------------------------------
 
 export const groupKey = (promo, name) => `${promo}|${name}`;
 
@@ -118,7 +100,6 @@ export function descendantsOf(index, key) {
   }
   return out;
 }
-/** Tri « naturel » : 1A < 2A < 10A. */
 export function naturalCompare(a, b) {
   const ra = a.match(/\d+|\D+/g) || [];
   const rb = b.match(/\d+|\D+/g) || [];
@@ -137,7 +118,6 @@ export function leavesOf(index, promo) {
   if (!p) return [];
   return [p.root, ...descendantsOf(index, p.root)].filter((k) => !index.nodes.get(k).children.length).sort(naturalCompare);
 }
-/** Groupes dont les cours concernent `key` : lui-même, ses ancêtres, et les transversaux qui le recoupent. */
 export function relevantGroupKeys(index, key) {
   const anc = ancestorsOf(index, key);
   const out = new Set(anc.length ? anc : [key]);
@@ -146,13 +126,8 @@ export function relevantGroupKeys(index, key) {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Cours
-// ---------------------------------------------------------------------------
-
 const courseOrder = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start || a.id - b.id);
 
-/** Contraintes du département : type de cours -> durée en minutes. */
 export function parseConstraints(json) {
   const o = JSON.parse(json);
   const out = {};
@@ -194,7 +169,6 @@ export function normalizeCourses(json, dept, week, durations) {
 
 export const roomMatches = (courseRoom, name) => courseRoom != null && (courseRoom === name || courseRoom.split("+").includes(name));
 
-/** Filtre : { kind: "group", key, index } | { kind: "tutor"|"room"|"module", id }. */
 export function filterCourses(courses, f) {
   if (f.kind === "group") {
     const keys = relevantGroupKeys(f.index, f.key);
@@ -205,7 +179,6 @@ export function filterCourses(courses, f) {
   return courses.filter((c) => c.moduleAbbrev === f.id);
 }
 
-/** Place côte à côte les cours d'une même journée qui se chevauchent : [{ course, col, cols }]. */
 export function layoutDay(courses) {
   const sorted = [...courses].sort((a, b) => a.start - b.start || b.end - a.end);
   const out = [];
@@ -240,17 +213,10 @@ export function courseTypeLabel(type) {
   const m = /^(CM|TD|TP)\d*$/i.exec(type);
   return m ? m[1].toUpperCase() : type;
 }
-/** Examens et séances notées, affichés en rouge. */
 export const isExam = (c) => c.graded || /^exam/i.test(c.type);
 
-// ---------------------------------------------------------------------------
-// Écran (EdtLogic.kt, Lister.kt)
-// ---------------------------------------------------------------------------
-
-/** Lundi -> vendredi, plus samedi/dimanche seulement s'il y a cours. */
 export const weekDays = (courses) => [...WEEKDAYS, ...["sa", "su"].filter((d) => courses.some((c) => c.day === d))];
 
-/** Aujourd'hui si on regarde la semaine en cours et qu'il est dans la liste, sinon le premier jour. */
 export function defaultDay(week, days, todayIso) {
   if (sameWeek(isoWeekOf(todayIso), week)) {
     const d = dayOfDate(todayIso);
@@ -261,7 +227,6 @@ export function defaultDay(week, days, todayIso) {
 
 export const savedGroupOrNull = (index, saved) => (saved != null && index.nodes.has(saved) ? saved : null);
 
-/** Cible affichée : { kind: "group"|"tutor"|"room"|"module", id } (pour un groupe, id = clé). */
 export function targetTitle(t, index, tutors, courses) {
   if (t.kind === "group") {
     const key = t.id ?? t.key;
@@ -278,14 +243,12 @@ export function targetTitle(t, index, tutors, courses) {
   return c ? `${t.id} · ${c.moduleName}` : t.id;
 }
 
-/** « 1h30 », « 2h », « 45 min » */
 export function formatGap(min) {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return h > 0 ? `${h}h${m > 0 ? pad(m) : ""}` : `${m} min`;
 }
 
-/** "now" | "past" | null, pour l'instant `now` (Date, heure locale). */
 export function courseState(c, now) {
   const today = localDate(now);
   if (c.date < today) return "past";
@@ -294,7 +257,6 @@ export function courseState(c, now) {
   return m >= c.end ? "past" : m >= c.start ? "now" : null;
 }
 
-/** « 05/12 à 14h03 » */
 export function formatStamp(ms) {
   const d = new Date(ms);
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} à ${d.getHours()}h${pad(d.getMinutes())}`;
@@ -302,7 +264,6 @@ export function formatStamp(ms) {
 
 export const sortDay = (courses) => [...courses].sort((a, b) => a.start - b.start || a.end - b.end);
 
-/** Pour chaque cours (déjà trié), la pause qui le précède si elle dure 30 min ou plus, sinon 0. */
 export function gapsBefore(sorted) {
   let lastEnd = -1;
   return sorted.map((c) => {
@@ -314,23 +275,17 @@ export function gapsBefore(sorted) {
 
 export const menuFor = (menu, iso) => menu.find((d) => d.date === iso) || null;
 
-/** Cours pas encore terminés à `now`, dans l'ordre chronologique. */
 export function upcoming(courses, now) {
   const today = localDate(now);
   const m = now.getHours() * 60 + now.getMinutes();
   return courses.filter((c) => c.date > today || (c.date === today && c.end > m)).sort(courseOrder);
 }
 
-/** Un·e enseignant·e peut intervenir dans plusieurs départements ; le reste est listé dans le département courant. */
 export function departmentsForTarget(t, dept, tutors) {
   if (t.kind !== "tutor") return [dept];
   const list = (tutors.find((x) => x.username === t.id) || {}).departments || [];
   return list.length ? [dept, ...list.filter((d) => d !== dept)] : [dept];
 }
-
-// ---------------------------------------------------------------------------
-// Couleurs des modules (mêmes valeurs que l'appli)
-// ---------------------------------------------------------------------------
 
 function fnv1a(s) {
   let h = 2166136261;
@@ -349,15 +304,10 @@ function hslHex(h, s0, l0) {
   const ch = (x) => Math.min(255, Math.max(0, Math.round(x * 255))).toString(16).padStart(2, "0").toUpperCase();
   return `#${ch(f(0))}${ch(f(8))}${ch(f(4))}`;
 }
-/** Couleur douce et stable par module : pastel en clair, sourde en sombre. */
 export function moduleColor(abbrev, dark) {
   const h = fnv1a(abbrev || "?") % 360;
   return dark ? { bg: hslHex(h, 22, 21), fg: "#E4E8EE", accent: hslHex(h, 45, 65) } : { bg: hslHex(h, 45, 93), fg: "#1C2430", accent: hslHex(h, 45, 45) };
 }
-
-// ---------------------------------------------------------------------------
-// Annuaire : départements, enseignants, modules, salles, liens iCal
-// ---------------------------------------------------------------------------
 
 export const FALLBACK_DEPARTMENTS = [
   { code: "INFO", name: "Informatique" },
@@ -384,7 +334,6 @@ export function parseDepartments(html) {
   return out;
 }
 
-/** Enseignant·e (l'adresse mail renvoyée par flopEDT n'est jamais gardée). */
 export const parseTutors = (json) =>
   JSON.parse(json).map((o) => ({ username: o.username, firstName: o.first_name || "", lastName: o.last_name || "", departments: (o.departments || []).map((d) => d && d.abbrev).filter(Boolean) }));
 export const tutorName = (t, fallback) => (t && `${t.firstName} ${t.lastName}`.trim()) || fallback;
@@ -396,7 +345,6 @@ export function parseRooms(json) {
   return [...all].sort(new Intl.Collator("fr").compare);
 }
 
-/** Liens iCal de la page « ics » d'un département ; un nom présent deux fois n'a pas de lien. */
 export function parseIcsLinks(html) {
   const maps = { structural_group: new Map(), tutor: new Map(), room: new Map() };
   const ambiguous = new Set();
@@ -415,5 +363,4 @@ export function parseIcsLinks(html) {
   return { groups: maps.structural_group, tutors: maps.tutor, rooms: maps.room };
 }
 
-/** Pour la recherche : sans accents, en minuscules, sans espaces autour. */
 export const foldSearch = (s) => s.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().trim();

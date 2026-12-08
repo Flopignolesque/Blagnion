@@ -1,4 +1,3 @@
-// Écrans des notes : accueil, onglet Notes, détail d'un module (répartition de la promo), détail d'une UE, absences.
 import { el, safeColor } from "./dom.js";
 import { decoOf } from "./deco/index.js";
 import { kawaiiMascot } from "./deco/kawaii.js";
@@ -6,10 +5,6 @@ import { animateMoyenne } from "./moyenne.js";
 import { simulatorButton } from "./simulator.js";
 import { comment, themeById } from "./theme-spec.js";
 import { actions, fmt, fmtDate, fmtDay, grade, isReal, num, state, timeAgo } from "./state.js";
-
-// ---------------------------------------------------------------------------
-// Petits composants
-// ---------------------------------------------------------------------------
 
 export function pill(note) {
   const v = note && note.value;
@@ -27,7 +22,6 @@ function backBar(title, sub) {
   );
 }
 
-/** Barre min / moyenne / max de la promo, avec ta note. */
 function promoBar(note) {
   const pts = { min: num(note.min), moy: num(note.moy), max: num(note.max), me: num(note.value) };
   if (pts.min == null && pts.moy == null && pts.max == null) return null;
@@ -46,7 +40,6 @@ function promoBar(note) {
   );
 }
 
-/** Histogramme : une colonne par point (0 à 20), ta colonne en couleur. */
 export function histogram(bins, mine, n) {
   const cols = bins.length;
   const max = Math.max(1, ...bins);
@@ -67,13 +60,8 @@ export function histogram(bins, mine, n) {
   return el("figure", { class: "histo-wrap" }, svg, el("figcaption", { class: "meta", text: n ? `Répartition de la promo (${n} notes)` : "Répartition de la promo" }));
 }
 
-// ---------------------------------------------------------------------------
-// Accueil (ui/Tabs.kt : homeTab, HeaderCard)
-// ---------------------------------------------------------------------------
-
 const theme = () => (actions.theme ? actions.theme() : themeById("auto"));
 
-/** Moyenne générale et chiffres du semestre, posés sur le fond du thème (sans carte colorée). */
 function hero(r) {
   const t = theme();
   const moy = r.moyenne && r.moyenne.value;
@@ -105,12 +93,9 @@ function hero(r) {
       : null,
     r.situation ? el("p", { class: "situation", text: String(r.situation).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() }) : null,
   );
-  // Décor Légendaire derrière l'en-tête : monté une fois l'en-tête à l'écran (taille connue) ;
-  // il s'arrête de lui-même quand l'en-tête est remplacé.
   if (backdrop) {
     requestAnimationFrame(() => {
       if (!section.isConnected) return;
-      // Centre du gros chiffre, en coordonnées de l'en-tête : l'astre, la bulle ou l'auréole s'y placent.
       const hb = section.getBoundingClientRect();
       const nb = big.getBoundingClientRect();
       backdrop(section, window, r, { x: nb.left + nb.width / 2 - hb.left, y: nb.top + nb.height / 2 - hb.top });
@@ -125,7 +110,6 @@ function rowButton(onClick, ...children) {
 
 const newBadge = () => el("span", { class: "new-badge", text: theme().vocab.newBadge });
 
-/** Dernières notes : les nouvelles d'abord (badge du thème), sinon les 3 plus récentes. */
 function latest(r) {
   const out = [];
   for (const m of r.modules || []) for (const e of m.evals) if (e.note && isReal(e.note.value)) out.push({ m, e });
@@ -168,7 +152,6 @@ function latest(r) {
   );
 }
 
-/** Carte d'UE : liseré de sa couleur, code, titre, rang / ECTS / promo, moyenne. */
 function ueCard(u) {
   const n = num(u.moyenne && u.moyenne.value);
   const details = [u.rang ? "Rang " + u.rang : null, u.ects ? "ECTS " + u.ects : null, u.moyenne && u.moyenne.moy != null ? "Promo " + fmt(u.moyenne.moy) : null].filter(Boolean);
@@ -209,10 +192,6 @@ export function homeScreen() {
     uesBlock(r),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Onglet Notes (ui/Tabs.kt : notesTab) : recherche, filtres, tri, matières
-// ---------------------------------------------------------------------------
 
 const SORTS = [
   ["code", "Code"],
@@ -293,7 +272,6 @@ export function notesScreen() {
   );
 }
 
-/** Moyenne indicative d'un module, pondérée par les coefs des évaluations notées. */
 export function moduleAverage(m) {
   let sum = 0;
   let w = 0;
@@ -336,10 +314,6 @@ function semesterPicker(r) {
     ),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Détail d'un module
-// ---------------------------------------------------------------------------
 
 function distBlock(e) {
   const d = state.dist[e.id];
@@ -398,10 +372,6 @@ export function moduleScreen(code) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Détail d'une UE
-// ---------------------------------------------------------------------------
-
 export function ueScreen(code) {
   const r = state.releve;
   const ue = (r.ues || []).find((x) => x.code === code);
@@ -450,10 +420,6 @@ export function ueScreen(code) {
       : el("p", { class: "meta", text: "Aucun coefficient connu pour cette UE." }),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Absences
-// ---------------------------------------------------------------------------
 
 export function absencesScreen() {
   const r = state.releve;

@@ -1,11 +1,3 @@
-// Option « notifications site fermé » : identifiants chiffrés en enveloppe + empreintes des notes déjà vues.
-//
-// Secrets (jamais dans le dépôt) :
-//   AUTH_MASTER_KEY_V<n>  32 octets base64url, clé maîtresse version n (AUTH_MASTER_KEY_VERSION, 1 par défaut)
-//   AUTH_NOTES_KEY        32 octets base64url, HMAC des notes vues
-// Rotation : poser AUTH_MASTER_KEY_V2 puis AUTH_MASTER_KEY_VERSION=2 ; le cron rechiffre les DEK (rewrap),
-// et l'ancienne clé peut être retirée quand plus aucune ligne n'a kv = 1 (voir docs/web/SECURITE.md).
-
 import { b64uDec, b64uEnc } from "./crypto.js";
 
 const te = new TextEncoder();
@@ -48,7 +40,6 @@ async function ungcm(key, aad, s) {
   return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12), additionalData: aad }, key, raw.slice(12)));
 }
 
-/** Chiffre les identifiants pour le stockage : renvoie { kv, wdek, creds }. */
 export async function wrapCreds(env, pub, creds) {
   const v = masterVersion(env);
   const dekRaw = crypto.getRandomValues(new Uint8Array(32));
@@ -79,7 +70,6 @@ export async function unwrapCreds(env, row) {
   }
 }
 
-/** Rotation : rechiffre la DEK avec la clé maîtresse courante (les identifiants ne sont jamais déchiffrés ici). */
 export async function rewrap(env, row) {
   const v = masterVersion(env);
   if (row.kv === v) return null;
@@ -89,7 +79,6 @@ export async function rewrap(env, row) {
   return { kv: v, wdek };
 }
 
-/** Empreintes à clé des notes du relevé (une note se devine en 2000 essais : un SHA-256 nu ne suffirait pas). */
 export async function noteHashes(env, pub, releve) {
   if (!env.AUTH_NOTES_KEY) throw new NotifyError("config");
   const key = await importRaw(env.AUTH_NOTES_KEY, ["sign"], { name: "HMAC", hash: "SHA-256" });

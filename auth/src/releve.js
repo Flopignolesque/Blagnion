@@ -1,6 +1,3 @@
-// Mise en forme du relevé ScoDoc (port de app/.../data/Models.kt → Parser).
-// Le navigateur ne reçoit que ce résumé : chaque champ est typé, borné en longueur, et rien d'autre ne passe.
-
 const MAX_STR = 300;
 
 function str(v) {
@@ -90,8 +87,6 @@ function ue(code, o) {
   };
 }
 
-// ---------- Répartition des notes (format variable selon la passerelle) ----------
-
 const REPART_KEYS = [
   "repartition", "répartition", "repartition_notes", "histogramme", "histogram", "histo",
   "distribution", "notes_promo", "notes_groupe", "notes",
@@ -142,7 +137,6 @@ function repartition(e) {
   return null;
 }
 
-// Poids de l'évaluation dans chaque UE (ScoDoc BUT) ; null si le relevé n'en donne pas.
 function poidsOf(p) {
   if (!obj(p)) return null;
   const out = {};
@@ -180,8 +174,6 @@ function modules(o, sae) {
   }
   return out;
 }
-
-// ---------- Absences ----------
 
 function isoTime(v) {
   const m = v && String(v).match(/T(\d{2}):(\d{2})/);

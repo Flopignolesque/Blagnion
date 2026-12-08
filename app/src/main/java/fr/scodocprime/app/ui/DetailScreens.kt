@@ -74,10 +74,6 @@ internal fun DetailScaffold(vm: MainViewModel, title: String, subtitle: String?,
     )
 }
 
-// =====================================================================
-// Ressource / SAÉ
-// =====================================================================
-
 @Composable
 fun ModuleDetailScreen(vm: MainViewModel, code: String) {
     val r = vm.releve
@@ -147,7 +143,6 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
                 item { InfoCard("Aucune évaluation pour l'instant.") }
             }
             items(m.evaluations, key = { it.key }) { e ->
-                // Histogramme de la promo : chargé automatiquement pour les évaluations notées.
                 if (e.hasNote) LaunchedEffect(e.id) { vm.loadRepartition(e.id) }
                 EvaluationCard(e, e.key in hl, if (e.hasNote) vm.repartitions[e.id] else null) { vm.loadRepartition(e.id) }
             }
@@ -208,10 +203,6 @@ private fun EvaluationCard(e: Evaluation, isNew: Boolean, repart: Repart?, onRet
         }
     }
 }
-
-// =====================================================================
-// UE + simulateur
-// =====================================================================
 
 @Composable
 fun UeDetailScreen(vm: MainViewModel, code: String) {

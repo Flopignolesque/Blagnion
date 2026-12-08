@@ -1,5 +1,3 @@
-// Thème Légendaire « Noir & or » (ui/LegendNoirOr.kt) : marbre noir veiné, éventails Art déco, poussière d'or
-// qui tourbillonne autour du doigt, éclat d'or au tap ; en-tête : soleil Art déco et cadre à coins en escalier.
 import { simCanvas, mulberry, TAU, clamp, rgba, grad, radial, numVal, line, disc, ring } from "./legend.js";
 
 const PI = Math.PI;
@@ -12,7 +10,6 @@ const N_DUST = 110;
 const N_SPARKS = 14;
 const N_TRAIL = 28;
 
-/** Veine : marche aléatoire (courbes douces), avec quelques branches. Renvoie une liste de tracés [[x, y], …]. */
 function walk(rnd, x0, y0, base, steps, branch, out) {
   let x = x0;
   let y = y0;
@@ -56,7 +53,6 @@ const stroke = (g, color, width, alpha) => {
   g.lineCap = "round";
 };
 
-/** Marbre noir : fond, nuages, éventails Art déco, veines grises, vignette, double filet d'or. */
 function paintMarble(g, w, h) {
   const rnd = mulberry(1925);
   g.globalAlpha = 1;
@@ -180,7 +176,6 @@ function noirSim() {
   function marble(g) {
     const { w, h } = s;
     if (s.marble === null) {
-      // Marbre précalculé à mi-résolution (comme l'appli) ; sans canvas hors écran, dessiné à chaque image.
       const make = globalThis.OffscreenCanvas ? (a, b) => new globalThis.OffscreenCanvas(a, b) : globalThis.document ? (a, b) => Object.assign(globalThis.document.createElement("canvas"), { width: a, height: b }) : null;
       s.marble = false;
       if (make) {
@@ -209,7 +204,6 @@ function noirSim() {
       stroke(g, LIGHT, 1, 0.24);
       strokeVein(g, v);
     }
-    // Reflet doré qui balaie l'écran en diagonale toutes les 8 s
     const k = ((t % 8) - 0.4) / 2.2;
     if (k >= 0 && k <= 1) {
       const diag = (w + h) * 0.7071;
@@ -226,7 +220,6 @@ function noirSim() {
     }
     const f = s.finger;
     if (f.down && f.has) disc(g, f.x, f.y, 80, radial(g, f.x, f.y, 80, [[0, rgba(LIGHT, 0.16)], [0.5, rgba(GOLD, 0.06)], [1, rgba(GOLD, 0)]]));
-    // Poussière d'or
     const tx = s.tilt.x * 14;
     const ty = s.tilt.y * 14;
     s.dust.forEach((d, i) => {
@@ -244,7 +237,6 @@ function noirSim() {
         line(g, px, py - l, px, py + l, CREAM, 0.7, a);
       }
     });
-    // Traînée scintillante du doigt
     s.trail.forEach((p, j) => {
       const age = t - p.t;
       if (age < 0 || age > 0.7) return;
@@ -256,7 +248,6 @@ function noirSim() {
       line(g, p.x - l, cy, p.x + l, cy, LIGHT, 0.7, a * 0.6);
       line(g, p.x, cy - l, p.x, cy + l, LIGHT, 0.7, a * 0.6);
     });
-    // Éclats d'or : flash, anneaux, étoile, étincelles
     for (const b of s.bursts) {
       const q = t - b.t;
       if (q < 0 || q > 1) continue;
@@ -281,11 +272,6 @@ function noirSim() {
   return s;
 }
 
-// ---------------------------------------------------------------------
-// En-tête : soleil Art déco derrière la moyenne + cadre à coins en escalier
-// ---------------------------------------------------------------------
-
-/** Cadre Art déco : 4 bords + coins en escalier (n marches de taille st). */
 function stepFrame(g, l, t, r, b, st, n) {
   const ns = n * st;
   g.beginPath();
@@ -323,7 +309,7 @@ function sun(r) {
     const { w, h, t } = s;
     if (w <= 0 || h <= 0) return;
     const ph = (t / 3.8) % 2;
-    const lin = ph < 1 ? ph : 2 - ph; // aller-retour
+    const lin = ph < 1 ? ph : 2 - ph;
     const p = lin * lin * (3 - 2 * lin);
     const cx = 78;
     const cy = s.ay ?? Math.min(118, h * 0.5);

@@ -1,6 +1,3 @@
-// Thèmes : les mêmes que l'appli (ui/Themes.kt), tous disponibles pour tout le monde (ui/ThemesScreen.kt).
-// Le choix (thème + mode Système / Clair / Sombre) reste sur l'appareil, chiffré dans IndexedDB.
-
 import { decoOf, mountDeco, mountOverlay } from "./deco/index.js";
 import { el } from "./dom.js";
 import { actions, registry } from "./state.js";
@@ -15,14 +12,12 @@ const MODES = [
   ["light", "Clair"],
   ["dark", "Sombre"],
 ];
-// Polices du thème : en attendant les fichiers de police, l'équivalent système le plus proche.
 const FONT = { cursive: "round", serif: "serif", limelight: "serif", audiowide: "wide", mono: "mono", pixel: "mono", type: "type", hand: "hand" };
 
 const prefs = { theme: "auto", mode: "system" };
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 const VARS = ["--paper", "--surface", "--ink", "--ink-2", "--line", "--accent", "--accent-2", "--on-accent", "--hero-ink", "--container", "--accent-soft"];
 
-/** Thème équipé. */
 export const current = () => themeById(prefs.theme);
 
 function setVars(vars) {
@@ -34,10 +29,8 @@ function setVars(vars) {
 const opaque = (c) => (c && c.length === 9 ? c.slice(0, 7) : c);
 
 let deco = { id: null, unmount: () => {} };
-/** Thèmes Légendaires (ui/Legendary.kt) : cartes, en-tête et moyenne propres au thème. */
 export const LEGENDARY = new Set(["cosmos", "aquarium", "noiror", "arcenciel", "neant", "divin"]);
 
-/** Décor animé du thème, derrière tout le contenu (#deco). Remonté seulement si le thème change. */
 function setDeco(id) {
   if (deco.id === id) return;
   deco.unmount();
@@ -55,7 +48,6 @@ function setDeco(id) {
   deco = { id, unmount: () => off.forEach((f) => f()) };
 }
 
-/** Applique un thème : variables CSS sur <html> (CSSOM, compatible CSP) + classes de mode, décor et police. */
 export function applyTheme(id, mode = prefs.mode) {
   const t = themeById(id);
   const root = document.documentElement;
@@ -67,7 +59,6 @@ export function applyTheme(id, mode = prefs.mode) {
   const c = t.colors;
   const sc = dark ? c.dark || c.light : c.light || c.dark;
   if (!sc) {
-    // Thème Normal : palette de repli de l'appli (Android < 12), clair ou sombre.
     root.classList.add("mode-" + (dark ? "dark" : "light"));
     setVars(dark ? { "--accent": c.accent.dark, "--accent-2": c.accent.darkTertiary } : { "--accent": c.accent.light, "--accent-2": c.accent.lightTertiary });
     meta?.setAttribute("content", dark ? "#14131A" : c.accent.light);
@@ -98,7 +89,6 @@ export function applyTheme(id, mode = prefs.mode) {
   setDeco(t.id);
 }
 darkQuery.addEventListener("change", () => applyTheme(prefs.theme));
-// Tap sur une carte : onde (Aquarium), bord qui s'effrite (Néant).
 document.addEventListener(
   "click",
   (e) => {
@@ -127,11 +117,6 @@ async function setMode(mode) {
   await save();
 }
 
-// ---------------------------------------------------------------------------
-// Écrans
-// ---------------------------------------------------------------------------
-
-/** Aperçu d'un thème : dégradé de ses couleurs + son emoji. */
 export function preview(t, cls = "theme-preview") {
   const p = t.preview.length >= 2 ? t.preview : [t.preview[0], t.preview[0]];
   return el("span", { class: cls, "aria-hidden": "true", vars: { "--a": p[0], "--b": p[1], "--c": p[2] || p[1] } }, el("span", { text: t.emoji }));
@@ -200,10 +185,6 @@ function appearanceSection() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Branchements
-// ---------------------------------------------------------------------------
-
 registry.views.themes = themesScreen;
 registry.settings.push(appearanceSection);
 actions.equipTheme = equip;
@@ -215,7 +196,6 @@ actions.beforeWipe = async () => {
   applyTheme("auto");
 };
 
-// Chargé avant le premier affichage (app.js attend ce module).
 const saved = await vault.loadPref("theme").catch(() => null);
 if (saved && typeof saved === "object") {
   prefs.theme = themeById(saved.theme).id;

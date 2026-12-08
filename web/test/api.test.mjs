@@ -1,4 +1,3 @@
-// Tests de l'API : session, en-têtes, connexion, rejeu, CSRF, liste blanche, limites.
 import { sealForServer } from "../public/js/envelope.js";
 
 let ipSeq = 10;
@@ -19,7 +18,6 @@ export default async function (ctx) {
   const login = async (c, payload, extra = {}) => c.write("/api/notes/login", await env(c, "login", payload), { ...as(c), ...extra });
   const useUser = (u) => (fake.state.user = u);
 
-  // -------------------------------------------------------------------------
   section("Session et en-têtes de sécurité");
   const c = new Client();
   c.ip = freshIp();
@@ -48,7 +46,6 @@ export default async function (ctx) {
   }
   ok((await c.req("GET", "/api/session")).headers.get("cache-control") === "no-store", "réponses /api jamais mises en cache");
 
-  // Emploi du temps et Crous : seulement avec une session, et seulement les chemins de l'appli.
   const nobody = new Client();
   ok((await nobody.req("GET", "/api/crous")).status === 401 && (await nobody.req("GET", "/api/edt/api/rooms/all/?dept=INFO")).status === 401, "EDT et Crous : 401 sans session");
   ok((await c.req("GET", "/api/edt/admin/")).status === 404 && (await c.req("GET", "/api/edt/api/rooms/all/?dept=INFO&url=x")).status === 404, "EDT : chemin ou paramètre hors liste -> 404");
@@ -56,7 +53,6 @@ export default async function (ctx) {
   ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) && !/\son[a-z]+=/i.test(html) && !/style=/i.test(html), "index.html : aucun script, style ou gestionnaire en ligne");
   ok(!/https?:\/\//.test(html.replace(/http:\/\/www\.w3\.org[^"]*/g, "")), "index.html : aucune ressource externe");
 
-  // -------------------------------------------------------------------------
   section("Connexion");
   useUser("camille.test");
   let r = await login(c, { user: "camille.test", pass: CANARY, remember: true });
@@ -94,7 +90,6 @@ export default async function (ctx) {
   r = await other.write("/api/notes/refresh", await env(other, "refresh", { sealed: sealedA }), as(other));
   ok(r.status === 401 && r.json.relogin === true, "blob scellé volé, utilisé depuis une autre session : refusé");
 
-  // -------------------------------------------------------------------------
   section("Anti-rejeu de l'enveloppe chiffrée");
   useUser("rejeu.test");
   let e = await env(c, "login", { user: "rejeu.test", pass: CANARY });
@@ -119,7 +114,6 @@ export default async function (ctx) {
   r = await c.write("/api/notes/login", { user: "rejeu.test", pass: CANARY }, as(c));
   ok(r.status === 400, "identifiants envoyés en clair (sans enveloppe) : refusés");
 
-  // -------------------------------------------------------------------------
   section("CSRF");
   useUser("csrf.test");
   const good = () => env(c, "login", { user: "csrf.test", pass: CANARY });
@@ -145,7 +139,6 @@ export default async function (ctx) {
   r = await c.req("PUT", "/api/session");
   ok(r.status === 405, "méthode PUT refusée");
 
-  // -------------------------------------------------------------------------
   section("Liste blanche des hôtes");
   useUser("liste.blanche");
   const casPostsBefore = fake.state.log.filter((l) => l.method === "POST").length;
@@ -163,7 +156,6 @@ export default async function (ctx) {
   ok(fake.state.log.filter((l) => l.method === "POST").length === casPostsBefore, "aucun mot de passe posté pendant ces trois attaques");
   ok(!fake.state.log.some((l) => l.path.startsWith("/steal")), "rien envoyé à l'URL piégée");
 
-  // -------------------------------------------------------------------------
   section("Déconnexion");
   const d = await newClient();
   r = await d.write("/api/session/logout", {}, as(d));

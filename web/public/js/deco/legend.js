@@ -1,16 +1,11 @@
-// Base commune des thèmes Légendaires (ui/Legendary.kt) : doigt, taps, inclinaison du téléphone,
-// et simulation dessinée sur un canvas (pas de temps dt borné à 50 ms).
 import { canvasDeco } from "./canvas.js";
 
-/** Où est le doigt (coordonnées de la fenêtre = du décor plein écran) ; derniers taps (8 max). */
 export const touch = { x: 0, y: 0, has: false, down: false, lastMove: 0, taps: [] };
-/** Inclinaison lissée, x et y entre -1 et 1 (0 = tenu droit). */
 export const tilt = { x: 0, y: 0 };
 
 let nextTap = 1;
 let installed = false;
 
-/** Écoute le doigt et l'inclinaison sur toute la page, sans jamais gêner clics ni défilement. */
 export function installInput(env = globalThis) {
   if (installed || !env.addEventListener) return;
   installed = true;
@@ -49,7 +44,6 @@ export function installInput(env = globalThis) {
   };
   env.addEventListener("pointerup", up, opts);
   env.addEventListener("pointercancel", () => (touch.down = false), opts);
-  // Android : l'orientation arrive sans autorisation. iPhone : demande d'autorisation, non faite ici.
   let restY = NaN;
   env.addEventListener("deviceorientation", (e) => {
     if (e.gamma == null || e.beta == null) return;
@@ -61,10 +55,6 @@ export function installInput(env = globalThis) {
   });
 }
 
-/**
- * Canvas animé par une simulation : make() -> sim avec resize(w, h), onTap(x, y)?, step(dt), draw(g).
- * Les taps arrivent en coordonnées de la fenêtre ; `local` les ramène au canvas (en-tête).
- */
 export function simCanvas(make, { local = false } = {}) {
   return canvasDeco({
     init(w, h, prev) {
@@ -102,7 +92,6 @@ export function simCanvas(make, { local = false } = {}) {
   });
 }
 
-/** Vague « onde au tap » sur les cartes : petit élément ajouté au point touché, retiré après l'animation. */
 export function cardRipple(e) {
   const card = e.target && e.target.closest && e.target.closest(".card, .rows, .summary-card, .eval-card");
   if (!card) return;
@@ -126,19 +115,16 @@ export const TAU = Math.PI * 2;
 export const lerp = (a, b, f) => a + (b - a) * f;
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-/** "#RRGGBB" + opacité -> "rgba(…)". */
 export function rgba(hex, a = 1) {
   const n = parseInt(hex.slice(1, 7), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
-/** Mélange de deux couleurs "#RRGGBB". */
 export function mix(h1, h2, f) {
   const a = parseInt(h1.slice(1, 7), 16);
   const b = parseInt(h2.slice(1, 7), 16);
   const c = (s) => Math.round(lerp((a >> s) & 255, (b >> s) & 255, f));
   return `rgb(${c(16)},${c(8)},${c(0)})`;
 }
-/** Dégradé : stops = [[position, couleur], …]. */
 export function grad(g, x0, y0, x1, y1, stops) {
   const gr = g.createLinearGradient(x0, y0, x1, y1);
   for (const [p, c] of stops) gr.addColorStop(p, c);
@@ -149,18 +135,15 @@ export function radial(g, x, y, r, stops) {
   for (const [p, c] of stops) gr.addColorStop(p, c);
   return gr;
 }
-/** Dégradé conique (repli : linéaire si le navigateur ne connaît pas createConicGradient). */
 export function conic(g, x, y, colors) {
   const gr = g.createConicGradient ? g.createConicGradient(0, x, y) : g.createLinearGradient(x - 50, y, x + 50, y);
   colors.forEach((c, i) => gr.addColorStop(i / (colors.length - 1), c));
   return gr;
 }
-/** Couleur d'une note (ui/Theme.kt : noteColor). */
 export function noteColor(v) {
   if (v == null || Number.isNaN(v)) return "#8A8F98";
   return v >= 14 ? "#14935A" : v >= 10 ? "#43A047" : v >= 8 ? "#E6891A" : "#D64545";
 }
-/** Trait (ligne) simple. */
 export function line(g, x1, y1, x2, y2, color, width, alpha = 1) {
   g.globalAlpha = alpha;
   g.strokeStyle = color;
@@ -188,7 +171,6 @@ export function ring(g, x, y, r, stroke, width, alpha = 1) {
   g.arc(x, y, r, 0, TAU);
   g.stroke();
 }
-/** Valeur numérique d'une moyenne ({ value } ou brute, virgule acceptée) ; NaN sinon. */
 export function numVal(m) {
   const raw = m && typeof m === "object" ? m.value : m;
   return raw == null || raw === "" ? NaN : Number(String(raw).replace(",", "."));

@@ -27,7 +27,6 @@ import fr.scodocprime.app.edt.savedGroupOrNull
 import fr.scodocprime.app.ui.MainViewModel
 import fr.scodocprime.app.ui.Route
 
-/** Onglet EDT : ton groupe enregistré, ou le choix du groupe. */
 @Composable
 fun EdtTab(vm: MainViewModel) {
     val evm: EdtViewModel = viewModel(key = "edt-own")
@@ -40,7 +39,6 @@ fun EdtTab(vm: MainViewModel) {
         val g = prefs.edtGroup
         if (!picking && d != null && g != null) evm.bind(d, Target.Group(g), null)
     }
-    // Groupe enregistré disparu de l'arbre flopEDT (nouvelle année…) : on redemande.
     val index = evm.meta.index
     LaunchedEffect(index) {
         val t = evm.target
@@ -71,7 +69,6 @@ fun EdtTab(vm: MainViewModel) {
     }
 }
 
-/** Emploi du temps d'une autre cible (prof, salle, module, autre groupe), ouvert depuis une fiche cours. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: IsoWeek?) {
@@ -89,7 +86,6 @@ fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: Is
     }
 }
 
-/** Liste des prochains cours d'une cible. */
 @Composable
 fun EdtListerScreen(vm: MainViewModel, dept: String, target: Target) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -104,7 +100,6 @@ fun EdtListerScreen(vm: MainViewModel, dept: String, target: Target) {
     }
 }
 
-/** Recherche (prof, module, salle). */
 @Composable
 fun EdtSearchScreen(vm: MainViewModel) {
     val ctx = androidx.compose.ui.platform.LocalContext.current

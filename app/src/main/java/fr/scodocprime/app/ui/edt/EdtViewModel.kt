@@ -39,7 +39,6 @@ data class MetaState(val status: LoadStatus = LoadStatus.Loading, val index: Gro
 
 data class WeekState(val status: LoadStatus = LoadStatus.Loading, val courses: List<Course> = emptyList(), val offlineSince: Long? = null)
 
-/** Un emploi du temps affiché (le sien, ou celui d'un·e prof / salle / module / autre groupe). */
 class EdtViewModel(app: Application) : AndroidViewModel(app) {
     val client = sharedClient(app)
     val prefs = Prefs(app)
@@ -58,14 +57,12 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
     var menu by mutableStateOf<List<DayMenu>>(emptyList())
         private set
 
-    /** Sens de l'animation : 1 = suivant, -1 = précédent. */
     var dir by mutableIntStateOf(0)
 
     private var pendingDay: DayRef? = null
     private var weekJob: Job? = null
     private var loadedAt = 0L
 
-    /** Cours de la semaine qui concernent la cible. */
     val courses: List<Course> by derivedStateOf {
         val t = target ?: return@derivedStateOf emptyList()
         if (data.status != LoadStatus.Ready) return@derivedStateOf emptyList()
@@ -127,7 +124,6 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         load(w, silent = false)
     }
 
-    /** Glissement d'un jour ; au bord de la semaine, on passe à la semaine voisine. */
     fun swipeDay(step: Int) {
         val i = days.indexOf(day) + step
         if (i in days.indices) {
@@ -163,7 +159,6 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         load(week, silent = false)
     }
 
-    /** Bouton Actualiser : tout recharger (arbre des groupes, semaine affichée, menu). */
     fun refresh() {
         if (dept == null) return
         loadMeta()
@@ -171,7 +166,6 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         if (prefs.edtShowMenu) loadMenu()
     }
 
-    /** Au retour dans l'appli : recharge en douce si les données ont plus de 5 min. */
     fun refreshOnResume() {
         if (dept == null) return
         if (meta.status == LoadStatus.Error) loadMeta()
@@ -183,7 +177,6 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         @Volatile private var shared: FlopClient? = null
 
-        /** Un seul client (et donc un seul cache) pour tous les emplois du temps. */
         fun sharedClient(ctx: Context): FlopClient = shared ?: synchronized(this) {
             shared ?: FlopClient(HttpFetcher, File(ctx.applicationContext.cacheDir, "edt")).also { shared = it }
         }

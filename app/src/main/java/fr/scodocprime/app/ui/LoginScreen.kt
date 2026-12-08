@@ -63,7 +63,6 @@ fun WebLoginScreen(vm: MainViewModel) {
     var progress by remember { mutableIntStateOf(0) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var autoSubmitted by remember { mutableStateOf(false) }
-    // Passe à true si l'utilisateur clique un lien vers un autre site : plus de remplissage auto.
     var navigatedAway by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val activity = ctx.findActivity()
@@ -117,7 +116,6 @@ fun WebLoginScreen(vm: MainViewModel) {
             AndroidView(
                 factory = { c ->
                     WebView(c).apply {
-                        // Même cause que l'écran blanc de Mails : sans MATCH_PARENT, la page aurait une hauteur nulle.
                         layoutParams = android.view.ViewGroup.LayoutParams(
                             android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         )
@@ -127,8 +125,6 @@ fun WebLoginScreen(vm: MainViewModel) {
                         val cm = CookieManager.getInstance()
                         cm.setAcceptCookie(true)
                         cm.setAcceptThirdPartyCookies(this, true)
-                        // Capture des identifiants tapés : canal dont Android garantit l'origine (pas de pont
-                        // JavaScript ouvert à toutes les pages). On n'accepte que la page principale, sur le CAS ou ScoDoc.
                         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
                             WebViewCompat.addWebMessageListener(this, "ScodocPrime", setOf("*")) { _, message, origin, isMainFrame, _ ->
                                 if (!isMainFrame || !vm.isCaptureOrigin(origin.toString())) return@addWebMessageListener
@@ -150,7 +146,6 @@ fun WebLoginScreen(vm: MainViewModel) {
                                 val trusted = vm.isTrustedLoginPage(url, navigatedAway)
                                 vm.webPageTrusted = trusted
                                 if (trusted) view.evaluateJavascript(HOOK_JS, null)
-                                // Page du CAS uniquement : on remplit avec les identifiants enregistrés (envoi auto une seule fois).
                                 if (trusted) view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
                                     if (has == "true" && vm.hasCreds) {
                                         val submit = vm.autoLogin && !autoSubmitted && !vm.prefs.credsRejected

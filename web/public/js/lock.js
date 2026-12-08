@@ -1,7 +1,3 @@
-// Verrou de l'appli (portage de « Verrouiller l'appli », ui/SettingsScreen.kt) : Face ID, Touch ID ou code de
-// l'appareil, via WebAuthn et l'authentificateur intégré (jamais une clé externe). Désactivé par défaut.
-// C'est un écran de confidentialité local : il empêche quelqu'un qui prend le téléphone déverrouillé de voir
-// tes notes. Rien ne part au serveur ; seul l'identifiant de la clé est gardé, dans le coffre de l'appareil.
 import { el } from "./dom.js";
 import { actions, registry, rerender } from "./state.js";
 import * as vault from "./vault.js";
@@ -18,7 +14,6 @@ const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
 const save = () => vault.savePref("lock", lk.cred ? { cred: lk.cred, delay: lk.delay } : null).catch(() => {});
 
-/** Demande Face ID pour la clé enregistrée ; true seulement si l'appareil a vérifié la personne (bit UV). */
 async function verify() {
   if (!lk.cred || !window.PublicKeyCredential) return false;
   try {
@@ -56,10 +51,6 @@ async function enroll() {
   return b64u(c.rawId);
 }
 
-// ---------------------------------------------------------------------------
-// Écran de verrouillage
-// ---------------------------------------------------------------------------
-
 function paintLock() {
   const node = document.getElementById("lock");
   if (!node) return;
@@ -68,7 +59,6 @@ function paintLock() {
     el("p", { class: "lock-text", text: "Appli verrouillée" }),
     el("button", { class: "btn primary", type: "button", disabled: lk.busy, text: "Déverrouiller", on: { click: unlock } }),
     lk.msg ? el("p", { class: "form-error", role: "alert", text: lk.msg }) : null,
-    // Issue de secours (clé supprimée de l'appareil, Face ID changé…) : tout effacer, jamais ouvrir sans vérification.
     lk.msg
       ? el("button", {
           class: "btn ghost lock-reset",
@@ -115,10 +105,6 @@ document.addEventListener("visibilitychange", () => {
   else if (lk.hiddenAt != null && !lk.locked && Date.now() - lk.hiddenAt >= lk.delay * 1000) showLock();
   if (document.visibilityState === "visible") lk.hiddenAt = null;
 });
-
-// ---------------------------------------------------------------------------
-// Réglages : section « Sécurité »
-// ---------------------------------------------------------------------------
 
 async function toggle(on, input) {
   lk.msg = "";
@@ -205,7 +191,6 @@ actions.beforeWipe = async () => {
   if (prevWipe) await prevWipe();
 };
 
-// Chargé avant le premier affichage (app.js attend ce module) : verrouillé dès l'ouverture si activé.
 const saved = await vault.loadPref("lock").catch(() => null);
 if (saved && typeof saved.cred === "string") {
   lk.cred = saved.cred;

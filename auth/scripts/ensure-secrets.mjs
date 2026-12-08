@@ -1,9 +1,3 @@
-// Crée les secrets manquants d'un Worker, directement chez Cloudflare. N'affiche JAMAIS une valeur.
-// Usage (CI) : node auth/scripts/ensure-secrets.mjs <wrangler.toml> NOM:type [NOM:type …]
-//   type = ecdh  (clé privée P-256 + kid, au format JWK)
-//        | key32 (32 octets aléatoires, base64url)
-// Les secrets existants ne sont jamais remplacés (rotation : voir docs/web/SECURITE.md).
-
 import { spawnSync } from "node:child_process";
 import { randomBytes, webcrypto } from "node:crypto";
 import path from "node:path";
@@ -48,7 +42,7 @@ for (const spec of specs) {
   const r = run(["secret", "put", name, "-c", config], value);
   value = null;
   if (r.status !== 0) {
-    console.error(`${name} : échec de l'enregistrement`); // pas de sortie de wrangler : elle pourrait citer la valeur
+    console.error(`${name} : échec de l'enregistrement`);
     process.exit(1);
   }
   console.log(`${name} : créé`);

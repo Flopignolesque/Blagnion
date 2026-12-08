@@ -1,8 +1,6 @@
-// Barre du bas et menu « Plus », portage de ui/BottomTabs.kt : 5 onglets fixes, mêmes noms pour tous les thèmes.
 import { el } from "./dom.js";
 import { actions, state } from "./state.js";
 
-// Icônes Material (chemins SVG 24×24).
 const ICONS = {
   home: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",
   list: "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z",
@@ -23,14 +21,12 @@ export const icon = (name, cls = "ic") =>
 const TABS = [];
 const PLUS = [];
 
-/** Ajoute (ou remplace, même id) un onglet de la barre du bas. */
 export function registerTab(t) {
   const i = TABS.findIndex((x) => x.id === t.id);
   if (i >= 0) TABS[i] = { ...TABS[i], ...t };
   else TABS.push(t);
 }
 
-/** Ajoute (ou remplace) une entrée du menu Plus : { id, label, icon, open } ou { id, label, icon, href } (lien externe). */
 export function registerPlusEntry(e) {
   const i = PLUS.findIndex((x) => x.id === e.id);
   if (i >= 0) PLUS[i] = { ...PLUS[i], ...e };
@@ -83,7 +79,6 @@ export function plusScreen() {
 }
 
 registerTab({ id: "plus", label: "Plus", icon: "menu", screen: plusScreen });
-// Ordre des onglets : Accueil, Notes, EDT, Mails, Plus (les autres modules remplacent leur entrée par id).
 for (const [id, label, ic] of [["accueil", "Accueil", "home"], ["notes", "Notes", "list"], ["edt", "EDT", "date"], ["mails", "Mails", "mail"]].reverse()) {
   TABS.unshift({ id, label, icon: ic, screen: () => el("main", { class: "screen" }) });
 }

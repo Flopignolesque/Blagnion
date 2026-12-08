@@ -1,4 +1,3 @@
-// Blagnion — site installable. Connexion, notes (module, UE, simulateur, absences), réglages.
 import { ApiError, logout, sealedPost, session } from "./api.js";
 import { el, mount } from "./dom.js";
 import { mailsScreen } from "./mails.js";
@@ -12,17 +11,12 @@ const root = document.getElementById("app");
 const MAX_DIST = 30;
 const extraSettings = registry.settings;
 
-// ---------------------------------------------------------------------------
-// Données
-// ---------------------------------------------------------------------------
-
 function noteMap(r) {
   const m = {};
   for (const mod of r.modules || []) for (const e of mod.evals) if (e.note && isReal(e.note.value)) m[e.key] = e.note.value;
   return m;
 }
 
-/** Évaluations notées dont on n'a pas (ou plus) la répartition. Les plus récentes d'abord. */
 function wantedDist(r, fresh) {
   const out = [];
   for (const m of r.modules || []) for (const e of m.evals) {
@@ -91,7 +85,6 @@ async function refreshOrLogin(sem) {
   if (!(await refresh(sem || cur))) showLogin("Reconnecte-toi pour actualiser tes notes.");
 }
 
-/** Charge les répartitions manquantes (une fois par ouverture de l'appli au plus). */
 let distTried = false;
 async function loadDist() {
   if (distTried || state.busy || !state.hasSealed || !state.releve) return;
@@ -100,10 +93,6 @@ async function loadDist() {
   distTried = true;
   await refresh(state.releve.semestre && state.releve.semestre.id, { dist: ids });
 }
-
-// ---------------------------------------------------------------------------
-// Écran de connexion
-// ---------------------------------------------------------------------------
 
 function showLogin(message) {
   state.releve = state.releve || null;
@@ -201,17 +190,12 @@ function showLogin(message) {
   (user.value ? pass : user).focus();
 }
 
-// ---------------------------------------------------------------------------
-// Réglages
-// ---------------------------------------------------------------------------
-
 async function wipeAll() {
   if (actions.beforeWipe) await actions.beforeWipe().catch(() => {});
   await vault.wipe();
   try {
     await logout();
   } catch {
-    /* hors ligne : la session expirera seule */
   }
   state.releve = null;
   state.fetchedAt = null;
@@ -258,10 +242,6 @@ function settingsScreen() {
     ),
   );
 }
-
-// ---------------------------------------------------------------------------
-// Navigation : onglets + pile de vues (bouton retour et geste retour d'iOS)
-// ---------------------------------------------------------------------------
 
 registerTab({ id: "accueil", screen: homeScreen });
 registerTab({ id: "notes", screen: notesScreen });
@@ -329,13 +309,8 @@ function render() {
 setRender(render);
 Object.assign(actions, { go, back, refresh: refreshOrLogin, loadDist, rerender: render, setTab, wipeAll });
 
-// ---------------------------------------------------------------------------
-// Démarrage
-// ---------------------------------------------------------------------------
-
 async function boot() {
   if (window.trustedTypes && "serviceWorker" in navigator) {
-    // Seule URL de script autorisée par la CSP Trusted Types : /sw.js
     const policy = window.trustedTypes.createPolicy("sp-sw", {
       createScriptURL: (u) => {
         if (u !== "/sw.js") throw new TypeError("URL refusée");
@@ -378,5 +353,4 @@ async function boot() {
   }
 }
 
-// Les modules optionnels (mode en ligne, thèmes) s'enregistrent avant le démarrage.
 Promise.allSettled([import("./notify.js"), import("./themes.js"), import("./edt/screens.js"), import("./news.js"), import("./lock.js")]).finally(boot);

@@ -1,10 +1,3 @@
-// Worker « web » : sert le site (fichiers statiques) et la passerelle /api.
-// - Session : cookie __Host-sid (HttpOnly; Secure; SameSite=Strict), stocké haché en base.
-// - Anti-CSRF : en-tête X-CSRF lié à la session + Origin/Sec-Fetch-Site vérifiés sur toute écriture.
-// - En-têtes de sécurité (CSP stricte, HSTS, DENY…) sur TOUTES les réponses.
-// - Il ne voit jamais un mot de passe en clair : il relaie une enveloppe chiffrée que seul le Worker auth ouvre.
-// - Aucun console.* et observabilité coupée : les corps de requête ne sont jamais journalisés.
-
 import FILES from "./assets.gen.js";
 import { checkSubscription, sendPush, vapidPublicKey } from "./push.js";
 import { checkPrefs, isDue, notesMessage } from "./notifs.js";
@@ -61,10 +54,6 @@ class HttpError extends Error {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Outils
-// ---------------------------------------------------------------------------
-
 const te = new TextEncoder();
 
 function b64u(bytes) {
@@ -88,7 +77,6 @@ async function hmac(env, label, data) {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Comparaison en temps constant. */
 function safeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
   let d = 0;
@@ -121,10 +109,6 @@ async function rateLimit(env, key, now, limit, windowMs) {
 
 const clientIp = (req) => req.headers.get("cf-connecting-ip") || "local";
 
-// ---------------------------------------------------------------------------
-// Sessions
-// ---------------------------------------------------------------------------
-
 async function loadSession(env, req, now) {
   const sid = readCookie(req);
   if (!sid) return null;
@@ -138,7 +122,7 @@ async function loadSession(env, req, now) {
   s.touched = false;
   if (now - s.last_seen > TOUCH_EVERY) {
     await env.DB.prepare("UPDATE web_sessions SET last_seen = ? WHERE id_hash = ?").bind(now, hash).run();
-    s.touched = sid; // on renouvelle aussi la durée du cookie
+    s.touched = sid;
   }
   return s;
 }
@@ -152,7 +136,6 @@ async function createSession(env, req, now) {
   return { s, sid };
 }
 
-/** Vérifie une requête d'écriture : session valide, Origin = ce site, Sec-Fetch-Site same-origin, X-CSRF correct. */
 async function requireWrite(env, req, now) {
   const url = new URL(req.url);
   const origin = req.headers.get("origin");
@@ -175,10 +158,6 @@ async function readBody(req) {
   return text;
 }
 
-// ---------------------------------------------------------------------------
-// Relais vers le Worker auth (service binding, pas d'accès Internet direct)
-// ---------------------------------------------------------------------------
-
 async function toAuth(env, path, init, s, req) {
   const headers = new Headers({ "content-type": "application/json" });
   if (s) {
@@ -186,7 +165,7 @@ async function toAuth(env, path, init, s, req) {
     headers.set("x-sp-ip", clientIp(req));
   }
   const r = await env.AUTH.fetch("https://auth.internal" + path, { ...init, headers });
-  const body = await r.text(); // relayé tel quel, jamais journalisé
+  const body = await r.text();
   return new Response(body, { status: r.status, headers: { "content-type": "application/json; charset=utf-8" } });
 }
 
@@ -205,11 +184,6 @@ async function forgetDevice(env, s) {
   await env.AUTH.fetch("https://auth.internal/notify/forget", { method: "POST", headers: { "x-sp-pub": s.pub_id } }).catch(() => {});
 }
 
-// ---------------------------------------------------------------------------
-// Notifications push
-// ---------------------------------------------------------------------------
-
-// Contact annoncé aux services de push (VAPID « sub ») : l'adresse https du site.
 const DEFAULT_SITE = "https://scodocprime-web.florian-taesch-wolffer-gaming.workers.dev";
 const subjectOf = (env, url) => (url && url.protocol === "https:" ? url.origin : DEFAULT_SITE);
 
@@ -228,7 +202,6 @@ async function pushRoutes(req, env, now, url, p) {
     const prefs = row ? { freq: row.freq_min, quiet: !!row.quiet, quietStart: row.quiet_start, quietEnd: row.quiet_end } : null;
     return json({ subscribed: !!row, notesNotify: !!(row && row.notes_notify && stored), lastCheck: row ? row.last_notes_check : 0, prefs, device: s.pub_id });
   }
-  // Réglages : fréquence, heures calmes, thème (pour le texte). Seules les valeurs de l'appli sont acceptées.
   if (p === "/api/push/prefs" && req.method === "POST") {
     await rateLimit(env, "pp:" + s.pub_id, now, 60, 3600 * 1000);
     const v = checkPrefs(await parseJson(req));
@@ -239,7 +212,6 @@ async function pushRoutes(req, env, now, url, p) {
     if (!r.meta || !r.meta.changes) throw new HttpError(400, "Notifications pas activées sur cet appareil");
     return json({ ok: true });
   }
-  // « Vérifier maintenant » : la prochaine passe du cron (dans les 5 min) vérifie cet appareil.
   if (p === "/api/push/notes/check-now" && req.method === "POST") {
     await rateLimit(env, "pn:" + s.pub_id, now, 6, 3600 * 1000);
     await env.DB.prepare("UPDATE push_subs SET last_notes_check = 0 WHERE pub_id = ? AND notes_notify = 1").bind(s.pub_id).run();
@@ -266,7 +238,6 @@ async function pushRoutes(req, env, now, url, p) {
     const r = await sendPush(env, row, { title: "Blagnion", body: "Les notifications marchent 🎉", tag: "test" }, subjectOf(env, url), now);
     return json({ ok: r === "ok" });
   }
-  // Option « notifications site fermé » pour les notes : le blob scellé part au Worker auth dans une enveloppe neuve.
   if (p === "/api/push/notes/enable" && req.method === "POST") {
     const row = await env.DB.prepare("SELECT 1 FROM push_subs WHERE pub_id = ?").bind(s.pub_id).first();
     if (!row) throw new HttpError(400, "Active d'abord les notifications sur cet appareil");
@@ -292,18 +263,14 @@ async function deliver(env, row, msg, subject, now) {
   return r;
 }
 
-const MAX_PUSH_PER_RUN = 25; // notifications envoyées au plus par passage du cron
-const MAX_NOTES_CHECKS_PER_RUN = 8; // chaque vérification = une connexion CAS dans le Worker auth
+const MAX_PUSH_PER_RUN = 25;
+const MAX_NOTES_CHECKS_PER_RUN = 8;
 
 async function cron(env, now) {
   const subject = subjectOf(env);
   let sent = 0;
-  // Abonnements orphelins (session expirée ou effacée) ou en échec répété : supprimés.
   await env.DB.prepare("DELETE FROM push_subs WHERE failures >= 20 OR pub_id NOT IN (SELECT pub_id FROM web_sessions)").run();
 
-  // 1. Nouvelles notes (option « site fermé ») : chaque appareil à sa fréquence (15 min, 30 min, 1 h),
-  //    jamais pendant ses heures calmes (la note tombée la nuit est annoncée à la fin des heures calmes).
-  //    En test, l'intervalle est ignoré (les heures calmes non).
   const candidates = (await env.DB.prepare(
     "SELECT * FROM push_subs WHERE notes_notify = 1 AND last_notes_check <= ? ORDER BY last_notes_check LIMIT 200",
   ).bind(now - (env.TEST_PUSH ? 0 : 15 * 60 * 1000)).all()).results;
@@ -332,7 +299,6 @@ async function cron(env, now) {
     }
   }
 
-  // 2. Alerte de pic d'échecs de connexion (appareils admin listés dans le secret ADMIN_PUBS).
   try {
     const r = await env.AUTH.fetch("https://auth.internal/alerts");
     const a = await r.json();
@@ -343,13 +309,8 @@ async function cron(env, now) {
       }
     }
   } catch {
-    /* rien */
   }
 }
-
-// ---------------------------------------------------------------------------
-// Routeur
-// ---------------------------------------------------------------------------
 
 async function api(req, env, now) {
   const url = new URL(req.url);
@@ -384,8 +345,6 @@ async function api(req, env, now) {
 
   if (p.startsWith("/api/push/")) return pushRoutes(req, env, now, url, p);
 
-  // Emploi du temps et menu du Crous : pages publiques relayées (le navigateur ne peut pas les lire lui-même),
-  // réservées aux sessions du site pour que la passerelle ne serve pas de relais ouvert.
   if ((p.startsWith("/api/edt/") || p === "/api/crous") && m === "GET") {
     if (!(await loadSession(env, req, now))) throw new HttpError(401, "Session expirée");
     const deps = { fetch: (u, i) => fetch(u, i), cache: caches.default, now: Date.now };
@@ -397,10 +356,6 @@ async function api(req, env, now) {
 
   throw new HttpError(404, "Introuvable");
 }
-
-// ---------------------------------------------------------------------------
-// Fichiers du site (embarqués dans le Worker par scripts/build-assets.mjs)
-// ---------------------------------------------------------------------------
 
 const decoded = new Map();
 function fileBytes(key) {

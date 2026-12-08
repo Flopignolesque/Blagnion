@@ -1,5 +1,3 @@
-// Kawaii, portage de ui/Kawaii.kt : fond rose (voile du thème) avec cœurs et étincelles qui montent,
-// et la mascotte originale (res/drawable/kawaii_mascot.xml) en SVG dans l'en-tête.
 import { el } from "../dom.js";
 import { canvasDeco } from "./canvas.js";
 
@@ -54,7 +52,6 @@ export const kawaii = canvasDeco({
   },
 });
 
-// Mascotte : chemins du vecteur Android, mêmes couleurs.
 const MASCOT = [
   ["#FF7BC0", "M40,78 L52,16 L88,52 Z"],
   ["#FF7BC0", "M160,78 L148,16 L112,52 Z"],
@@ -80,7 +77,6 @@ const MASCOT = [
   ["#FFE14D", "M30,30 L34,40 L44,44 L34,48 L30,58 L26,48 L16,44 L26,40 Z"],
 ];
 
-/** Mascotte du thème Kawaii (en haut à droite de l'accueil). */
 export function kawaiiMascot() {
   return el(
     "svg",

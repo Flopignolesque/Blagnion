@@ -1,6 +1,3 @@
-// Moyenne générale animée à l'affichage (ui/Style2.kt : AnimatedMoyenne) :
-// défilement de 0 à la valeur, ou rouleaux de machine à sous (Casino) qui se calent un par un.
-// Une seule fois par valeur et par thème ; rien si mouvement réduit.
 import { fmt, num } from "./state.js";
 
 let done = "";

@@ -78,7 +78,6 @@ class MainActivity : FragmentActivity() {
                     fr.scodocprime.app.ui.LocalTouch provides touch,
                     fr.scodocprime.app.ui.LocalTilt provides tilt,
                 ) {
-                // Fond du thème + décor animé, puis l'appli par-dessus (à l'envers pour « Australie »).
                 androidx.compose.foundation.layout.Box(
                     Modifier
                         .fillMaxSize()
@@ -134,7 +133,6 @@ class MainActivity : FragmentActivity() {
     private fun unlock() {
         if (authInProgress) return
         if (!Biometric.available(this)) {
-            // Plus de verrouillage d'écran sur le téléphone : on ne bloque pas l'accès.
             locked = false
             return
         }

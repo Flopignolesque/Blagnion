@@ -36,7 +36,6 @@ import fr.scodocprime.app.edt.FlopError
 import fr.scodocprime.app.edt.GroupIndex
 import fr.scodocprime.app.edt.GroupKey
 
-/** Choix du groupe : département, puis année, puis sous-groupes (portage de GroupPicker.tsx). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GroupPicker(client: FlopClient, initialDept: String?, onPick: (String, GroupKey) -> Unit, onCancel: (() -> Unit)?) {
@@ -117,7 +116,6 @@ fun GroupPicker(client: FlopClient, initialDept: String?, onPick: (String, Group
 
         val root = idx.promos.firstOrNull { it.promo == p } ?: run { promo = null; return@Column }
         level(root.label)
-        // Un niveau de puces par profondeur, jusqu'au dernier groupe choisi
         var cur = idx.nodes[root.root]
         var depth = 0
         while (cur != null && cur.children.isNotEmpty()) {

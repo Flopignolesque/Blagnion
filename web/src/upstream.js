@@ -1,22 +1,13 @@
-// Données publiques relayées par le Worker web, pour les iPhone (le navigateur ne peut pas lire flopEDT
-// ni la page du Crous directement) : emploi du temps flopEDT et menu du Resto U' de Blagnac.
-// Aucune donnée personnelle ici : pas de cookie, pas d'identifiant, juste des pages publiques mises en cache.
-
 export const FLOP_BASE = "https://flopedt.iut-blagnac.fr";
 const FLOP_LANG = "fr";
 export const CROUS_URL = "https://www.crous-toulouse.fr/restaurant/resto-u-blagnac/";
 const EDT_TTL = 10 * 60_000;
 const CROUS_TTL = 60 * 60_000;
 
-// Chemins d'API de flopEDT utilisés par l'appli (edt/FlopClient.kt), et paramètres acceptés.
 const API_PATHS = new Set(["fetch/scheduledcourses/", "fetch/constraints/", "groups/structural/tree/", "groups/transversal/", "user/tutor/", "rooms/all/"]);
 const PARAMS = new Set(["dept", "week", "year", "work_copy"]);
 const SAFE = /^[A-Za-z0-9_-]{1,32}$/;
 
-/**
- * URL flopEDT pour `path` (ce qui suit /api/edt/) et la chaîne de requête, ou null si le chemin n'est pas
- * l'un de ceux de l'appli : rien d'autre (admin, .., autre hôte, paramètres inconnus) n'est relayé.
- */
 export function edtTarget(path, search) {
   const q = new URLSearchParams(search || "");
   for (const [k, v] of q) if (!PARAMS.has(k) || !SAFE.test(v)) return null;
@@ -30,7 +21,6 @@ export function edtTarget(path, search) {
   return null;
 }
 
-/** Lit `url` dans le cache s'il a moins de `ttl` ms, sinon le redemande ; null si la source ne répond pas. */
 async function cachedText(url, ttl, { fetch, cache, now }) {
   const hit = await cache.match(url);
   if (hit && now() - Number(hit.headers.get("x-saved-at") || 0) < ttl) {
@@ -42,7 +32,6 @@ async function cachedText(url, ttl, { fetch, cache, now }) {
   } catch {
     return null;
   }
-  // Une redirection n'est suivie que sur le même hôte (flopEDT renvoie / vers /fr/…).
   if (!r.ok || (r.url && new URL(r.url).host !== new URL(url).host)) return null;
   const body = await r.text();
   const type = r.headers.get("content-type") || "text/plain";
@@ -50,17 +39,12 @@ async function cachedText(url, ttl, { fetch, cache, now }) {
   return { body, type };
 }
 
-/** Réponse relayée de flopEDT (gardée 10 min), ou 502 si flopEDT ne répond pas. */
 export async function edtFetch(target, deps) {
   const got = await cachedText(target, EDT_TTL, deps);
   if (!got) return new Response(JSON.stringify({ error: "flopEDT ne répond pas" }), { status: 502, headers: { "content-type": "application/json; charset=utf-8" } });
   const type = /json/.test(got.type) ? "application/json; charset=utf-8" : /calendar/.test(got.type) ? "text/calendar; charset=utf-8" : "text/plain; charset=utf-8";
   return new Response(got.body, { status: 200, headers: { "content-type": type } });
 }
-
-// ---------------------------------------------------------------------------
-// Menu du Crous (portage de edt/Crous.kt)
-// ---------------------------------------------------------------------------
 
 const NAMED = {
   amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " ", rsquo: "’", lsquo: "‘", laquo: "«", raquo: "»",
@@ -80,7 +64,6 @@ const sectionTitle = (raw) => {
   return SECTION_NAMES[t.toUpperCase()] || t.slice(0, 1).toUpperCase() + t.slice(1).toLowerCase();
 };
 
-/** Menus de la page du restaurant : [{ date: "AAAA-MM-JJ", meals: [{ title, sections: [{ title, items }], subjectToChange }] }]. */
 export function parseCrousMenu(html) {
   const days = [];
   for (const block of html.split('<div class="menu">').slice(1)) {
@@ -109,7 +92,6 @@ export function parseCrousMenu(html) {
   return days;
 }
 
-/** Menu du Resto U' (page gardée 1 h) ; vide si la page ne répond pas (le menu est un bonus). */
 export async function crousMenu(deps) {
   const got = await cachedText(CROUS_URL, CROUS_TTL, deps);
   return got ? parseCrousMenu(got.body) : [];

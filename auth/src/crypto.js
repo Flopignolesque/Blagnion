@@ -1,13 +1,3 @@
-// Crypto du Worker auth (WebCrypto uniquement).
-// - openEnvelope : déchiffre une enveloppe ECDH du navigateur, vérifie horodatage (±2 min) et nonce unique.
-// - seal / unseal : « blob scellé » des identifiants, rendu au navigateur, lié à la session (AAD).
-// - hmacHex : empreintes à clé (limites de tentatives : jamais d'identifiant ni d'IP en clair en base).
-//
-// Secrets (wrangler secret, jamais dans le dépôt) :
-//   AUTH_ECDH_PRIV  JWK de la clé privée P-256 + "kid"
-//   AUTH_SEAL_KEY   32 octets base64url (AES-256-GCM)
-//   AUTH_HMAC_KEY   32 octets base64url (HMAC-SHA256)
-
 import { b64uDec, b64uEnc, envAad, envInfo } from "../../web/public/js/envelope.js";
 
 export { b64uDec, b64uEnc };
@@ -19,7 +9,7 @@ export const WINDOW_MS = 2 * 60 * 1000;
 
 export class CryptoError extends Error {}
 
-let cache = null; // clés importées, réutilisées entre requêtes du même isolat
+let cache = null;
 
 async function keys(env) {
   if (cache && cache.src === env.AUTH_ECDH_PRIV + env.AUTH_SEAL_KEY + env.AUTH_HMAC_KEY) return cache;
@@ -58,16 +48,12 @@ function field(o, name, min, max) {
   return b64uDec(v);
 }
 
-/**
- * Déchiffre l'enveloppe et renvoie l'objet clair. `useNonce(nonce, expiresAt)` doit renvoyer false si le nonce
- * a déjà servi (rejeu). Le tampon clair est effacé dès qu'il est analysé.
- */
 export async function openEnvelope(env, envelope, purpose, pub, now, useNonce) {
   const k = await keys(env);
   if (!envelope || envelope.v !== 1 || envelope.kid !== k.kid) throw new CryptoError("format");
-  const epk = field(envelope, "epk", 80, 100); // 65 octets
-  const salt = field(envelope, "salt", 40, 48); // 32 octets
-  const iv = field(envelope, "iv", 16, 16); // 12 octets
+  const epk = field(envelope, "epk", 80, 100);
+  const salt = field(envelope, "salt", 40, 48);
+  const iv = field(envelope, "iv", 16, 16);
   const ct = field(envelope, "ct", 24, 8192);
   if (epk.length !== 65 || salt.length !== 32 || iv.length !== 12) throw new CryptoError("format");
 
@@ -106,7 +92,6 @@ export async function openEnvelope(env, envelope, purpose, pub, now, useNonce) {
 
 const sealAad = (pub) => te.encode(`sp-seal-v1|${pub}`);
 
-/** Scelle les identifiants pour le navigateur. Seul ce Worker peut les rouvrir, et seulement pour la même session. */
 export async function seal(env, creds, pub, exp) {
   const k = await keys(env);
   const iv = crypto.getRandomValues(new Uint8Array(12));

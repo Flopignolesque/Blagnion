@@ -1,10 +1,8 @@
-// Réglages des notifications de notes (comme dans l'appli) : fréquence, heures calmes, texte du thème.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { checkPrefs, inQuiet, isDue, notesMessage } from "../../src/notifs.js";
 
 const MIN = 60_000;
-// 2026-12-08 22:00 UTC = 23:00 à Paris (UTC+1)
 const at = (iso) => Date.parse(iso);
 const base = { freq_min: 30, quiet: 0, quiet_start: 22, quiet_end: 7, tz_offset: 60, theme: "auto", last_notes_check: 0 };
 
@@ -17,10 +15,10 @@ test("fréquence : 15 min -> pas due à 14 min, due à 16 min", () => {
 
 test("heures calmes 22h–7h : une note à 23h attend 7h", () => {
   const row = { ...base, freq_min: 15, quiet: 1, last_notes_check: at("2026-12-08T21:30:00Z") };
-  assert.equal(inQuiet(row, at("2026-12-08T22:00:00Z")), true); // 23h00 à Paris
+  assert.equal(inQuiet(row, at("2026-12-08T22:00:00Z")), true);
   assert.equal(isDue(row, at("2026-12-08T22:00:00Z")), false);
-  assert.equal(isDue(row, at("2026-12-09T05:55:00Z")), false); // 6h55
-  assert.equal(isDue(row, at("2026-12-09T06:00:00Z")), true); // 7h00
+  assert.equal(isDue(row, at("2026-12-09T05:55:00Z")), false);
+  assert.equal(isDue(row, at("2026-12-09T06:00:00Z")), true);
   assert.equal(isDue({ ...row, quiet: 0 }, at("2026-12-08T22:00:00Z")), true);
 });
 

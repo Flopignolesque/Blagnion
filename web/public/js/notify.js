@@ -1,11 +1,9 @@
-// Notifications : abonnement web push de l'appareil + option « nouvelles notes, site fermé » (désactivée par défaut).
-
 import { get, post, sealedPost, session } from "./api.js";
 import { el } from "./dom.js";
 import { actions, registry } from "./state.js";
 import * as vault from "./vault.js";
 
-const nt = { push: null }; // { subscribed, notesNotify, device }
+const nt = { push: null };
 
 async function run(fn, okMsg) {
   try {
@@ -18,7 +16,6 @@ async function run(fn, okMsg) {
   }
 }
 
-// Petit message temporaire (role=status), jamais de HTML.
 let toastTimer = null;
 function toast(text, bad = false) {
   let t = document.getElementById("toast");
@@ -63,7 +60,6 @@ async function disablePush() {
     const sub = await reg.pushManager.getSubscription();
     if (sub) await sub.unsubscribe();
   } catch {
-    /* rien */
   }
   await run(() => post("/api/push/unsubscribe", {}), "Notifications coupées, identifiants effacés du serveur");
   await pushStatus();
@@ -88,7 +84,6 @@ async function disableNotesNotify() {
   actions.rerender();
 }
 
-// Réglages comme dans l'appli : fréquence, heures calmes (heure locale de l'appareil), thème pour le texte.
 const DEFAULT_PREFS = { freq: 30, quiet: false, quietStart: 22, quietEnd: 7 };
 const prefsOf = () => ({ ...DEFAULT_PREFS, ...((nt.push && nt.push.prefs) || {}) });
 
@@ -103,7 +98,6 @@ async function sendPrefs(change = {}, quietly = false) {
 
 async function checkNow() {
   await run(() => post("/api/push/notes/check-now", {}));
-  // Sur le site ouvert, on actualise tout de suite ; le serveur revérifie aussi dans les 5 minutes.
   await actions.refresh();
   toast("Vérification faite");
 }
@@ -211,7 +205,6 @@ const prevBoot = actions.onBoot;
 actions.onBoot = async () => {
   if (prevBoot) await prevBoot();
   await pushStatus();
-  // Thème et fuseau à jour côté serveur (texte des notifications, heures calmes).
   if (nt.push && nt.push.subscribed) await sendPrefs({}, true);
   else actions.rerender();
 };

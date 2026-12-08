@@ -57,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.R
 
-/** Point d'entrée de la connexion : écran natif, ou le site en secours. */
 @Composable
 fun LoginScreen(vm: MainViewModel) {
     if (vm.webLogin) WebLoginScreen(vm) else NativeLoginScreen(vm)

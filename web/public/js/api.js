@@ -1,6 +1,3 @@
-// Client de la passerelle /api : cookie de session HttpOnly (géré par le navigateur) + en-tête anti-CSRF.
-// Aucun jeton n'est rangé dans localStorage / sessionStorage.
-
 import { sealForServer } from "./envelope.js";
 
 let sess = null;
@@ -71,7 +68,6 @@ async function serverKey() {
   return pubkey;
 }
 
-/** Envoie `payload` chiffré pour le Worker auth (le mot de passe ne part jamais en clair, même dans HTTPS). */
 export async function sealedPost(path, purpose, payload) {
   const s = await session();
   const key = await serverKey();
@@ -79,7 +75,7 @@ export async function sealedPost(path, purpose, payload) {
   try {
     return await post(path, envelope);
   } catch (e) {
-    if (e instanceof ApiError && e.status === 400) pubkey = null; // clé tournée côté serveur : on la recharge
+    if (e instanceof ApiError && e.status === 400) pubkey = null;
     throw e;
   }
 }

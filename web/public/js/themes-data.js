@@ -1,4 +1,3 @@
-// Généré depuis app/src/main/java/fr/scodocprime/app/ui/Themes.kt et Style2.kt par web/scripts/extract-themes.py — ne pas modifier à la main.
 export const THEMES = [
  {
   "id": "auto",

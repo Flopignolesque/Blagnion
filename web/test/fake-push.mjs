@@ -1,4 +1,3 @@
-// Faux service de push (remplace web.push.apple.com en test) + déchiffrement RFC 8291 côté « appareil ».
 import http from "node:http";
 import { webcrypto as wc } from "node:crypto";
 
@@ -23,7 +22,6 @@ export function createFakePush() {
   };
 }
 
-/** Abonnement d'un faux appareil : clés générées ici, comme le ferait le navigateur. */
 export async function fakeDevice(path) {
   const kp = await wc.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   const pub = new Uint8Array(await wc.subtle.exportKey("raw", kp.publicKey));
@@ -60,7 +58,6 @@ export async function decrypt(device, body) {
   return JSON.parse(Buffer.from(clear.subarray(0, end)).toString("utf8"));
 }
 
-/** Vérifie l'en-tête VAPID (JWT ES256) avec la clé publique servie par le site. */
 export async function verifyVapid(header, publicKeyB64u, endpointOrigin) {
   const m = /^vapid t=([^,]+), k=([A-Za-z0-9_-]+)$/.exec(header || "");
   if (!m || m[2] !== publicKeyB64u) return false;

@@ -22,16 +22,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
-/** Thème actif (textes, style des pastilles, décor…). */
 val LocalAppTheme = staticCompositionLocalOf { Themes.all.first() }
 
-/** true quand le thème kawaii est actif. */
 val LocalKawaii = staticCompositionLocalOf { false }
 
-/** Couleur de fond réelle (le fond Material est rendu transparent quand le thème a un décor). */
 val LocalRootBackground = staticCompositionLocalOf { Color.Black }
 
-/** Modes : 0 système, 1 clair, 2 sombre (l'ancien 3 = AMOLED est lu comme sombre). */
 val THEME_MODES = listOf(0 to "Système", 1 to "Clair", 2 to "Sombre")
 
 private fun TextStyle.with(family: FontFamily?, scale: Float): TextStyle =
@@ -68,7 +64,6 @@ fun cardShape(k: CardKind): CornerBasedShape = when (k) {
     CardKind.Pillow -> RoundedCornerShape(26.dp)
 }
 
-/** Bordure des cartes selon le thème. */
 @Composable
 fun themeBorder(): BorderStroke? {
     val cs = MaterialTheme.colorScheme
@@ -125,7 +120,6 @@ fun noteColor(v: Double?): Color = when {
     else -> Color(0xFFD64545)
 }
 
-/** "12.50" -> "12,5" ; laisse tel quel ce qui n'est pas un nombre (ABS, EXC…). */
 fun fmt(v: String?): String {
     if (v == null) return "–"
     val d = v.replace(',', '.').trim().toDoubleOrNull() ?: return v
@@ -137,7 +131,6 @@ fun fmt(d: Double): String {
     return s.trimEnd('0').trimEnd(',')
 }
 
-/** "2024-10-05..." -> "05/10/2024" */
 fun fmtDate(v: String?): String? {
     if (v == null) return null
     val m = Regex("""^(\d{4})-(\d{2})-(\d{2})""").find(v) ?: return v
@@ -145,7 +138,6 @@ fun fmtDate(v: String?): String? {
     return "$d/$mo/$y"
 }
 
-/** 14 -> "XIV", 12.5 -> "XII,5" (thème Philosophe). */
 fun roman(v: Double): String {
     var n = v.toInt()
     if (n <= 0) return if (v == 0.0) "N" else fmt(v)

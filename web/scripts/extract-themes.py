@@ -1,6 +1,3 @@
-# Regénère web/public/js/themes-data.js depuis l'appli (ui/Themes.kt + ui/Style2.kt) :
-#   python3 web/scripts/extract-themes.py > /tmp/t.json && node web/scripts/write-themes.mjs /tmp/t.json
-# Données seulement : couleurs, vocabulaire, textes des écrans, décor. Les textes « {code} {desc} {v} » sont des modèles.
 import json, re, sys
 
 UI = "app/src/main/java/fr/scodocprime/app/ui/"
@@ -24,7 +21,7 @@ def blocks(body, head):
                 depth -= 1
                 if depth == 0:
                     break
-            elif c == '"':  # chaîne : on saute son contenu
+            elif c == '"':
                 k += 1
                 while body[k] != '"':
                     k += 2 if body[k] == "\\" else 1
@@ -66,7 +63,6 @@ def material(name):
         "tertiary": c.get("tertiary"), "secondary": c.get("secondary"), "onSurface": c.get("onSurface"),
         "onVariant": c.get("onSurfaceVariant"), "container": c.get("surfaceContainer"),
         "primaryContainer": c.get("primaryContainer"), "outline": c.get("onSurfaceVariant"),
-        # Fond transparent sur Android (le décor est dessous) : couleur de fond de repli pour le site.
         "paper": c.get("surfaceVariant"),
     }
 
@@ -83,7 +79,6 @@ def scheme(fn, b):
     return a
 
 
-# Valeurs par défaut de la classe Vocab
 vb = blocks(src[src.index("class Vocab") :], "Vocab")[0]
 DEFAULT = {
     "appTitle": s(r'appTitle: String = "([^"]*)"', vb), "tabs": re.findall(r'"([^"]+)"', s(r'tabs: List<String> = listOf\(((?:"[^"]*"\s*,?\s*)+)\)', vb)),
@@ -171,7 +166,6 @@ for b in blocks(body, "ThemeSpec"):
         "transition": trans.get(tid, trans_def).split(".")[-1], "moyAnim": anim.get(tid, anim_def).split(".")[-1],
     })
 
-# Thème de base (« Normal ») : couleurs du téléphone sur Android, palette de repli ici (fallbackScheme).
 m = re.search(r'base\("(\w+)", "([^"]+)", "([^"]+)", listOf\(0x([0-9A-F]{8}), 0x([0-9A-F]{8})\)\)', src)
 fb = src[src.index("fun fallbackScheme") :]
 dark_fb = scheme_args(blocks(fb, "darkColorScheme")[0])

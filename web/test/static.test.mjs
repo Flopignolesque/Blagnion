@@ -1,4 +1,3 @@
-// Vérifications statiques du code (règles de sécurité du projet).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -11,7 +10,6 @@ function files(dir, ext) {
   }
   return out;
 }
-// Retire seulement les lignes entières de commentaire (un retrait plus « malin » avale du code, ex. "*/*").
 const strip = (src) => src.split("\n").filter((l) => !/^\s*(\/\/|\/\*|\*)/.test(l)).join("\n");
 
 export default function ({ ok, section, ROOT }) {

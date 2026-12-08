@@ -1,16 +1,13 @@
-// Thème Légendaire « Arc-en-ciel » (ui/LegendRainbow.kt) : rubans prismatiques qui ondulent et se déforment
-// sous le doigt, ondes de choc au tap ; traînée arc-en-ciel par-dessus l'appli ; arc à 7 bandes dans l'en-tête.
 import { simCanvas, TAU, clamp, radial, numVal, line, disc, ring } from "./legend.js";
 
 const PI = Math.PI;
-const N = 36; // points par courbe
+const N = 36;
 const BANDS = 7;
 const SHOCK_S = 1.4;
 const TRAIL = 64;
 const TRAIL_S = 0.6;
 const ARC_HUES = [0, 30, 55, 120, 190, 230, 280];
 
-/** Couleur HSV tolérante (teinte ramenée dans [0, 360[). */
 export function hsv(h, s, v, a = 1) {
   h = ((h % 360) + 360) % 360;
   s = clamp(s, 0, 1);
@@ -22,7 +19,6 @@ export function hsv(h, s, v, a = 1) {
   return `rgba(${f(5)},${f(3)},${f(1)},${clamp(a, 0, 1)})`;
 }
 
-/** Petite étoile à 4 branches. */
 function star(g, x, y, r, color) {
   if (r <= 0.2) return;
   const sw = Math.max(1, r * 0.3);
@@ -110,22 +106,18 @@ function sky() {
     const { w, h, t } = s;
     if (w <= 0 || h <= 0) return;
     const hue0 = t * 36;
-    // 1. Formes douces qui dérivent
     for (let i = 0; i < 5; i++) {
       const x = (0.5 + 0.4 * Math.sin(t * (0.07 + i * 0.023) + i * 1.7)) * w;
       const y = (0.5 + 0.42 * Math.cos(t * (0.05 + i * 0.019) + i * 2.3)) * h;
       const rad = w * (0.5 + 0.12 * Math.sin(t * 0.3 + i));
       disc(g, x, y, rad, radial(g, x, y, rad, [[0, hsv(hue0 + i * 72, 0.85, 1, 0.15)], [1, hsv(hue0 + i * 72, 0.85, 1, 0)]]));
     }
-    // 2. Deux rubans
     ribbon(g, t, hue0, 0.18, 0.48, 0.05, 5, 0.5, h * 0.032, 0.3);
     ribbon(g, t + 37, hue0 + 180, 0.82, 0.62, 0.04, 4, -0.4, h * 0.022, 0.18);
-    // 3. Lueur sous le doigt
     if (s.finger && s.press > 0.01) {
       const rr = w * 0.32;
       disc(g, s.finger.x, s.finger.y, rr, radial(g, s.finger.x, s.finger.y, rr, [[0, hsv(hue0 * 2, 0.7, 1, 0.22 * s.press)], [1, hsv(hue0 * 2, 0.7, 1, 0)]]));
     }
-    // 4. Ondes de choc
     for (const k of s.shocks) {
       const fade = 1 - k.age / SHOCK_S;
       const front = k.age * Math.max(w, h) * 0.9;
@@ -135,7 +127,6 @@ function sky() {
         if (rr > 0) ring(g, k.x, k.y, rr, hsv(hue0 + r * 51.4, 0.9, 1, 0.55 * fade * fade), 5 * (0.4 + 0.6 * fade));
       }
     }
-    // 5. Poussière d'étoiles
     for (const d of dust) {
       const tw = 0.5 + 0.5 * Math.sin(t * (1.5 + d[2] * 2) + d[3] * TAU);
       const x = ((d[0] + t * 0.004 * (0.5 + d[2])) % 1) * w;
@@ -149,7 +140,6 @@ function sky() {
   return s;
 }
 
-/** Calque par-dessus l'appli : traînée arc-en-ciel qui suit le doigt, étincelles au tap. */
 function trail() {
   const s = { w: 0, h: 0, t: 0, pts: [], stroke: 0, seq: 0, wasDown: false, sparks: [] };
   s.resize = (w, h) => Object.assign(s, { w, h });
@@ -201,10 +191,6 @@ function trail() {
   return s;
 }
 
-// ---------------------------------------------------------------------
-// En-tête : arc à 7 bandes qui se dessine derrière la moyenne, nuages, étincelles
-// ---------------------------------------------------------------------
-
 function arc(r) {
   const m = numVal(r && r.moyenne);
   const glow = Number.isNaN(m) ? 0.5 : clamp(m / 20, 0, 1);
@@ -235,7 +221,7 @@ function arc(r) {
     const { w, h, t } = s;
     if (w <= 0 || h <= 0) return;
     const x = clamp(s.age / 1.8, 0, 1);
-    const p = 1 - (1 - x) ** 3; // tracé qui ralentit à la fin
+    const p = 1 - (1 - x) ** 3;
     const hue0 = t * 36;
     const band = 7;
     const rIn = 80;

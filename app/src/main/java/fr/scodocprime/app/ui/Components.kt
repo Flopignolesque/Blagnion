@@ -84,7 +84,6 @@ fun NewBadge() {
     }
 }
 
-/** Carte qui suit la forme et la bordure du thème actif. */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -97,10 +96,6 @@ fun AppCard(
     Card(modifier = modifier.then(fx), colors = colors, border = border ?: themeBorder(), content = content)
 }
 
-/**
- * Pastille qui affiche une note, stylée selon le thème.
- * @param moy moyenne de la promo (pour le thème Trader : flèche haut/bas).
- */
 @Composable
 fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? = null) {
     val spec = LocalAppTheme.current
@@ -131,7 +126,6 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
     when (spec.pill) {
         Pill.Default -> plain(c.copy(alpha = 0.15f), c, txt)
         Pill.RedCircle -> {
-            // Note entourée au stylo rouge, un peu penchée
             val red = androidx.compose.ui.graphics.Color(0xFFD32F2F)
             Box(
                 Modifier.graphicsLayer { rotationZ = -6f }
@@ -183,7 +177,6 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
         }
         Pill.Roman -> plain(cs.primaryContainer, cs.primary, v?.let { roman(it) } ?: txt, RoundedCornerShape(2.dp))
         Pill.Chip -> {
-            // Jeton de casino : disque coloré, bord pointillé blanc
             val d = if (big) 64.dp else 48.dp
             Box(
                 Modifier.size(d).clip(androidx.compose.foundation.shape.CircleShape).background(c)
@@ -248,7 +241,6 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
     }
 }
 
-/** Barre 0–20 : plage min–max de la promo, trait = moyenne promo, point = ta note. */
 @Composable
 fun PromoBar(note: NoteVal, modifier: Modifier = Modifier) {
     val mine = note.numeric ?: return
@@ -291,7 +283,6 @@ fun parseColor(c: String?, fallback: Color): Color = try {
     fallback
 }
 
-/** Date relative lisible ("à l'instant", "il y a 3 h", "12/11"). */
 fun relTime(ts: Long): String {
     val d = System.currentTimeMillis() - ts
     return when {
@@ -303,7 +294,6 @@ fun relTime(ts: Long): String {
     }
 }
 
-/** Histogramme de la répartition des notes (une colonne par point, 0 à 20), ta colonne en couleur. */
 @Composable
 fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
     val total = bins.sum()
@@ -336,7 +326,6 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
                 }
             }
             drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2f)
-            // Repère à 10/20
             val x10 = if (n == 21) w * 10 else size.width / 2
             drawLine(axis, Offset(x10, 0f), Offset(x10, size.height), strokeWidth = 2f,
                 pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
@@ -357,7 +346,6 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
     }
 }
 
-/** Paillettes / cœurs qui flottent (thème kawaii). */
 @Composable
 fun Sparkles(modifier: Modifier = Modifier) {
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "sparkles")
@@ -377,7 +365,6 @@ fun Sparkles(modifier: Modifier = Modifier) {
             val r = 4f + s * 8f
             val a = (0.35f + 0.5f * kotlin.math.sin((phase + s) * 6.283f).let { kotlin.math.abs(it) })
             if (s > 0.5f) {
-                // étoile à 4 branches
                 val p = androidx.compose.ui.graphics.Path().apply {
                     moveTo(cx, cy - r * 1.6f); lineTo(cx + r * 0.4f, cy - r * 0.4f); lineTo(cx + r * 1.6f, cy)
                     lineTo(cx + r * 0.4f, cy + r * 0.4f); lineTo(cx, cy + r * 1.6f); lineTo(cx - r * 0.4f, cy + r * 0.4f)

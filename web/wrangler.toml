@@ -1,19 +1,13 @@
-# Worker « web » : site installable (PWA) + passerelle /api.
 name = "scodocprime-web"
 main = "src/worker.js"
 compatibility_date = "2025-09-01"
 workers_dev = true
 preview_urls = false
 
-# Logs et observabilité coupés : ce Worker relaie les enveloppes d'identifiants.
 logpush = false
 [observability]
 enabled = false
 
-# Les fichiers du site sont embarqués dans le Worker (npm run build → src/assets.gen.js) :
-# un seul chemin de réponse, qui ajoute toujours les en-têtes de sécurité.
-
-# Base du site (sessions web, limites, abonnements aux notifs). Migrations : web/migrations.
 [[d1_databases]]
 binding = "DB"
 database_name = "scodocprime"
@@ -25,6 +19,5 @@ binding = "AUTH"
 service = "scodocprime-auth"
 
 
-# Notifications de nouvelles notes (si l'option est activée) et alertes de sécurité.
 [triggers]
 crons = ["*/5 * * * *"]

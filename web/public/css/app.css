@@ -1,5 +1,3 @@
-/* ScoDoc Prime — feuille unique. Toutes les couleurs passent par des variables : les thèmes (étape 4) les remplacent. */
-
 @font-face {
   font-family: "Bricolage";
   src: url("/fonts/bricolage.woff2") format("woff2");
@@ -83,13 +81,9 @@ h2 { font-size: 1.15rem; margin: 28px 2px 10px; }
 .page-title { font-size: 2rem; margin: 8px 2px 4px; overflow-wrap: anywhere; }
 main, .screen { overflow-wrap: anywhere; }
 
-/* ---------- Démarrage ---------- */
-
 .boot { display: grid; place-items: center; min-height: 100dvh; }
 .boot-mark { font-family: var(--display); font-weight: 800; font-size: 1.6rem; color: var(--accent); }
 .noscript { padding: 24px; }
-
-/* ---------- Connexion ---------- */
 
 .login-screen { padding-top: calc(env(safe-area-inset-top) + 9vh); }
 
@@ -111,7 +105,7 @@ main, .screen { overflow-wrap: anywhere; }
   border-radius: var(--radius-m);
   border: 1.5px solid var(--line);
   background: var(--surface);
-  font-size: 1.05rem; /* ≥ 16px : pas de zoom automatique sur iPhone */
+  font-size: 1.05rem;
 }
 .login input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .login .check { display: flex; align-items: center; gap: 10px; font-weight: 500; margin-top: 12px; }
@@ -122,8 +116,6 @@ main, .screen { overflow-wrap: anywhere; }
 .how summary { cursor: pointer; font-weight: 600; color: var(--ink); }
 .how p { max-width: 60ch; }
 
-/* ---------- Boutons ---------- */
-
 .btn {
   border: 0; border-radius: 999px; padding: 14px 22px; font-weight: 700; cursor: pointer;
   transition: transform 0.12s ease, opacity 0.12s ease;
@@ -133,8 +125,6 @@ main, .screen { overflow-wrap: anywhere; }
 .btn.primary { background: var(--accent); color: var(--on-accent); margin-top: 12px; }
 .btn.ghost { background: transparent; color: var(--accent); padding: 8px 12px; }
 .btn.danger { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); width: 100%; }
-
-/* ---------- Barre d'état ---------- */
 
 .status {
   display: flex; align-items: center; gap: 8px; min-height: 40px;
@@ -149,8 +139,6 @@ main, .screen { overflow-wrap: anywhere; }
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-
-/* ---------- Accueil : moyenne posée sur le fond du thème (ui/Tabs.kt, HeaderCard) ---------- */
 
 .hero { padding: 10px 6px 4px; color: var(--ink); }
 .who { margin: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -172,8 +160,6 @@ html[class*="deco-"] .hero { text-shadow: 0 0 10px var(--paper), 0 0 4px var(--p
 
 .sem { display: flex; align-items: center; gap: 10px; margin: 16px 2px 0; color: var(--ink-2); font-size: 0.9rem; }
 .sem select { flex: 1; padding: 8px 10px; border-radius: var(--radius-s); border: 1.5px solid var(--line); background: var(--surface); }
-
-/* ---------- Listes ---------- */
 
 .rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--radius-m); }
 .row {
@@ -233,8 +219,6 @@ li.row.ue { border-left: 6px solid var(--c); }
 .prose p { color: var(--ink-2); max-width: 60ch; margin: 0 2px 8px; }
 .actions { margin-top: 28px; }
 
-/* ---------- Onglets ---------- */
-
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; justify-content: center; gap: 4px;
@@ -259,8 +243,6 @@ li.row.ue { border-left: 6px solid var(--c); }
   position: absolute; top: -4px; right: 6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--g-low); color: #fff; font-size: 0.7rem; line-height: 18px;
 }
-
-/* ---------- Détails : module, UE ---------- */
 
 .detail-head { margin-bottom: 8px; }
 .back {
@@ -321,8 +303,6 @@ li.row.ue { border-left: 6px solid var(--c); }
   background: var(--c); opacity: 0.7;
 }
 
-/* ---------- Simulateur ---------- */
-
 .simulator h2 { margin-top: 20px; }
 .sim-open {
   display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit;
@@ -365,8 +345,6 @@ li.row.ue { border-left: 6px solid var(--c); }
 .card.info { margin: 0; }
 input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 
-/* ---------- Absences ---------- */
-
 .abs-stats { display: flex; gap: 8px; margin: 12px 0 0; }
 .abs-stats div { flex: 1; background: var(--surface); border-radius: var(--radius-m); padding: 12px; }
 .abs-stats dt { font-size: 0.78rem; color: var(--ink-2); }
@@ -376,8 +354,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 .tag.ok { color: var(--g-high); background: color-mix(in srgb, var(--g-high) 13%, transparent); }
 .tag.bad { color: var(--g-low); background: color-mix(in srgb, var(--g-low) 13%, transparent); }
 .empty { color: var(--ink-2); text-align: center; padding: 32px 0; }
-
-/* ---------- Mode en ligne ---------- */
 
 .lede.prose, .prose.meta { max-width: 60ch; }
 .card.form, .form { display: flex; flex-direction: column; gap: 10px; }
@@ -466,10 +442,6 @@ h2.sub { font-size: 1rem; margin-top: 18px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ---------------------------------------------------------------------------
-   Thèmes : mode forcé, polices, décors (versions simples)
-   --------------------------------------------------------------------------- */
-
 html.mode-dark {
   color-scheme: dark;
   --g-high: #43D18C; --g-ok: #8BD267; --g-warn: #F3A64B; --g-low: #FF7A73; --g-none: #7C7998; --danger: #FF7A73;
@@ -479,7 +451,6 @@ html.mode-light {
   --g-high: #14935A; --g-ok: #3F9A3A; --g-warn: #C9741A; --g-low: #D2433F; --g-none: #8C89A3; --danger: #C0352F;
 }
 
-/* Polices : seulement celles du système (aucune police externe). */
 html.font-hand { --display: "Marker Felt", "Chalkboard SE", "Comic Sans MS", cursive; }
 html.font-mono { --display: ui-monospace, "SF Mono", Menlo, monospace; --text: ui-monospace, "SF Mono", Menlo, monospace; }
 html.font-serif { --display: "New York", ui-serif, Georgia, "Times New Roman", serif; }
@@ -488,13 +459,11 @@ html.font-round { --display: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bol
 html.font-wide { --display: "Futura", "Trebuchet MS", system-ui, sans-serif; }
 html.font-wide .avg-n { letter-spacing: 0.04em; }
 
-/* Décors : un canvas fixe derrière le contenu (js/deco). */
 #deco { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 .deco-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .app { position: relative; z-index: 1; }
 
 
-/* Thèmes */
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; margin-top: 12px; }
 .theme-cell {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 6px 10px;
@@ -522,11 +491,9 @@ html.font-wide .avg-n { letter-spacing: 0.04em; }
 .theme-open .row-main { flex: 1; display: flex; flex-direction: column; }
 .theme-open .chev { font-size: 1.4rem; color: var(--ink-2); }
 
-/* Le titre prend la place restante ; la note reste toujours sur une ligne (ex. « 15,5 » jamais coupé). */
 .row > .row-main { flex: 1 1 auto; }
 .row > .big, .row > .pill, .row > .tag, .row > .btn { flex: none; white-space: nowrap; }
 
-/* Puces cliquables du simulateur (portée, scénarios) */
 .sim-chip, .sim-scen {
   font: inherit; font-size: 0.88rem; font-weight: 600; padding: 8px 12px; cursor: pointer;
   border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
@@ -535,8 +502,6 @@ html.font-wide .avg-n { letter-spacing: 0.04em; }
 .simulator .chips > * { flex: 0 0 auto; }
 .sim-main, .need-n, .sim-val, .need .btn, .sim-ue strong { white-space: nowrap; flex-shrink: 0; }
 .sim-top .row-main, .need .row-main { min-width: 0; flex: 1; }
-
-/* ---------- Cartes (ui/Components.kt : AppCard) ---------- */
 
 .cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 button.card, a.card { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer; text-decoration: none; }
@@ -564,14 +529,12 @@ button.card:active, a.card:active { transform: scale(0.99); }
 .sort { display: inline-flex; align-items: center; gap: 6px; margin: 4px 2px 10px; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
 .sort select { border: 0; background: transparent; color: var(--accent); font-weight: 700; }
 
-/* Plus */
 .plus { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .plus-entry { padding: 16px; }
 .plus-ic { position: relative; display: grid; place-items: center; color: var(--ink-2); }
 .plus-entry .row-title { flex: 1; font-weight: 500; }
 .plus-entry .chev { color: var(--ink-2); }
 
-/* Mails */
 .mail-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px; }
 .mail-card h2 { margin: 4px 0 0; }
 .mail-card p { margin: 0; }
@@ -580,7 +543,6 @@ button.card:active, a.card:active { transform: scale(0.99); }
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .mail-open { align-self: stretch; margin: 10px 0 8px; }
 
-/* Formes des cartes selon le thème (ui/Theme.kt : cardShape, themeBorder) */
 html.card-square, html.card-term { --card-radius: 3px; }
 html.card-paper { --card-radius: 0; --card-border: 1px solid var(--line); }
 html.card-strong { --card-radius: 0; --card-border: 2px solid var(--ink); }
@@ -591,13 +553,11 @@ html.card-pillow { --card-radius: 26px; }
 html.card-term { --card-border: 1px solid var(--line); }
 .rows, .summary-card, .eval-card { border-radius: var(--card-radius, var(--radius-m)); border: var(--card-border, 0); }
 
-/* Kawaii : mascotte en haut à droite de l'accueil */
 .hero { position: relative; }
 .hero.has-mascot > .who, .hero.has-mascot > .avg-label, .hero.has-mascot > .avg-comment { padding-right: 104px; }
 .kawaii-mascot { position: absolute; top: 8px; right: 4px; width: 96px; height: 96px; transform: rotate(4deg); animation: wobble 1.8s ease-in-out infinite alternate; }
 @keyframes wobble { from { transform: rotate(6deg); } to { transform: rotate(-2deg); } }
 
-/* ---------- Thèmes Légendaires (ui/Legend*.kt) ---------- */
 .hero.legend { overflow: hidden; margin: 0 -12px; padding-left: 18px; padding-right: 18px; }
 .hero.legend > .deco-canvas { position: absolute; inset: 0; z-index: 0; }
 .hero.legend > :not(.deco-canvas) { position: relative; z-index: 1; }
@@ -606,7 +566,6 @@ html[class*="legend-"] :is(.card, .rows, .summary-card, .eval-card) { position: 
 html[class*="legend-"] :is(.card, .rows, .summary-card, .eval-card)::before,
 html[class*="legend-"] :is(.card, .rows, .summary-card, .eval-card)::after { pointer-events: none; }
 
-/* Aquarium : verre d'eau (caustiques qui dérivent + reflet en diagonale), onde au tap ; moyenne aqua → blanc → corail */
 html.legend-aquarium :is(.card, .rows, .summary-card, .eval-card)::before {
   content: ""; position: absolute; inset: 0; z-index: 2; opacity: 0.6;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='60'%3E%3Cpath d='M0 20 Q30 12 60 20 T120 20 T180 20 T240 20 M0 46 Q30 54 60 46 T120 46 T180 46 T240 46' fill='none' stroke='white' stroke-opacity='.09' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 240px 60px repeat;
@@ -634,7 +593,6 @@ html.legend-aquarium :is(.card, .rows, .summary-card, .eval-card)::after {
 }
 @keyframes moy-slide { to { background-position: 480px 0; } }
 
-/* Cosmos : liseré lumineux qui tourne autour de la carte + micro-étoiles ; moyenne blanc → bleu pâle → orange solaire */
 @property --cosmos-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 html.legend-cosmos :is(.card, .rows, .summary-card, .eval-card)::before {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.3px;
@@ -661,7 +619,6 @@ html.legend-cosmos :is(.card, .rows, .summary-card, .eval-card)::after {
 @keyframes moy-slide-c { to { background-position: 400px 0; } }
 #deco-over { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
 
-/* Divin : halo doré qui respire autour des cartes + éclat qui passe ; en-tête qui lévite ; moyenne en or lumineux */
 html.legend-divin :is(.card, .rows, .summary-card, .eval-card) {
   box-shadow: 0 0 0 1.2px rgba(232,199,102,0.4), 0 0 6px 2px rgba(255,217,112,0.14), 0 0 12px 4px rgba(255,217,112,0.08);
   animation: dv-breath 4s ease-in-out infinite alternate;
@@ -681,7 +638,6 @@ html.legend-divin .hero.legend > :not(.deco-canvas) { animation: dv-levitate 5.2
 }
 @keyframes moy-sweep { from { background-position: -500px 0; } to { background-position: 900px 0; } }
 
-/* Noir & or : coins coupés, double filet doré, reflet en diagonale ; moyenne or métallique */
 html.legend-noiror :is(.card, .rows, .summary-card, .eval-card) {
   border: 0; border-radius: 0;
   clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
@@ -705,7 +661,6 @@ html.legend-noiror :is(.card, .rows):nth-child(3n)::after { animation-delay: -1.
 }
 @keyframes moy-slide-n { to { background-position: 300px 0; } }
 
-/* Arc-en-ciel : bordure prismatique dont les teintes tournent + voile coloré ; moyenne arc-en-ciel qui défile */
 @property --rb-h { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 html.legend-arcenciel :is(.card, .rows, .summary-card, .eval-card)::before {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.5px;
@@ -727,7 +682,6 @@ html.legend-arcenciel :is(.card, .rows, .summary-card, .eval-card)::after {
 }
 @keyframes moy-slide-r { to { background-position: 220px 0; } }
 
-/* Néant : contour gris qui respire ; au tap, le bord s'effrite en grains puis se reforme ; moyenne blanc/gris */
 html.legend-neant :is(.card, .rows, .summary-card, .eval-card) { box-shadow: inset 0 0 0 0.8px rgba(140,140,140,0.1); animation: vd-breath 7s ease-in-out infinite; }
 html.legend-neant :is(.card, .rows, .summary-card, .eval-card).crumbling { animation: vd-crumble 1.3s linear; }
 @keyframes vd-breath { 50% { box-shadow: inset 0 0 0 0.8px rgba(140,140,140,0.26); } }
@@ -745,9 +699,6 @@ html.legend-neant :is(.card, .rows, .summary-card, .eval-card).crumbling { anima
   0% { background-position: 0 0; filter: none; } 40% { background-position: 160px 0; } 80% { background-position: 40px 0; filter: none; }
   85% { background-position: -80px 0; filter: brightness(0.75); } 91% { background-position: 0 0; filter: none; } 100% { background-position: 0 0; }
 }
-
-/* ---------- Emploi du temps (ui/edt) ----------
-   Fond opaque et police système, comme dans l'appli : l'EDT reste lisible quel que soit le thème. */
 
 .screen.edt {
   position: relative; min-height: 100dvh; background: var(--paper);
@@ -883,7 +834,6 @@ button.edt-title { cursor: pointer; }
 .edt-set-row .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .edt-toggle { padding: 6px 0; }
 
-/* ---------- Réglages des notifications, Nouveautés ---------- */
 .notif-prefs { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .notif-prefs .field-label { margin: 0; }
 .notif-prefs .seg { align-self: flex-start; }
@@ -898,7 +848,6 @@ button.edt-title { cursor: pointer; }
 .news-row.is-unread .row-title { font-weight: 600; }
 .news-mod { font-size: 0.78rem; font-weight: 600; color: var(--accent); }
 
-/* ---------- Verrou (Face ID) ---------- */
 .lock {
   position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px; padding: 24px; background: var(--paper); color: var(--ink); text-align: center;

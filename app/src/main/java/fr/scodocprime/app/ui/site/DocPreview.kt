@@ -62,19 +62,15 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 
-/** Un PDF affiché dans l'appli avant d'être enregistré (comme dans un navigateur). */
 class DocPreview(name: String) {
     var name by mutableStateOf(name)
-    /** Fichier en cache une fois reçu. */
     var file by mutableStateOf<File?>(null)
-    /** 0..1, ou −1 si la taille est inconnue. */
     var progress by mutableFloatStateOf(-1f)
     var error by mutableStateOf<String?>(null)
     var job: Job? = null
     val mime = "application/pdf"
 
     companion object {
-        /** Fichier de cache pour [name] ; les aperçus précédents sont effacés. */
         fun cacheFile(ctx: Context, name: String): File {
             val dir = File(ctx.cacheDir, "docs").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
@@ -86,7 +82,6 @@ class DocPreview(name: String) {
 fun isPdf(mime: String?, name: String?): Boolean =
     mime?.lowercase()?.startsWith("application/pdf") == true || name?.endsWith(".pdf", ignoreCase = true) == true
 
-/** Enregistre dans Téléchargements ; renvoie l'adresse du fichier. */
 @RequiresApi(Build.VERSION_CODES.Q)
 suspend fun saveToDownloads(ctx: Context, fileName: String, type: String, write: suspend (OutputStream) -> Unit): Uri {
     val resolver = ctx.contentResolver
@@ -106,7 +101,6 @@ suspend fun saveToDownloads(ctx: Context, fileName: String, type: String, write:
     return dest
 }
 
-/** Aperçu plein écran : chargement, puis les pages, avec « Ouvrir avec » et « Télécharger ». */
 @Composable
 fun DocPreviewScreen(doc: DocPreview, onClose: () -> Unit) {
     val ctx = LocalContext.current
@@ -163,10 +157,6 @@ private fun openWith(ctx: Context, file: File, mime: String) {
         .onFailure { Toast.makeText(ctx, "Aucune appli pour ouvrir ce fichier", Toast.LENGTH_SHORT).show() }
 }
 
-/**
- * Pages du PDF rendues en images à la demande, servies à une WebView locale (adresse appassets) :
- * on garde ainsi le zoom au doigt et le défilement de la WebView, sans réseau.
- */
 private class PdfPages(file: File, private val width: Int) {
     private val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val renderer = try {
@@ -189,7 +179,6 @@ private class PdfPages(file: File, private val width: Int) {
         append("</body></html>")
     }
 
-    /** Page [i] en JPEG (fond blanc), ou null. Un seul rendu à la fois : PdfRenderer ne gère qu'une page ouverte. */
     @Synchronized
     fun jpeg(i: Int): ByteArray? {
         if (closed || i !in sizes.indices) return null
@@ -220,7 +209,6 @@ private class PdfPages(file: File, private val width: Int) {
 @Composable
 private fun PdfPagesView(file: File) {
     val ctx = LocalContext.current
-    // 1,5 × la largeur de l'écran : net jusqu'à un zoom moyen, sans images énormes.
     val pages = remember(file) {
         runCatching { PdfPages(file, (ctx.resources.displayMetrics.widthPixels * 3 / 2).coerceIn(600, 2000)) }.getOrNull()
     }
@@ -244,7 +232,6 @@ private fun PdfPagesView(file: File) {
         factory = { c ->
             WebView(c).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                // JavaScript : seulement pour le chargement paresseux des images (page locale, sans script).
                 settings.javaScriptEnabled = true
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false

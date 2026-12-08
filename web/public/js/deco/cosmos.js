@@ -1,5 +1,3 @@
-// Thème Légendaire « Cosmos » (ui/LegendCosmos.kt) : champ d'étoiles en parallaxe, lentille gravitationnelle
-// sous le doigt, supernova au tap, planète à anneaux ; en-tête : les UE en orbite autour de la moyenne.
 import { simCanvas, mulberry, TAU, clamp, rgba, grad, radial, conic, noteColor, numVal, line, disc, ring } from "./legend.js";
 
 const PI = Math.PI;
@@ -35,7 +33,6 @@ function cosmosSim() {
   s.step = (dt, p, tilt) => {
     s.t += dt;
     s.tilt = tilt;
-    // Doigt posé = puits de gravité qui se creuse en douceur
     const target = p.down && p.has ? 1 : 0;
     s.well += (target - s.well) * Math.min(1, dt * (target > s.well ? 5 : 3));
     if (p.has) {
@@ -145,7 +142,6 @@ function cosmosSim() {
         const dy = y - fy;
         const r = Math.hypot(dx, dy) + 0.01;
         if (r < ein * 9) {
-          // Lentille : l'image s'écarte vers l'anneau d'Einstein, avec un léger tourbillon
           const m = (r + Math.sqrt(r * r + 4 * ein * ein)) * 0.5 / r;
           const swirl = ((ein * ein) / (r * r + ein * ein)) * 0.9 * sw;
           const cs = Math.cos(swirl);
@@ -216,10 +212,6 @@ function cosmosSim() {
   return s;
 }
 
-// ---------------------------------------------------------------------
-// En-tête : la moyenne est l'astre central, les UE gravitent autour
-// ---------------------------------------------------------------------
-
 const ORBIT_TILT = [-10, 7, -16, 12, -4, 18, -20, 3];
 const ORBIT_FLAT = [0.3, 0.26, 0.34, 0.24, 0.32, 0.28, 0.3, 0.26];
 const ORBIT_TURNS = [9, 7, 5, 4, 3, 3, 2, 2];
@@ -286,7 +278,6 @@ function headerSim(r) {
       const phi = (ORBIT_TILT[k] * PI) / 180;
       pts.push([cx + ex * Math.cos(phi) - ey * Math.sin(phi), cy + ex * Math.sin(phi) + ey * Math.cos(phi), Math.sin(th), rx, ry, phi]);
     }
-    // Orbites en pointillés
     g.setLineDash && g.setLineDash([3, 5]);
     for (const [, , , rx, ry, phi] of pts) {
       g.globalAlpha = 0.22;
@@ -298,7 +289,6 @@ function headerSim(r) {
     }
     g.setLineDash && g.setLineDash([]);
     pts.forEach(([x, y, d], i) => d < 0 && uePlanet(g, i, x, y, d, [cx, cy], coronaR));
-    // L'astre : couronne qui respire + éclat horizontal
     const cr = coronaR * (1 + 0.05 * Math.sin(tc * TAU * 30));
     disc(g, cx, cy, cr, radial(g, cx, cy, cr, [[0, rgba(WARM, 0.3)], [0.35, rgba(ORANGE, 0.14)], [0.7, rgba(PINK, 0.05)], [1, rgba(PINK, 0)]]));
     const flare = 170;

@@ -15,7 +15,6 @@ class Prefs(context: Context) {
         get() = sp.getString("selectedSem", null)
         set(v) = sp.edit { putString("selectedSem", v) }
 
-    // Emploi du temps (flopEDT)
     var edtDept: String?
         get() = sp.getString("edtDept", null)
         set(v) = sp.edit { putString("edtDept", v) }
@@ -29,8 +28,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("edtShowMenu", true)
         set(v) = sp.edit { putBoolean("edtShowMenu", v) }
 
-    // Messagerie Partage (Zimbra)
-    /** Adresse du webmail (https://hôte), apprise au premier passage dans l'onglet Mails. */
     var partageBase: String?
         get() = sp.getString("partageBase", null)
         set(v) = sp.edit { putString("partageBase", v) }
@@ -40,19 +37,15 @@ class Prefs(context: Context) {
     var mailCachedAt: Long
         get() = sp.getLong("mailCachedAt", 0L)
         set(v) = sp.edit { putLong("mailCachedAt", v) }
-    /** Date du mail le plus récent déjà vu par le worker (0 = jamais vérifié). */
     var mailLastSeen: Long
         get() = sp.getLong("mailLastSeen", 0L)
         set(v) = sp.edit { putLong("mailLastSeen", v) }
-    /** Mails ouverts dans l'appli (l'API REST ne les marque pas lus côté serveur). */
     var mailRead: Set<String>
         get() = sp.getStringSet("mailRead", emptySet()) ?: emptySet()
         set(v) = sp.edit { putStringSet("mailRead", v) }
-    /** Autres CAS acceptés par l'utilisateur pour remplir ses identifiants (ENT, Iris…). */
     var extraCasHosts: Set<String>
         get() = sp.getStringSet("extraCasHosts", emptySet()) ?: emptySet()
         set(v) = sp.edit { putStringSet("extraCasHosts", v) }
-    /** Le CAS a refusé les identifiants enregistrés : plus d'envoi automatique tant qu'ils ne sont pas changés. */
     var credsRejected: Boolean
         get() = sp.getBoolean("credsRejected", false)
         set(v) = sp.edit { putBoolean("credsRejected", v) }
@@ -60,7 +53,6 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("mailNotif", true)
         set(v) = sp.edit { putBoolean("mailNotif", v) }
 
-    // Notifications
     var notifEnabled: Boolean
         get() = sp.getBoolean("notif", true)
         set(v) = sp.edit { putBoolean("notif", v) }
@@ -91,7 +83,6 @@ class Prefs(context: Context) {
         get() = sp.getLong("lastCheck", 0L)
         set(v) = sp.edit { putLong("lastCheck", v) }
 
-    // Sécurité / apparence
     var autoLogin: Boolean
         get() = sp.getBoolean("autoLogin", true)
         set(v) = sp.edit { putBoolean("autoLogin", v) }
@@ -101,17 +92,14 @@ class Prefs(context: Context) {
     var lockDelaySec: Int
         get() = sp.getInt("lockDelay", 0)
         set(v) = sp.edit { putInt("lockDelay", v) }
-    /** 0 = système, 1 = clair, 2 = sombre */
     var theme: Int
-        get() = sp.getInt("theme", 0).let { if (it == 3) 2 else it } // ancien mode AMOLED → sombre
+        get() = sp.getInt("theme", 0).let { if (it == 3) 2 else it }
         set(v) = sp.edit { putInt("theme", v) }
 
-    /** Hôte du CAS de la fac, appris à la première connexion réussie (seul site qui reçoit le mot de passe). */
     var casHost: String?
         get() = sp.getString("casHost", null)
         set(v) = sp.edit { putString("casHost", v) }
 
-    /** Palette : 0 = auto (Material You), 1..5 = couleurs, 99 = secret kawaii */
     var palette: Int
         get() = sp.getInt("palette", 0)
         set(v) = sp.edit { putInt("palette", v) }
@@ -119,13 +107,10 @@ class Prefs(context: Context) {
         get() = sp.getInt("secretTaps", 0)
         set(v) = sp.edit { putInt("secretTaps", v) }
 
-    // Thème équipé
-    /** Thème équipé (un thème supprimé depuis est remplacé par « Normal » via Themes.byId). */
     var activeTheme: String
         get() = sp.getString("activeTheme", null) ?: if (palette == 99) "kawaii" else "auto"
         set(v) = sp.edit { putString("activeTheme", v) }
 
-    // Identifiants chiffrés (Android Keystore)
     var credUser: String?
         get() = sp.getString("credUser", null)
         set(v) = sp.edit { putString("credUser", v) }
@@ -133,7 +118,6 @@ class Prefs(context: Context) {
         get() = sp.getString("credPass", null)
         set(v) = sp.edit { putString("credPass", v) }
 
-    // Instantanés et historique
     fun snapshot(sem: String): Map<String, String>? {
         val s = sp.getString("snap_$sem", null) ?: return null
         val o = JSONObject(s)

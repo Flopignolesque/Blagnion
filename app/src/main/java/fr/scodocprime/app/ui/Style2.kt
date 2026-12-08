@@ -46,10 +46,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-// =====================================================================
-// Stylisation niveau 2 : transitions, moyenne animée, chargement, écrans
-// =====================================================================
-
 enum class Trans { Slide, Vertical, Zoom, Glitch, Warp, Bubble, Curtain }
 enum class MoyAnim { CountUp, Slot }
 
@@ -70,7 +66,6 @@ val ThemeSpec.moyAnim: MoyAnim
         else -> MoyAnim.CountUp
     }
 
-/** Titres de l'écran de connexion et de verrouillage selon le thème. */
 data class ScreenTexts(val loginTitle: String, val loginSubtitle: String, val lockTitle: String)
 
 val ThemeSpec.screenTexts: ScreenTexts
@@ -83,7 +78,6 @@ val ThemeSpec.screenTexts: ScreenTexts
         else -> ScreenTexts("Blagnion", "Ton companion de l'IUT de Blagnac", "Blagnion est verrouillé")
     }
 
-/** Transition entre deux pages selon le thème. */
 fun AnimatedContentTransitionScope<*>.themedTransition(t: Trans, forward: Boolean): ContentTransform {
     val dir = if (forward) 1 else -1
     return when (t) {
@@ -93,20 +87,16 @@ fun AnimatedContentTransitionScope<*>.themedTransition(t: Trans, forward: Boolea
             (slideOutVertically(tween(300)) { -it * dir / 2 } + fadeOut())
         Trans.Zoom -> (scaleIn(tween(380), initialScale = 0.85f) + fadeIn(tween(380))) togetherWith
             (scaleOut(tween(260), targetScale = 1.1f) + fadeOut(tween(260)))
-        // Cosmos : saut en hyperespace (la page arrive du fond, l'ancienne file vers nous)
         Trans.Warp -> (scaleIn(tween(480, easing = FastOutSlowInEasing), initialScale = 0.55f) + fadeIn(tween(420))) togetherWith
             (scaleOut(tween(320), targetScale = 1.7f) + fadeOut(tween(260)))
-        // Aquarium : la page remonte comme une bulle, avec un petit rebond
         Trans.Bubble -> (slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 260f)) { it / 2 } + fadeIn(tween(300))) togetherWith
             (slideOutVertically(tween(260)) { -it / 4 } + fadeOut(tween(220)))
-        // Noir & or : fondu lent et feutré, la page se pose
         Trans.Curtain -> (fadeIn(tween(520)) + scaleIn(tween(520, easing = FastOutSlowInEasing), initialScale = 1.05f)) togetherWith
             (fadeOut(tween(320)) + scaleOut(tween(320), targetScale = 0.97f))
         Trans.Glitch -> (fadeIn(tween(60)) + slideInHorizontally(tween(140)) { (it * 0.04f * dir).toInt() }) togetherWith fadeOut(tween(60))
     }
 }
 
-/** Moyenne générale animée à l'affichage : défilement, rouleaux (Casino) ou tapée (Terminal, Noir…). */
 @Composable
 fun AnimatedMoyenne(value: String?, style: TextStyle, modifier: Modifier = Modifier) {
     val spec = LocalAppTheme.current
@@ -122,7 +112,6 @@ fun AnimatedMoyenne(value: String?, style: TextStyle, modifier: Modifier = Modif
                 shown = final
             }
             MoyAnim.Slot -> {
-                // Rouleaux : les chiffres défilent puis se calent un par un
                 val steps = 14
                 for (i in 0 until steps) {
                     val locked = (final.length * i / steps)
@@ -136,7 +125,6 @@ fun AnimatedMoyenne(value: String?, style: TextStyle, modifier: Modifier = Modif
     Text(shown.ifEmpty { " " }, style = style, modifier = modifier)
 }
 
-/** Indicateur « tirer pour actualiser » : l'emoji du thème qui tourne. */
 @Composable
 fun ThemedRefreshIndicator(refreshing: Boolean, fraction: Float, modifier: Modifier = Modifier) {
     val spec = LocalAppTheme.current
@@ -157,7 +145,6 @@ fun ThemedRefreshIndicator(refreshing: Boolean, fraction: Float, modifier: Modif
     }
 }
 
-/** Courte intro au démarrage, aux couleurs et à l'emoji du thème. */
 @Composable
 fun IntroSplash(onDone: () -> Unit) {
     val spec = LocalAppTheme.current

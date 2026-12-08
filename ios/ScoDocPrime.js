@@ -1,24 +1,8 @@
-// Variables used by Scriptable.
-// These must be at the very top of the file. Do not edit.
-// icon-color: deep-blue; icon-glyph: graduation-cap;
-
-/*
- * ScoDoc Prime — widget iPhone (appli Scriptable)
- * Affiche ta moyenne, ton rang et tes dernières notes de scodocetudiant.iut-blagnac.fr.
- * - Identifiants demandés une seule fois, rangés dans le trousseau iOS (Keychain).
- * - Le mot de passe n'est envoyé qu'en HTTPS, et seulement au CAS de la fac.
- * - Toucher le widget ouvre le détail de tes notes.
- */
-
 const BASE = "https://scodocetudiant.iut-blagnac.fr";
 const KC_USER = "scodocprime_user";
 const KC_PASS = "scodocprime_pass";
 const KC_CAS = "scodocprime_cashost";
 const REFRESH_MIN = 30;
-
-// =====================================================================
-// Stockage local (fichiers dans le dossier de Scriptable)
-// =====================================================================
 
 const fm = FileManager.local();
 const DIR = fm.joinPath(fm.documentsDirectory(), "scodocprime");
@@ -39,10 +23,6 @@ function writeJSON(path, v) {
   fm.writeString(path, JSON.stringify(v));
 }
 
-// =====================================================================
-// Erreurs
-// =====================================================================
-
 class AuthError extends Error {
   constructor(msg) {
     super(msg || "Connexion requise");
@@ -55,10 +35,6 @@ class BadCreds extends AuthError {
     this.name = "BadCreds";
   }
 }
-
-// =====================================================================
-// URL (pas de classe URL dans Scriptable)
-// =====================================================================
 
 function parseUrl(u) {
   const m = String(u).match(/^(https?):\/\/([^\/?#]+)([^?#]*)(\?[^#]*)?/i);
@@ -79,11 +55,7 @@ function resolveUrl(loc, base) {
 const hostOf = (u) => (parseUrl(u) || {}).host || "";
 const isHttps = (u) => /^https:\/\//i.test(String(u));
 
-// =====================================================================
-// Cookies (gérés à la main, saut par saut, comme l'appli Android)
-// =====================================================================
-
-let jar = readJSON(F_JAR, {}); // { domaine: { nom: valeur } }
+let jar = readJSON(F_JAR, {});
 
 function storeCookies(url, resp) {
   const host = hostOf(url);
@@ -121,10 +93,6 @@ function cookieHeader(url) {
   return out.join("; ");
 }
 
-// =====================================================================
-// HTTP avec suivi manuel des redirections
-// =====================================================================
-
 async function request(url, opts = {}) {
   let method = opts.method || "GET";
   let body = opts.body || null;
@@ -148,7 +116,7 @@ async function request(url, opts = {}) {
       r.body = body;
     }
     r.headers = headers;
-    r.onRedirect = () => null; // on suit nous-mêmes, pour gérer les cookies à chaque saut
+    r.onRedirect = () => null;
     let text = "";
     try {
       text = await r.loadString();
@@ -174,10 +142,6 @@ async function request(url, opts = {}) {
   }
   throw new Error("Trop de redirections");
 }
-
-// =====================================================================
-// Formulaire CAS
-// =====================================================================
 
 function decodeHtml(s) {
   if (!s || s.indexOf("&") < 0) return s || "";
@@ -232,11 +196,6 @@ function findForm(html, pageUrl) {
   return null;
 }
 
-/**
- * Envoie le formulaire CAS. Mot de passe envoyé uniquement si : page et cible en HTTPS,
- * même hôte, et hôte = CAS déjà connu (ou la passerelle). Un nouvel hôte n'est appris
- * qu'à la première connexion ou quand l'utilisateur vient de taper ses identifiants.
- */
 async function login(page, creds, interactive) {
   const form = findForm(page.body, page.url);
   if (!form) throw new AuthError();
@@ -258,10 +217,6 @@ async function login(page, creds, interactive) {
   if (pageHost !== hostOf(BASE)) Keychain.set(KC_CAS, pageHost);
 }
 
-// =====================================================================
-// API de la passerelle
-// =====================================================================
-
 function parseJson(text) {
   const t = String(text || "").trim().replace(/^﻿/, "");
   if (!t.startsWith("{") && !t.startsWith("[")) return undefined;
@@ -280,7 +235,6 @@ async function getData(q, extra, creds, interactive) {
     const parsed = parseJson(r.body);
     const isObj = parsed && !Array.isArray(parsed) && typeof parsed === "object";
     if (isObj && parsed.redirect) {
-      // Session expirée : on passe par le CAS (encore valide, ou reconnexion).
       if (attempts++ >= 2) throw new AuthError();
       const page = await request(resolveUrl(parsed.redirect, BASE + "/"));
       if (findForm(page.body, page.url)) await login(page, creds, interactive);
@@ -305,10 +259,6 @@ async function getData(q, extra, creds, interactive) {
     throw new Error(`Réponse inattendue du serveur (${r.code})`);
   }
 }
-
-// =====================================================================
-// Mise en forme des données
-// =====================================================================
 
 const val = (x) => (x == null ? null : typeof x === "object" ? (x.value != null ? x.value : null) : x);
 function num(s) {
@@ -402,7 +352,6 @@ async function fetchAll(creds, interactive) {
   return summarize(rel, cur);
 }
 
-/** Repère les notes apparues depuis la dernière consultation. */
 function markFresh(data) {
   const seen = readJSON(F_SEEN, null);
   const notes = {};
@@ -415,10 +364,6 @@ function markFresh(data) {
   writeJSON(F_FRESH, fresh);
   data.fresh = fresh;
 }
-
-// =====================================================================
-// Identifiants (trousseau iOS)
-// =====================================================================
 
 function getCreds() {
   if (!Keychain.contains(KC_USER) || !Keychain.contains(KC_PASS)) return null;
@@ -459,10 +404,6 @@ async function info(title, message) {
   a.addAction("OK");
   await a.presentAlert();
 }
-
-// =====================================================================
-// Widget
-// =====================================================================
 
 function noteColor(n) {
   if (n == null) return new Color("#C8CDD6");
@@ -575,10 +516,6 @@ function buildWidget(data, err) {
   return w;
 }
 
-// =====================================================================
-// Page détaillée (dans l'appli Scriptable)
-// =====================================================================
-
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
@@ -678,10 +615,6 @@ async function showPage(data, err) {
   await wv.present(true);
 }
 
-// =====================================================================
-// Programme principal
-// =====================================================================
-
 function shortErr(e) {
   if (e instanceof BadCreds) return "Mot de passe refusé : ouvre le script pour le mettre à jour";
   if (e instanceof AuthError) return e.message === "Connexion requise" ? "Reconnexion impossible : ouvre le script" : e.message;
@@ -733,7 +666,7 @@ async function runApp() {
         continue;
       }
       err = e instanceof AuthError ? e.message : "Pas de connexion au serveur (" + (e.message || e) + ")";
-      if (interactive && !(e instanceof AuthError)) saveCreds(creds); // réseau absent : on garde quand même
+      if (interactive && !(e instanceof AuthError)) saveCreds(creds);
       data = readJSON(F_CACHE, null);
       if (data) data.fresh = readJSON(F_FRESH, []);
       break;
@@ -745,7 +678,7 @@ async function runApp() {
     return;
   }
   await showPage(data, err);
-  writeJSON(F_FRESH, []); // nouvelles notes vues
+  writeJSON(F_FRESH, []);
 }
 
 if (!globalThis.__SCODOCPRIME_TEST__) {

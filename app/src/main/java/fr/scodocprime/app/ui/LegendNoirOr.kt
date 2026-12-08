@@ -53,10 +53,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-// =====================================================================
-// Légendaire « Noir & or » (ScoDoc Privé) : marbre noir, filets d'or, Art déco
-// =====================================================================
-
 private val NO_GOLD = Color(0xFFD4AF37)
 private val NO_LIGHT = Color(0xFFF5E6B3)
 private val NO_DARK = Color(0xFF8A6A1E)
@@ -69,7 +65,6 @@ private const val NO_BURSTS = 6
 private const val NO_SPARKS = 14
 private const val NO_TRAIL = 28
 
-/** État du décor (simulation hors composition, lu dans la phase de dessin). */
 private class NoDecorState {
     var w = 0f
     var h = 0f
@@ -78,7 +73,6 @@ private class NoDecorState {
     var inited = false
     var lastTap = 0L
 
-    // Poussière d'or
     val x = FloatArray(NO_DUST)
     val y = FloatArray(NO_DUST)
     val vx = FloatArray(NO_DUST)
@@ -88,7 +82,6 @@ private class NoDecorState {
     val sz = FloatArray(NO_DUST)
     val dep = FloatArray(NO_DUST)
 
-    // Éclats d'or (taps)
     val bx = FloatArray(NO_BURSTS)
     val by = FloatArray(NO_BURSTS)
     val bt = FloatArray(NO_BURSTS) { -100f }
@@ -96,7 +89,6 @@ private class NoDecorState {
     val bSpd = FloatArray(NO_BURSTS * NO_SPARKS)
     var bNext = 0
 
-    // Traînée scintillante du doigt
     val tx = FloatArray(NO_TRAIL)
     val ty = FloatArray(NO_TRAIL)
     val tt = FloatArray(NO_TRAIL) { -100f }
@@ -137,7 +129,6 @@ private class NoDecorState {
         time += dt
         if (!inited) init(u)
 
-        // Nouveaux taps → éclat d'or
         val taps = touch.taps
         for (i in 0 until taps.size) {
             val tp = taps[i]
@@ -213,10 +204,6 @@ private class NoDecorState {
     }
 }
 
-// ---------------------------------------------------------------------
-// Géométrie : veines du marbre, octogones (cartes à coins coupés), cadres en escalier
-// ---------------------------------------------------------------------
-
 private fun noWalk(p: Path, rnd: Random, x0: Float, y0: Float, base: Float, steps: Int, u: Float, branch: Boolean) {
     var x = x0
     var y = y0
@@ -265,7 +252,6 @@ private fun noOct(p: Path, l: Float, t: Float, r: Float, b: Float, c: Float) {
     p.close()
 }
 
-/** Cadre Art déco : 4 bords + coins en escalier (n marches de taille s). */
 private fun noStepFrame(p: Path, l: Float, t: Float, r: Float, b: Float, s: Float, n: Int) {
     val ns = n * s
     for (corner in 0 until 4) {
@@ -285,7 +271,6 @@ private fun noStepFrame(p: Path, l: Float, t: Float, r: Float, b: Float, s: Floa
     p.moveTo(r, t + ns); p.lineTo(r, b - ns)
 }
 
-/** Ornements de coin des cartes (escalier + petit éventail), pour les 4 coins. */
 private fun noCardOrnaments(p: Path, w: Float, h: Float, a: Float, c: Float, u: Float) {
     val span = c + 7f * u
     val st = span / 3f
@@ -294,7 +279,6 @@ private fun noCardOrnaments(p: Path, w: Float, h: Float, a: Float, c: Float, u: 
         val flipY = corner >= 2
         fun mx(v: Float) = if (flipX) w - v else v
         fun my(v: Float) = if (flipY) h - v else v
-        // Escalier qui suit la coupe du coin
         var x = a + 2f * u
         var y = a + 2f * u + span
         p.moveTo(mx(x), my(y))
@@ -304,7 +288,6 @@ private fun noCardOrnaments(p: Path, w: Float, h: Float, a: Float, c: Float, u: 
             x += st
             p.lineTo(mx(x), my(y))
         }
-        // Petit éventail tourné vers le coin
         val fc = a + c + 13f * u
         for (k in 0 until 5) {
             val ang = (195f + k * 15f) * (PI.toFloat() / 180f)
@@ -316,7 +299,6 @@ private fun noCardOrnaments(p: Path, w: Float, h: Float, a: Float, c: Float, u: 
     }
 }
 
-/** Peint le marbre noir (fond, nuages, veines grises, éventails Art déco, vignette). Appelé une seule fois. */
 private fun DrawScope.noPaintMarble(w: Float, h: Float, u: Float) {
     val rnd = Random(1925)
     val full = Size(w, h)
@@ -324,7 +306,6 @@ private fun DrawScope.noPaintMarble(w: Float, h: Float, u: Float) {
         Brush.verticalGradient(listOf(Color(0xFF0E0E0F), Color(0xFF121213), Color(0xFF09090A)), 0f, h),
         size = full,
     )
-    // Nuages du marbre
     for (i in 0 until 9) {
         val c = Offset(rnd.nextFloat() * w, rnd.nextFloat() * h)
         val rr = (0.25f + rnd.nextFloat() * 0.45f) * w
@@ -336,7 +317,6 @@ private fun DrawScope.noPaintMarble(w: Float, h: Float, u: Float) {
             radius = rr, center = c,
         )
     }
-    // Éventails Art déco (très discrets, un peu plus présents en haut et en bas)
     val cell = 68f * u
     val rad = cell * 0.46f
     val fanStroke = Stroke(0.9f * u)
@@ -371,7 +351,6 @@ private fun DrawScope.noPaintMarble(w: Float, h: Float, u: Float) {
         fy += cell * 0.5f
         row++
     }
-    // Veines grises (3 passes : halo, corps, fil)
     val sHalo = Stroke(8f * u, cap = StrokeCap.Round)
     val sBody = Stroke(2.6f * u, cap = StrokeCap.Round)
     val sCore = Stroke(1.1f * u, cap = StrokeCap.Round)
@@ -381,7 +360,6 @@ private fun DrawScope.noPaintMarble(w: Float, h: Float, u: Float) {
         drawPath(v, Color(0xFFBDBDBD), alpha = 0.06f, style = sBody)
         drawPath(v, Color(0xFFDADADA), alpha = 0.15f, style = sCore)
     }
-    // Vignette
     drawRect(
         Brush.radialGradient(
             0f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f),
@@ -389,14 +367,9 @@ private fun DrawScope.noPaintMarble(w: Float, h: Float, u: Float) {
         ),
         size = full,
     )
-    // Double filet d'or autour de l'écran
     drawRect(NO_GOLD, Offset(10f * u, 10f * u), Size(w - 20f * u, h - 20f * u), alpha = 0.16f, style = Stroke(1f * u))
     drawRect(NO_GOLD, Offset(14f * u, 14f * u), Size(w - 28f * u, h - 28f * u), alpha = 0.09f, style = Stroke(0.7f * u))
 }
-
-// ---------------------------------------------------------------------
-// Décor plein écran
-// ---------------------------------------------------------------------
 
 @Composable
 fun NoirOrDecor() {
@@ -425,7 +398,6 @@ fun NoirOrDecor() {
                 val h = size.height
                 st.w = w
                 st.h = h
-                // Marbre précalculé à mi-résolution (doux, et 4× moins de mémoire)
                 val bw = max(1, (w * 0.5f).roundToInt())
                 val bh = max(1, (h * 0.5f).roundToInt())
                 val marble = ImageBitmap(bw, bh)
@@ -436,7 +408,6 @@ fun NoirOrDecor() {
                     scale(bw / max(w, 1f), bh / max(h, 1f), pivot = Offset.Zero) { noPaintMarble(w, h, u) }
                 }
                 val dst = IntSize(max(1, w.roundToInt()), max(1, h.roundToInt()))
-                // Veines dorées : dessinées en direct (elles s'illuminent au passage du reflet)
                 val vr = Random(77)
                 val goldVeins = List(3) { noVein(vr, w, u, it + 1, 70) }
                 val veinGlow = Stroke(4f * u, cap = StrokeCap.Round)
@@ -447,7 +418,7 @@ fun NoirOrDecor() {
                 val fingerR = 80f * u
 
                 onDrawBehind {
-                    st.tick.longValue // invalide le dessin à chaque image
+                    st.tick.longValue
                     val t = st.time
                     drawImage(marble, dstSize = dst, filterQuality = FilterQuality.Low)
                     for (v in goldVeins) {
@@ -455,7 +426,6 @@ fun NoirOrDecor() {
                         drawPath(v, NO_LIGHT, alpha = 0.24f, style = veinCore)
                     }
 
-                    // Reflet doré qui balaie l'écran en diagonale toutes les 8 s
                     val k = ((t % 8f) - 0.4f) / 2.2f
                     if (k in 0f..1f) {
                         val bwid = 170f * u
@@ -479,7 +449,6 @@ fun NoirOrDecor() {
                         for (v in goldVeins) drawPath(v, shine, style = veinShine)
                     }
 
-                    // Halo doré sous le doigt
                     val fp = touch.pos
                     if (touch.down && fp != null) {
                         drawCircle(
@@ -491,7 +460,6 @@ fun NoirOrDecor() {
                         )
                     }
 
-                    // Poussière d'or
                     if (st.inited) {
                         val tiltX = tilt.x * 14f * u
                         val tiltY = tilt.y * 14f * u
@@ -523,7 +491,6 @@ fun NoirOrDecor() {
                         }
                     }
 
-                    // Traînée scintillante du doigt
                     for (j in 0 until NO_TRAIL) {
                         val age = t - st.tt[j]
                         if (age < 0f || age > 0.7f) continue
@@ -536,7 +503,6 @@ fun NoirOrDecor() {
                         drawLine(NO_LIGHT, Offset(c.x, c.y - l), Offset(c.x, c.y + l), strokeWidth = 0.7f * u, alpha = a * 0.6f)
                     }
 
-                    // Éclats d'or (taps) : flash, anneaux, étoile, étincelles
                     for (b in 0 until NO_BURSTS) {
                         val age = t - st.bt[b]
                         if (age < 0f || age > 1f) continue
@@ -583,10 +549,6 @@ fun NoirOrDecor() {
     )
 }
 
-// ---------------------------------------------------------------------
-// Effet de carte : double filet doré, coins Art déco, reflet en vague
-// ---------------------------------------------------------------------
-
 private class NoCardPos {
     var y = 0f
 }
@@ -607,7 +569,6 @@ fun noirOrCardModifier(): Modifier {
             val u = density
             val w = size.width
             val h = size.height
-            // Forme de la carte : coins coupés de 10 dp (CardKind.Ticket)
             val cut = 10f * u
             val clip = Path().also { noOct(it, 0f, 0f, w, h, cut) }
             val d1 = 4f * u
@@ -626,7 +587,6 @@ fun noirOrCardModifier(): Modifier {
                 drawPath(f1, NO_GOLD, alpha = 0.5f, style = s1)
                 drawPath(f2, NO_GOLD, alpha = 0.28f, style = s2)
                 if (orn != null) drawPath(orn, NO_GOLD, alpha = 0.6f, style = sOrn)
-                // Reflet : décalé selon la hauteur de la carte à l'écran (effet de vague)
                 val yN = (pos.y / screenH).coerceIn(-0.5f, 1.5f)
                 val local = ((ph.value - yN * 0.22f) % 1f + 1f) % 1f
                 if (local < 0.24f) {
@@ -647,10 +607,6 @@ fun noirOrCardModifier(): Modifier {
             }
         }
 }
-
-// ---------------------------------------------------------------------
-// En-tête : soleil Art déco derrière la moyenne + cadre à coins en escalier
-// ---------------------------------------------------------------------
 
 private const val NO_RAYS = 48
 
@@ -753,10 +709,6 @@ fun NoirOrHeaderBackdrop(r: Releve, modifier: Modifier) {
             },
     )
 }
-
-// ---------------------------------------------------------------------
-// Remplissage du gros chiffre : or métallique avec reflet qui glisse
-// ---------------------------------------------------------------------
 
 @Composable
 fun noirOrMoyenneBrush(): Brush {

@@ -16,10 +16,8 @@ import fr.scodocprime.app.edt.ModuleColors
 import fr.scodocprime.app.edt.moduleColor
 import fr.scodocprime.app.ui.LocalAppTheme
 
-/** true quand le fond de l'emploi du temps est sombre. */
 val LocalEdtDark = staticCompositionLocalOf { false }
 
-/** Couleurs fixes de BetterFlop (styles.css). */
 object EdtPalette {
     fun muted(dark: Boolean) = if (dark) Color(0xFF9AA4B1) else Color(0xFF5F6977)
     fun accent(dark: Boolean) = if (dark) Color(0xFF8FB0DC) else Color(0xFF3D5A80)
@@ -30,10 +28,6 @@ object EdtPalette {
 @Composable
 fun edtColors(abbrev: String): ModuleColors = moduleColor(abbrev, LocalEdtDark.current)
 
-/**
- * Fond opaque et typographie par défaut : l'emploi du temps reste lisible quel que soit le thème.
- * Le seul effet de thème est l'effet de toucher ([EdtTouchFx]).
- */
 @Composable
 fun EdtSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme

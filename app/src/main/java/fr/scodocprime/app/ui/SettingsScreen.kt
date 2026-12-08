@@ -84,11 +84,9 @@ fun SettingsScreen(vm: MainViewModel) {
     var showCredDialog by remember { mutableStateOf(false) }
     var showUrlDialog by remember { mutableStateOf(false) }
     var revealed by remember { mutableStateOf<String?>(null) }
-    // Relus à chaque ouverture de l'écran : le CAS ou un onglet site peuvent les changer.
     var rejected by remember { mutableStateOf(vm.prefs.credsRejected) }
     var trustedHosts by remember { mutableStateOf(vm.prefs.extraCasHosts.sorted()) }
 
-    // Le mot de passe affiché se recache tout seul après 20 s ou en quittant l'écran.
     LaunchedEffect(revealed) { if (revealed != null) { delay(20_000); revealed = null } }
     DisposableEffect(Unit) { onDispose { revealed = null } }
     LaunchedEffect(vm.message) {
@@ -117,7 +115,6 @@ fun SettingsScreen(vm: MainViewModel) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // ---------------- Compte ----------------
             item { SectionTitle("Compte") }
             item {
                 AppCard(Modifier.fillMaxWidth()) {
@@ -184,7 +181,6 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
 
-            // ---------------- Sécurité ----------------
             item { SectionTitle("Sécurité") }
             item {
                 AppCard(Modifier.fillMaxWidth()) {
@@ -238,7 +234,6 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
 
-            // ---------------- Notifications ----------------
             item { SectionTitle("Notifications") }
             item {
                 AppCard(Modifier.fillMaxWidth()) {
@@ -273,11 +268,9 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
 
-            // ---------------- Emploi du temps ----------------
             item { SectionTitle("Emploi du temps") }
             item { AppCard(Modifier.fillMaxWidth()) { fr.scodocprime.app.ui.edt.EdtSettingsCard() } }
 
-            // ---------------- Apparence ----------------
             item { SectionTitle("Apparence") }
             item {
                 AppCard(Modifier.fillMaxWidth()) {
@@ -301,7 +294,6 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
 
-            // ---------------- Données ----------------
             item { SectionTitle("Données") }
             item {
                 AppCard(Modifier.fillMaxWidth()) {

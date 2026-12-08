@@ -1,5 +1,3 @@
-// Embarque les fichiers de public/ dans un module JS (src/assets.gen.js) servi par le Worker web.
-// Pas de service d'assets séparé : un seul chemin de réponse, qui ajoute toujours les en-têtes de sécurité.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,6 +32,6 @@ for (const f of walk(PUB).sort()) {
 }
 fs.writeFileSync(
   path.join(WEB, "src/assets.gen.js"),
-  "// Généré par scripts/build-assets.mjs — ne pas modifier.\nexport default " + JSON.stringify(out) + ";\n",
+  "export default " + JSON.stringify(out) + ";\n",
 );
 console.log(`${Object.keys(out).length} fichiers embarqués`);

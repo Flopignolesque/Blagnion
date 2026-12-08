@@ -1,9 +1,3 @@
-// Décor dessiné sur un <canvas> : boucle requestAnimationFrame, arrêt si onglet caché, image fixe si mouvement réduit.
-
-/**
- * Décor dessiné sur un canvas. painter = { init?(w, h) -> état, paint(g, w, h, t, état, env) }, t en secondes.
- * Renvoie { mount(container, env) -> unmount }.
- */
 export function canvasDeco(painter) {
   return {
     mount(container, env = globalThis) {
@@ -28,7 +22,7 @@ export function canvasDeco(painter) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
         if (g.setTransform) g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        st = painter.init ? painter.init(w, h, st) : null; // état précédent : une simulation garde ses poissons
+        st = painter.init ? painter.init(w, h, st) : null;
       };
       const draw = (t) => {
         g.clearRect(0, 0, w, h);
@@ -37,7 +31,7 @@ export function canvasDeco(painter) {
       const frame = (ts) => {
         id = 0;
         if (!running) return;
-        if (container.isConnected === false) return unmount(); // en-tête remplacé par un nouvel affichage
+        if (container.isConnected === false) return unmount();
         if (t0 == null) t0 = ts - last * 1000;
         last = (ts - t0) / 1000;
         draw(last);

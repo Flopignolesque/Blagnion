@@ -58,13 +58,11 @@ import androidx.core.content.ContextCompat
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
-    // Sites intégrés (Mails, Iris) : gardés ouverts en changeant d'onglet ou en ouvrant une page.
     val sites = remember { fr.scodocprime.app.ui.site.SiteWebViews() }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sites.destroyAll() } }
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled)
 
-    // Transition entre les pages, selon le thème (glissé, rouleau, zoom, fondu, glitch).
     val trans = LocalAppTheme.current.transition
     androidx.compose.animation.AnimatedContent(
         targetState = vm.stack,
@@ -135,7 +133,6 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     if (vm.tab == Tab.News && vm.unreadCount > 0) {
                         IconButton(onClick = { vm.markAllRead() }) { Icon(Icons.Default.Done, "Tout marquer comme lu") }
                     }
-                    // Nouveautés (nouvelles notes) : la page reste, accessible par la cloche.
                     if (vm.tab != Tab.News) IconButton(onClick = { vm.tab = Tab.News }) {
                         BadgedBox(badge = {
                             val n = vm.unreadCount

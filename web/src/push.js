@@ -1,8 +1,3 @@
-// Web push (RFC 8030 / 8291 / 8292) en WebCrypto pur, sans dépendance.
-// - VAPID : JWT ES256 signé avec la clé privée WEB_VAPID_PRIV (secret Worker, JWK P-256).
-// - Contenu chiffré « aes128gcm » pour l'appareil (clés p256dh + auth fournies par le navigateur).
-// - Anti-SSRF : on n'envoie qu'aux services de push connus, en HTTPS, sans port ni identifiants.
-
 const te = new TextEncoder();
 
 const PUSH_HOSTS = new Set(["web.push.apple.com", "fcm.googleapis.com", "updates.push.services.mozilla.com"]);
@@ -19,7 +14,6 @@ export function b64uDec(s) {
   return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 }
 
-/** Vérifie un abonnement envoyé par le navigateur. Renvoie { endpoint, p256dh, auth } ou null. */
 export function checkSubscription(sub) {
   if (!sub || typeof sub !== "object") return null;
   const { endpoint } = sub;
@@ -91,7 +85,6 @@ const concat = (...parts) => {
   return out;
 };
 
-/** Chiffrement RFC 8291 (aes128gcm, un seul enregistrement). */
 export async function encryptPayload(sub, plaintext) {
   const uaPub = b64uDec(sub.p256dh);
   const authSecret = b64uDec(sub.auth);
@@ -104,16 +97,12 @@ export async function encryptPayload(sub, plaintext) {
   const cek = await hkdf(salt, ikm, te.encode("Content-Encoding: aes128gcm\0"), 16);
   const nonce = await hkdf(salt, ikm, te.encode("Content-Encoding: nonce\0"), 12);
   const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
-  const data = concat(te.encode(plaintext), new Uint8Array([2])); // délimiteur du dernier enregistrement
+  const data = concat(te.encode(plaintext), new Uint8Array([2]));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, data));
-  const rs = new Uint8Array([0, 0, 16, 0]); // 4096
+  const rs = new Uint8Array([0, 0, 16, 0]);
   return concat(salt, rs, new Uint8Array([asPub.length]), asPub, ct);
 }
 
-/**
- * Mode test uniquement : le transport des services de push autorisés part vers un faux serveur local.
- * La vérification d'hôte reste faite sur la vraie URL.
- */
 function transport(env, endpoint) {
   if (!env.TEST_PUSH) return endpoint;
   if (!/^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(env.TEST_PUSH)) throw new Error("test");
@@ -121,10 +110,6 @@ function transport(env, endpoint) {
   return env.TEST_PUSH + u.pathname + u.search;
 }
 
-/**
- * Envoie une notification. `msg` = { title, body, url, tag } : textes courts, jamais de note ni de donnée sensible.
- * Renvoie "ok" | "gone" (abonnement expiré, à supprimer) | "error".
- */
 export async function sendPush(env, sub, msg, subject, now = Date.now()) {
   if (!checkSubscription({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } })) return "gone";
   const payload = JSON.stringify({

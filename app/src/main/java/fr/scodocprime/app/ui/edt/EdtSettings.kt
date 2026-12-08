@@ -33,7 +33,6 @@ import kotlinx.coroutines.delay
 @Composable
 private fun clear() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
-/** Réglages de l'emploi du temps (contenu de la carte « Emploi du temps » des paramètres). */
 @Composable
 fun EdtSettingsCard() {
     val ctx = LocalContext.current

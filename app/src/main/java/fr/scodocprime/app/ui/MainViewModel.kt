@@ -39,13 +39,9 @@ sealed interface Route {
     data class UeDetail(val code: String) : Route
     data object Settings : Route
     data object Themes : Route
-    /** Simulateur de moyennes, éventuellement centré sur une UE. */
     data class Simulator(val ueCode: String? = null) : Route
-    /** Emploi du temps d'un·e prof, d'une salle, d'un module ou d'un autre groupe. */
     data class EdtTimetable(val dept: String, val target: fr.scodocprime.app.edt.Target, val week: fr.scodocprime.app.edt.IsoWeek? = null) : Route
-    /** Recherche d'un·e prof, d'un module ou d'une salle. */
     data object EdtSearch : Route
-    /** Liste des prochains cours d'une cible. */
     data class EdtLister(val dept: String, val target: fr.scodocprime.app.edt.Target) : Route
 }
 
@@ -53,7 +49,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     private val creds = CredentialStore(prefs)
 
-    // Navigation
     var screen by mutableStateOf(
         if (prefs.cachedSemestres() != null || creds.has()) Screen.Main else Screen.Login
     )
@@ -62,7 +57,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var stack by mutableStateOf<List<Route>>(emptyList())
         private set
 
-    // Données
     var semestres by mutableStateOf<List<Semestre>>(emptyList())
         private set
     var selected by mutableStateOf(prefs.selectedSem)
@@ -70,7 +64,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var releve by mutableStateOf<Releve?>(null)
         private set
 
-    /** Notes simulées (clé d'éval → note), gardées tant qu'on reste sur le même semestre. */
     val simNotes = mutableStateMapOf<String, Double>()
     var events by mutableStateOf(prefs.events())
         private set
@@ -83,7 +76,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     val unreadCount: Int get() = events.count { !it.read && it.semId == selected }
     val highlights: Set<String> get() = events.filter { !it.read }.map { it.key }.toSet()
 
-    // Histogrammes (chargés à la demande, par id d'évaluation)
     val repartitions = androidx.compose.runtime.mutableStateMapOf<String, Repart>()
 
     fun loadRepartition(evalId: String) {
@@ -98,7 +90,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (notes == null || notes.size < 5) {
                     Repart.TooFew
                 } else {
-                    // 21 colonnes comme sur le site : 0, 1, …, 20
                     val bins = IntArray(21)
                     notes.forEach { bins[it.toInt().coerceIn(0, 20)]++ }
                     Repart.Data(bins.toList())
@@ -109,15 +100,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // Onglet Notes
     var query by mutableStateOf("")
     var filter by mutableStateOf("all")
     var sort by mutableStateOf(SortMode.Code)
 
-    // Onglet Absences : 0 = toutes, 1 = injustifiées, 2 = retards
     var absFilter by mutableStateOf(0)
 
-    // Paramètres
     var notifEnabled by mutableStateOf(prefs.notifEnabled)
         private set
     var freq by mutableStateOf(prefs.freqMinutes)
@@ -137,17 +125,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var theme by mutableStateOf(prefs.theme)
         private set
     init {
-        // Ancienne détection du webmail : elle a pu retenir l'ENT au lieu de la boîte mail.
         if (prefs.partageBase != null && prefs.partageBase != "https://mail.univ-tlse2.fr") prefs.partageBase = null
     }
 
-    /** Incrémentés par le bouton Actualiser sur Mails / Iris (recharge la page de cet onglet seulement). */
     var mailRefreshTick by mutableStateOf(0)
     var irisRefreshTick by mutableStateOf(0)
-    /** Incrémenté par le bouton Actualiser quand l'onglet EDT est ouvert. */
     var edtRefreshTick by mutableStateOf(0)
-    // Collection de thèmes
-    // Thème supprimé encore enregistré : on repasse sur Normal pour que l'écran Thèmes l'entoure.
     var activeTheme by mutableStateOf(Themes.byId(prefs.activeTheme).id.also { if (it != prefs.activeTheme) prefs.activeTheme = it })
         private set
     var baseUrl by mutableStateOf(prefs.baseUrl)
@@ -155,7 +138,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var savedUser by mutableStateOf(creds.user())
         private set
 
-    // Connexion
     var loginMessage by mutableStateOf<String?>(null)
         private set
     private var captured: Credentials? = null
@@ -174,19 +156,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (prefs.notifEnabled) NotesWorker.schedule(app, prefs.freqMinutes)
     }
 
-    // ---------------- Navigation ----------------
-
     fun open(r: Route) {
         stack = stack + r
     }
 
-    /** @return true si un retour a été consommé */
     fun back(): Boolean {
         if (stack.isNotEmpty()) {
             stack = stack.dropLast(1)
             return true
         }
-        // Absences et Iris s'ouvrent depuis « Plus » : le retour y ramène.
         if (tab == Tab.Absences || tab == Tab.Iris) {
             tab = Tab.More
             return true
@@ -213,8 +191,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         tab = Tab.News
         events = prefs.events()
     }
-
-    // ---------------- Données ----------------
 
     private fun loadCache() {
         try {
@@ -282,8 +258,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
-    // ---------------- Nouveautés ----------------
-
     fun markRead(key: String) {
         val l = prefs.events().map { if (it.key == key) it.copy(read = true, notified = true) else it }
         prefs.saveEvents(l)
@@ -315,15 +289,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         open(Route.ModuleDetail(e.moduleCode))
     }
 
-    // ---------------- Connexion (WebView) ----------------
-
     private fun host(url: String) = try { Uri.parse(url).host } catch (_: Exception) { null }
 
     fun onPageLoaded(url: String) {
         if (host(url) == host(prefs.baseUrl) && !url.contains("doAuth") && !url.contains("ticket=")) checkLogin(false)
     }
 
-    /** Page de la WebView sur laquelle on a le droit de remplir / capturer le mot de passe. */
     var webPageTrusted = false
     private var pendingCasHost: String? = null
 
@@ -343,7 +314,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         loginMessage = msg
     }
 
-    /** Origine (https://hôte) autorisée à transmettre des identifiants tapés : ScoDoc ou le CAS connu/en cours d'apprentissage. */
     fun isCaptureOrigin(origin: String): Boolean {
         if (!origin.startsWith("https://", true)) return false
         val h = host(origin)?.lowercase() ?: return false
@@ -355,10 +325,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (user.isNotBlank() && pass.isNotEmpty()) captured = Credentials(user.trim(), pass)
     }
 
-    /** Script JS qui remplit (et éventuellement envoie) le formulaire CAS avec les identifiants enregistrés. */
     fun fillScript(submit: Boolean, host: String): String? {
         val c = creds.load() ?: return null
-        // Revérifié au moment du remplissage : la page a pu changer depuis la décision.
         return """
             (function(u,p,submit,H){
               if(location.protocol!=='https:'||location.hostname.toLowerCase()!==H) return 'host';
@@ -406,7 +374,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Connexion depuis l'écran natif : on remplit le formulaire CAS en coulisses. */
     fun loginWithCredentials(user: String, pass: String) {
         if (loginBusy) return
         val c = Credentials(user.trim(), pass)
@@ -461,8 +428,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         screen = Screen.Login
     }
 
-    // ---------------- Identifiants ----------------
-
     fun saveCreds(user: String, pass: String) {
         creds.save(Credentials(user.trim(), pass))
         savedUser = creds.user()
@@ -476,10 +441,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         message = "Identifiants supprimés"
     }
 
-    /** À n'appeler qu'après une authentification biométrique réussie. */
     fun revealPassword(): String? = creds.load()?.pass
-
-    // ---------------- Paramètres ----------------
 
     fun toggleNotif(v: Boolean) {
         prefs.notifEnabled = v; notifEnabled = v
@@ -512,7 +474,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         prefs.theme = t; theme = t
     }
 
-    /** Tous les thèmes sont disponibles pour tout le monde. */
     fun equipTheme(id: String) {
         val t = Themes.byId(id)
         prefs.activeTheme = t.id
@@ -521,7 +482,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setUrl(input: String) {
         var u = input.trim().ifEmpty { DEFAULT_URL }
-        // HTTPS obligatoire : on ne parle jamais au serveur en clair.
         u = u.removePrefix("http://").removePrefix("https://")
         u = "https://$u"
         u = u.trimEnd('/').substringBefore("/services/").removeSuffix("/index.php").removeSuffix("/index.html")
@@ -541,7 +501,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         message = "Vérification lancée en arrière-plan"
     }
 
-    /** Exporte les données brutes (pour adapter l'affichage au format exact de la passerelle). */
     suspend fun exportFile(): File = withContext(Dispatchers.IO) {
         val o = JSONObject()
         o.put("url", prefs.baseUrl)

@@ -27,7 +27,6 @@ data class Course(
 
 val courseOrder: Comparator<Course> = compareBy({ it.date }, { it.start }, { it.id })
 
-/** Contraintes du département : type de cours → durée en minutes. */
 fun parseConstraints(json: String): Map<String, Int> {
     val o = JSONObject(json)
     return o.keys().asSequence().mapNotNull { k -> o.optJSONObject(k)?.let { v -> if (v.has("duration")) k to v.getInt("duration") else null } }.toMap()
@@ -95,11 +94,10 @@ fun filterCourses(courses: List<Course>, f: Filter): List<Course> = when (f) {
 
 data class Placed(val course: Course, val col: Int, val cols: Int)
 
-/** Place côte à côte les cours d'une même journée qui se chevauchent. */
 fun layoutDay(courses: List<Course>): List<Placed> {
     val sorted = courses.sortedWith(compareBy<Course> { it.start }.thenByDescending { it.end })
     val out = mutableListOf<Placed>()
-    var cluster = mutableListOf<Int>() // index dans out
+    var cluster = mutableListOf<Int>()
     var clusterEnd = -1
     var colEnds = mutableListOf<Int>()
     fun flush() {
@@ -126,5 +124,4 @@ fun courseTypeLabel(type: String): String {
     return CM_TD_TP.matchEntire(type)?.groupValues?.get(1)?.uppercase() ?: type
 }
 
-/** Examens et séances notées, affichés en rouge. */
 fun isExam(c: Course): Boolean = c.graded || EXAM.containsMatchIn(c.type)

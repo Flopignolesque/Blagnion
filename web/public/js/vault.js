@@ -1,7 +1,3 @@
-// Coffre local : IndexedDB + clé AES-GCM NON EXPORTABLE générée sur l'appareil.
-// Contenu : le blob scellé par le serveur (E_serveur(identifiants)), le dernier relevé, les notes déjà vues.
-// La clé ne peut jamais être lue (ni par nous, ni par un script) : seulement utilisée pour chiffrer/déchiffrer ici.
-
 const DB = "scodocprime";
 const STORE = "kv";
 const te = new TextEncoder();
@@ -72,13 +68,12 @@ async function getSecret(name) {
   }
 }
 
-/** Blob scellé, rangé avec l'identifiant public de la session à laquelle il est lié. */
 export const saveSealed = (pub, sealed) => putSecret("sealed", { pub, sealed });
 export async function loadSealed(pub) {
   const v = await getSecret("sealed");
   if (!v) return null;
   if (v.pub !== pub) {
-    await rawDel("sealed"); // session changée : le blob ne peut plus servir
+    await rawDel("sealed");
     return null;
   }
   return v.sealed;
@@ -91,14 +86,12 @@ export const loadReleve = () => getSecret("releve");
 export const saveDist = (d) => putSecret("dist", d);
 export const loadDist = () => getSecret("dist");
 
-/** Préférences (thème et mode d'affichage). */
 export const savePref = (k, v) => putSecret("pref:" + k, v);
 export const loadPref = (k) => getSecret("pref:" + k);
 
 export const saveSeen = (map) => putSecret("seen", map);
 export const loadSeen = () => getSecret("seen");
 
-/** Efface tout, clé de l'appareil comprise. */
 export async function wipe() {
   keyPromise = null;
   await new Promise((resolve) => {

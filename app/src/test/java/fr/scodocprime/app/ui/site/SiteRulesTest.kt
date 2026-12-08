@@ -45,7 +45,6 @@ class SiteRulesTest {
 
     @Test
     fun redirectsAndSubframesNeverLeaveTheTab() {
-        // Une redirection garde le « geste » du toucher d'origine : ce n'est pas un lien touché.
         assertFalse(SiteRules.openExternally("sp.evil.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = true, isMainFrame = true))
         assertFalse(SiteRules.openExternally("ads.evil.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = false))
         assertFalse(SiteRules.openExternally("x.fr", "mail.univ-tlse2.fr", cas, hasGesture = false, isRedirect = false, isMainFrame = true))
@@ -54,7 +53,6 @@ class SiteRulesTest {
     }
 
     @Test fun insecureRedirectToUniversityIsUpgradedToHttps() {
-        // Partage renvoie vers http://mail.univ-tlse2.fr/mail après la connexion : Android bloque le http (page blanche).
         assertEquals("https://mail.univ-tlse2.fr/mail", SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr/mail", "mail.univ-tlse2.fr", emptySet()))
         assertEquals("https://mail.univ-tlse2.fr/mail?a=1#x", SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr/mail?a=1#x", "mail.univ-tlse2.fr", emptySet()))
     }
@@ -65,7 +63,6 @@ class SiteRulesTest {
         assertEquals(null, SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr:8080/mail", "mail.univ-tlse2.fr", emptySet()))
     }
 
-    // Iris (Moodle) affiche la catégorie en « connecté anonymement » : on passe par la connexion puis on revient.
     @Test fun moodleGuestPageTriggersOneLogin() {
         assertEquals(SiteRules.Moodle.Login, SiteRules.moodleNext("/course/index.php", loggedIn = false, pending = null, tried = false))
         assertEquals(SiteRules.Moodle.Stay, SiteRules.moodleNext("/course/index.php", loggedIn = false, pending = null, tried = true))
@@ -81,7 +78,6 @@ class SiteRulesTest {
         assertEquals(SiteRules.Moodle.Stay, SiteRules.moodleNext("/my/", loggedIn = true, pending = null, tried = true))
     }
 
-    /** Relit la chaîne JS entre apostrophes qui suit [prefix] dans [js]. */
     private fun literalAfter(js: String, prefix: String): String {
         var i = js.indexOf(prefix) + prefix.length
         check(js[i] == '\'')

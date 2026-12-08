@@ -64,10 +64,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// =====================================================================
-// Accueil
-// =====================================================================
-
 fun LazyListScope.homeTab(vm: MainViewModel) {
     val r = vm.releve
     if (r == null) {
@@ -128,7 +124,6 @@ fun HeaderCard(r: Releve) {
     val cs = MaterialTheme.colorScheme
     val vocab = LocalAppTheme.current.vocab
     val kawaii = LocalKawaii.current
-    // Thème kawaii : la carte gigote doucement.
     val wobble = if (kawaii) {
         val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "wobble")
         val a by t.animateFloat(
@@ -146,11 +141,9 @@ fun HeaderCard(r: Releve) {
         finishedListener = { if (pressed % 2 == 1) pressed++ },
     )
     val spec = LocalAppTheme.current
-    // Couleurs lisibles directement sur le fond du thème (plus de carte colorée derrière).
     val ink = cs.onBackground
     val soft = cs.onSurfaceVariant
     val big = if (spec.light == null && spec.dark == null) noteColor(r.moyenne?.numeric).takeIf { r.moyenne?.numeric != null } ?: cs.primary else cs.primary
-    // Ombre douce sous le texte quand le fond est chargé (décor animé, images).
     val shadow = if (spec.deco != Deco.None)
         androidx.compose.ui.graphics.Shadow(LocalRootBackground.current.takeIf { it.alpha > 0f }?.copy(alpha = 0.9f) ?: cs.surface.copy(alpha = 0.9f), blurRadius = 10f)
     else null
@@ -167,7 +160,6 @@ fun HeaderCard(r: Releve) {
             .graphicsLayer { rotationZ = 4f - wobble * 3 }
         if (kawaii) KawaiiPortrait(portraitMod)
         Column(Modifier.padding(horizontal = 6.dp, vertical = 10.dp)) {
-            // En kawaii, on laisse la place au portrait en haut à droite.
             val endGap = if (kawaii) Modifier.padding(end = 104.dp) else Modifier
             r.nom?.let { Text(it, color = ink, style = st(MaterialTheme.typography.titleMedium), fontWeight = FontWeight.SemiBold, modifier = endGap) }
             val sub = listOfNotNull(r.titreSemestre, r.formation).joinToString(" · ")
@@ -294,10 +286,6 @@ fun UeCard(ue: Ue, onClick: (() -> Unit)? = null) {
     }
 }
 
-// =====================================================================
-// Notes
-// =====================================================================
-
 fun LazyListScope.notesTab(vm: MainViewModel) {
     val r = vm.releve
     item(key = "search") {
@@ -406,10 +394,6 @@ private fun ModuleRow(m: Module, hasNew: Boolean, onClick: () -> Unit) {
     }
 }
 
-// =====================================================================
-// Nouveautés
-// =====================================================================
-
 private fun dayLabel(ts: Long): String {
     val c = Calendar.getInstance().apply { timeInMillis = ts }
     val now = Calendar.getInstance()
@@ -466,10 +450,6 @@ private fun NewsRow(e: NoteEvent, semLabel: String?, onClick: () -> Unit) {
         }
     }
 }
-
-// =====================================================================
-// Absences
-// =====================================================================
 
 fun LazyListScope.absencesTab(vm: MainViewModel) {
     val r = vm.releve

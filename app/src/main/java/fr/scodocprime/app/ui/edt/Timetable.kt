@@ -89,7 +89,6 @@ import kotlin.math.floor
 private val SHORT = mapOf(DayRef.M to "Lun", DayRef.TU to "Mar", DayRef.W to "Mer", DayRef.TH to "Jeu", DayRef.F to "Ven", DayRef.SA to "Sam", DayRef.SU to "Dim")
 private val SHORT_LOWER = mapOf(DayRef.M to "lun.", DayRef.TU to "mar.", DayRef.W to "mer.", DayRef.TH to "jeu.", DayRef.F to "ven.", DayRef.SA to "sam.", DayRef.SU to "dim.")
 
-/** Heure courante, mise à jour toutes les 30 s. */
 @Composable
 fun rememberNow(): LocalDateTime {
     val now by produceState(LocalDateTime.now()) {
@@ -101,7 +100,6 @@ fun rememberNow(): LocalDateTime {
     return now
 }
 
-/** Glissement horizontal : -1 vers la droite (précédent), +1 vers la gauche (suivant). */
 fun Modifier.swipe(onSwipe: (Int) -> Unit): Modifier = pointerInput(onSwipe) {
     val threshold = 60.dp.toPx()
     var total = 0f
@@ -112,7 +110,6 @@ fun Modifier.swipe(onSwipe: (Int) -> Unit): Modifier = pointerInput(onSwipe) {
     )
 }
 
-/** Emploi du temps complet : barre du haut + jour ou semaine + fiche cours. */
 @Composable
 fun TimetableView(
     evm: EdtViewModel,
