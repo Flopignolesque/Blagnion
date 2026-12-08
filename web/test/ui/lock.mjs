@@ -58,6 +58,7 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.click("#lock .btn");
     await page.waitForFunction(() => /Pas reconnu|réessaie/i.test(document.querySelector("#lock")?.textContent || ""), null, { timeout: 10000 }).catch(() => null);
     ok(await locked(), "Face ID raté : reste verrouillé");
+    ok((await page.locator("#lock .lock-reset").count()) === 1, "après un échec : issue de secours « Tout effacer et se reconnecter »");
 
     await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });
     await page.click("#lock .btn");

@@ -68,6 +68,15 @@ function paintLock() {
     el("p", { class: "lock-text", text: "Appli verrouillée" }),
     el("button", { class: "btn primary", type: "button", disabled: lk.busy, text: "Déverrouiller", on: { click: unlock } }),
     lk.msg ? el("p", { class: "form-error", role: "alert", text: lk.msg }) : null,
+    // Issue de secours (clé supprimée de l'appareil, Face ID changé…) : tout effacer, jamais ouvrir sans vérification.
+    lk.msg
+      ? el("button", {
+          class: "btn ghost lock-reset",
+          type: "button",
+          text: "Tout effacer et se reconnecter",
+          on: { click: () => confirm("Effacer tout ce que Blagnion garde sur cet appareil, puis te reconnecter ?") && actions.wipeAll() },
+        })
+      : null,
   );
 }
 

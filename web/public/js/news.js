@@ -8,9 +8,12 @@ import * as vault from "./vault.js";
 
 const MAX_EVENTS = 200;
 let events = []; // { key, sem, code, titre, desc, value, moy, ts, read }
-let loaded = vault
-  .loadPref("news")
-  .then((l) => (events = Array.isArray(l) ? l : []))
+let lastSem = null; // semestre du dernier relevé vu : en changer n'est pas une « nouvelle note »
+let loaded = Promise.all([vault.loadPref("news"), vault.loadPref("news-sem")])
+  .then(([l, sem]) => {
+    events = Array.isArray(l) ? l : [];
+    lastSem = typeof sem === "string" ? sem : null;
+  })
   .catch(() => {});
 const save = () => vault.savePref("news", events).catch(() => {});
 
@@ -19,8 +22,14 @@ export const unread = () => events.filter((e) => !e.read).length;
 /** Ajoute à l'historique les notes apparues dans ce relevé (state.fresh, calculé par app.js). */
 async function record(releve) {
   await loaded;
-  if (!state.fresh.size) return;
   const sem = (releve.semestre && releve.semestre.id) || "";
+  if (sem !== lastSem) {
+    // Autre semestre : ses notes diffèrent de celles vues juste avant, mais elles ne sont pas nouvelles.
+    lastSem = sem;
+    await vault.savePref("news-sem", sem).catch(() => {});
+    return;
+  }
+  if (!state.fresh.size) return;
   const now = Date.now();
   const added = [];
   for (const m of releve.modules || [])
@@ -141,6 +150,7 @@ actions.onReleve = (r) => {
 const prevWipe = actions.beforeWipe;
 actions.beforeWipe = async () => {
   events = [];
+  lastSem = null;
   loaded = Promise.resolve();
   if (prevWipe) await prevWipe();
 };

@@ -93,7 +93,11 @@ export function createFake({ user, pass }) {
       if (!logged) return res.end(JSON.stringify({ redirect: "/services/doAuth.php?href=" + encodeURIComponent(SCODOC + "/") }));
       const q = url.searchParams.get("q");
       if (q === "semestresEtudiant") return res.end(JSON.stringify([{ formsemestre_id: 1201, titre_num: "BUT Info S3", annee_scolaire: "2026" }, { formsemestre_id: 1100, titre_num: "BUT Info S2" }]));
-      if (q === "relevéEtudiant") return res.end(JSON.stringify(releve()));
+      if (q === "relevéEtudiant") {
+        // Le S2 a ses propres matières (comme le vrai ScoDoc) : R2.xx au lieu de R3.xx.
+        const body = JSON.stringify(releve());
+        return res.end(url.searchParams.get("semestre") === "1100" ? body.replace(/R3\./g, "R2.").replace(/9001|9002|9003/g, (x) => String(Number(x) - 1000)) : body);
+      }
       if (q === "listeNotes") {
         const ev = url.searchParams.get("eval");
         if (ev === "9100") return res.end(JSON.stringify(["too low"]));

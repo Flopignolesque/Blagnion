@@ -293,6 +293,17 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.goBack();
     await page.waitForSelector(".news-row");
     ok((await page.locator(".news-row.is-unread").count()) === 0, "Nouveautés : ouverte, la note est marquée lue");
+    // Changer de semestre n'est pas une « nouvelle note » : l'historique ne se remplit pas des notes de l'autre semestre.
+    const newsBefore = await page.locator(".news-row").count();
+    await page.click("[data-tab=accueil]");
+    await page.selectOption(".sem select", "1100");
+    await page.waitForFunction(() => /À jour/.test(document.querySelector(".status")?.textContent || ""), null, { timeout: 20000 });
+    await page.selectOption(".sem select", "1201");
+    await page.waitForFunction(() => /À jour/.test(document.querySelector(".status")?.textContent || ""), null, { timeout: 20000 });
+    await page.click("[data-tab=plus]");
+    await page.click(".plus-entry[data-k=news]");
+    await page.waitForSelector(".news-row");
+    ok((await page.locator(".news-row").count()) === newsBefore, "Nouveautés : changer de semestre n'ajoute rien");
     await page.click("text=Effacer l'historique");
     const L0 = await import("../public/js/themes-data.js");
     const casinoEmpty = L0.THEMES.find((t) => t.id === "casino").vocab.emptyNews;
