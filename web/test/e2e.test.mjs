@@ -49,7 +49,7 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.fill("#pass", CANARY);
     await page.click("button[type=submit]");
     await page.waitForSelector(".hero", { timeout: 20000 });
-    ok((await page.textContent(".avg-n")) === "13,42", "moyenne affichée");
+    ok(!!(await page.waitForFunction(() => document.querySelector(".avg-n")?.textContent === "13,42", null, { timeout: 5000 }).catch(() => null)), "moyenne affichée (après l'animation)");
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "notes.png"), fullPage: true });
 
     const body = await page.textContent("body");

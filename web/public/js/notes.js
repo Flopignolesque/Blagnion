@@ -1,5 +1,7 @@
 // Écrans des notes : accueil, onglet Notes, détail d'un module (répartition de la promo), détail d'une UE, absences.
 import { el, safeColor } from "./dom.js";
+import { kawaiiMascot } from "./deco/kawaii.js";
+import { animateMoyenne } from "./moyenne.js";
 import { simulatorButton } from "./simulator.js";
 import { comment, themeById } from "./theme-spec.js";
 import { actions, fmt, fmtDate, fmtDay, grade, isReal, num, state, timeAgo } from "./state.js";
@@ -83,17 +85,16 @@ function hero(r) {
     r.ects ? ["ECTS", r.ects] : null,
     r.absTotal != null ? ["Abs.", `${r.absTotal} (${r.absInjust ?? 0} inj.)`] : null,
   ].filter(Boolean);
+  const big = el("span", { class: "avg-n g-" + grade(n), text: fmt(moy) });
+  animateMoyenne(big, moy, t.moyAnim, t.id);
+  const mascot = t.id === "kawaii";
   return el(
     "section",
-    { class: "hero" + (t.colors.light || t.colors.dark ? " themed" : "") },
+    { class: "hero" + (t.colors.light || t.colors.dark ? " themed" : "") + (mascot ? " has-mascot" : "") },
+    mascot ? kawaiiMascot() : null,
     el("p", { class: "who" }, r.nom ? el("strong", { text: r.nom }) : null, sub ? el("span", { text: sub }) : null),
     el("p", { class: "avg-label", text: t.vocab.moyenne }),
-    el(
-      "p",
-      { class: "avg", "aria-label": `${t.vocab.moyenne} ${fmt(moy)} sur 20` },
-      el("span", { class: "avg-n g-" + grade(n), text: fmt(moy) }),
-      el("span", { class: "avg-d", text: "/20" }),
-    ),
+    el("p", { class: "avg", "aria-label": `${t.vocab.moyenne} ${fmt(moy)} sur 20` }, big, el("span", { class: "avg-d", text: "/20" })),
     said ? el("p", { class: "avg-comment", text: said }) : null,
     stats.length ? el("dl", { class: "stats" }, stats.map(([k, v]) => el("div", {}, el("dt", { text: k }), el("dd", { text: v })))) : null,
     r.moyenne && (r.moyenne.min != null || r.moyenne.max != null)

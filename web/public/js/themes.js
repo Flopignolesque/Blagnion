@@ -1,6 +1,7 @@
 // Thèmes : les mêmes que l'appli (ui/Themes.kt), tous disponibles pour tout le monde (ui/ThemesScreen.kt).
 // Le choix (thème + mode Système / Clair / Sombre) reste sur l'appareil, chiffré dans IndexedDB.
 
+import { mountDeco } from "./deco/index.js";
 import { el } from "./dom.js";
 import { actions, registry } from "./state.js";
 import { themeById } from "./theme-spec.js";
@@ -31,6 +32,20 @@ function setVars(vars) {
 }
 
 const opaque = (c) => (c && c.length === 9 ? c.slice(0, 7) : c);
+
+let deco = { id: null, unmount: () => {} };
+
+/** Décor animé du thème, derrière tout le contenu (#deco). Remonté seulement si le thème change. */
+function setDeco(id) {
+  if (deco.id === id) return;
+  deco.unmount();
+  let host = document.getElementById("deco");
+  if (!host) {
+    host = el("div", { id: "deco", "aria-hidden": "true" });
+    document.body.prepend(host);
+  }
+  deco = { id, unmount: mountDeco(id, host) };
+}
 
 /** Applique un thème : variables CSS sur <html> (CSSOM, compatible CSP) + classes de mode, décor et police. */
 export function applyTheme(id, mode = prefs.mode) {
@@ -71,6 +86,7 @@ export function applyTheme(id, mode = prefs.mode) {
   root.classList.add("card-" + String(t.card || "Rounded").toLowerCase());
   const f = FONT[t.titleFont] || FONT[t.bodyFont];
   if (f) root.classList.add("font-" + f);
+  setDeco(t.id);
 }
 darkQuery.addEventListener("change", () => applyTheme(prefs.theme));
 
