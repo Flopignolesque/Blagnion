@@ -1,5 +1,6 @@
 // Écrans des notes : accueil, onglet Notes, détail d'un module (répartition de la promo), détail d'une UE, absences.
 import { el, safeColor } from "./dom.js";
+import { decoOf } from "./deco/index.js";
 import { kawaiiMascot } from "./deco/kawaii.js";
 import { animateMoyenne } from "./moyenne.js";
 import { simulatorButton } from "./simulator.js";
@@ -85,12 +86,14 @@ function hero(r) {
     r.ects ? ["ECTS", r.ects] : null,
     r.absTotal != null ? ["Abs.", `${r.absTotal} (${r.absInjust ?? 0} inj.)`] : null,
   ].filter(Boolean);
-  const big = el("span", { class: "avg-n g-" + grade(n), text: fmt(moy) });
+  const legend = decoOf(t.id);
+  const backdrop = legend && legend.headerBackdrop;
+  const big = el("span", { class: "avg-n g-" + grade(n) + (backdrop ? " moy-" + t.id : ""), text: fmt(moy) });
   animateMoyenne(big, moy, t.moyAnim, t.id);
   const mascot = t.id === "kawaii";
-  return el(
+  const section = el(
     "section",
-    { class: "hero" + (t.colors.light || t.colors.dark ? " themed" : "") + (mascot ? " has-mascot" : "") },
+    { class: "hero" + (t.colors.light || t.colors.dark ? " themed" : "") + (mascot ? " has-mascot" : "") + (backdrop ? " legend" : "") },
     mascot ? kawaiiMascot() : null,
     el("p", { class: "who" }, r.nom ? el("strong", { text: r.nom }) : null, sub ? el("span", { text: sub }) : null),
     el("p", { class: "avg-label", text: t.vocab.moyenne }),
@@ -102,6 +105,10 @@ function hero(r) {
       : null,
     r.situation ? el("p", { class: "situation", text: String(r.situation).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() }) : null,
   );
+  // Décor Légendaire derrière l'en-tête : monté une fois l'en-tête à l'écran (taille connue) ;
+  // il s'arrête de lui-même quand l'en-tête est remplacé.
+  if (backdrop) requestAnimationFrame(() => section.isConnected && backdrop(section, window, r));
+  return section;
 }
 
 function rowButton(onClick, ...children) {

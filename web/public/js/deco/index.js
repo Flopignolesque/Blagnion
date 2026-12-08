@@ -6,9 +6,14 @@ import { themeById } from "../theme-spec.js";
 export { canvasDeco } from "./canvas.js";
 import { COMMON } from "./common.js";
 import { kawaii } from "./kawaii.js";
+import { aquarium } from "./aquarium.js";
+import { cosmos } from "./cosmos.js";
 
 const BY_DECO = { ...COMMON, Kawaii: kawaii };
-const LEGENDS = new Map();
+const LEGENDS = new Map([
+  ["aquarium", aquarium],
+  ["cosmos", cosmos],
+]);
 
 /** Décor propre à un thème (Légendaires, étapes 9 à 11) : { mount(container, env) -> unmount }. */
 export function registerDeco(themeId, mod) {

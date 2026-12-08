@@ -28,7 +28,7 @@ export function canvasDeco(painter) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
         if (g.setTransform) g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        st = painter.init ? painter.init(w, h) : null;
+        st = painter.init ? painter.init(w, h, st) : null; // état précédent : une simulation garde ses poissons
       };
       const draw = (t) => {
         g.clearRect(0, 0, w, h);
@@ -37,6 +37,7 @@ export function canvasDeco(painter) {
       const frame = (ts) => {
         id = 0;
         if (!running) return;
+        if (container.isConnected === false) return unmount(); // en-tête remplacé par un nouvel affichage
         if (t0 == null) t0 = ts - last * 1000;
         last = (ts - t0) / 1000;
         draw(last);
@@ -65,12 +66,16 @@ export function canvasDeco(painter) {
       doc.addEventListener("visibilitychange", onVis);
       env.addEventListener("resize", onResize);
       start();
-      return () => {
+      let gone = false;
+      function unmount() {
+        if (gone) return;
+        gone = true;
         stop();
         doc.removeEventListener("visibilitychange", onVis);
         env.removeEventListener("resize", onResize);
-        container.removeChild(canvas);
-      };
+        if (canvas.parentNode !== null) container.removeChild(canvas);
+      }
+      return unmount;
     },
   };
 }

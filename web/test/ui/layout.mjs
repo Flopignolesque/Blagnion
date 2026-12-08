@@ -11,6 +11,7 @@ const TABS = ["Accueil", "Notes", "EDT", "Mails", "Plus"];
 const PLUS = ["Absences", "Iris", "Nouveautés", "Paramètres"];
 const MAIL = "https://mail.univ-tlse2.fr";
 const IRIS = "https://iris.univ-tlse2.fr";
+const LEGENDS = ["aquarium", "cosmos"];
 
 export default async function ({ ok, section, BASE, fake, CANARY }) {
   let chromium, devices;
@@ -83,6 +84,22 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       ok(mail.href === MAIL && mail.target === "_blank" && /noopener/.test(mail.rel) && mail.text === "Ouvrir la messagerie", "Mails : bouton « Ouvrir la messagerie » vers la messagerie de l'université");
 
       if (shot) {
+        // Thèmes Légendaires : décor animé derrière l'en-tête, captures accueil + notes (à comparer au code Compose).
+        for (const id of LEGENDS) {
+          await page.evaluate((x) => import("/js/themes.js").then((m) => m.equip(x)), id);
+          await page.click(".tabs .tab[data-tab=notes]");
+          await page.click(".tabs .tab[data-tab=accueil]");
+          await page.waitForSelector(".hero.legend > canvas.deco-canvas", { timeout: 5000 }).catch(() => {});
+          ok((await page.locator(".hero.legend > canvas.deco-canvas").count()) === 1 && (await page.locator(`html.legend-${id}`).count()) === 1, `Légendaire ${id} : en-tête animé et cartes du thème`);
+          await page.waitForTimeout(1200);
+          ok(await noScroll(), `Légendaire ${id} : pas de défilement horizontal`);
+          await page.screenshot({ path: path.join(SHOTS, `legend-${id}-accueil.png`) });
+          await page.click(".tabs .tab[data-tab=notes]");
+          await page.waitForTimeout(400);
+          await page.screenshot({ path: path.join(SHOTS, `legend-${id}-notes.png`) });
+          await page.click(".tabs .tab[data-tab=accueil]");
+        }
+
         // Serveur injoignable après un premier chargement : relevé gardé + bandeau du thème.
         await page.evaluate(() => import("/js/themes.js").then((m) => m.equip("casino")));
         await page.route("**/api/**", (r) => r.abort());

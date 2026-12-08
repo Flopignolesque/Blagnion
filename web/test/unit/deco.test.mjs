@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mountDeco } from "../../public/js/deco/index.js";
+import { mountDeco, decoOf } from "../../public/js/deco/index.js";
 
 /** Faux navigateur : juste ce que le cadre des décors utilise. */
 function fakeEnv({ reduced = false } = {}) {
@@ -85,3 +85,25 @@ test("onglet caché : l'animation s'arrête, elle reprend au retour", () => {
   assert.equal(env.raf, before + 1);
   unmount();
 });
+
+/** Exécute quelques images d'un décor monté, sur un conteneur de 390×844. */
+function runFrames(mount, n = 3) {
+  const { env, container } = fakeEnv();
+  container.clientWidth = 390;
+  container.clientHeight = 844;
+  const unmount = mount(container, env);
+  assert.equal(typeof unmount, "function");
+  for (let i = 1; i <= n; i++) env.frames.shift()(16 * i);
+  assert.ok(env.raf > n, "la boucle continue");
+  unmount();
+  assert.equal(container.children.length, 0);
+}
+
+for (const id of ["aquarium", "cosmos"]) {
+  test(`Légendaire ${id} : fond et en-tête dessinent sans erreur`, () => {
+    const mod = decoOf(id);
+    assert.ok(mod && typeof mod.headerBackdrop === "function", "module Légendaire enregistré");
+    runFrames((c, env) => mod.mount(c, env));
+    runFrames((c, env) => mod.headerBackdrop(c, env, { moyenne: 13.4 }));
+  });
+}

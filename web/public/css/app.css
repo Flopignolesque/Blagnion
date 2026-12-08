@@ -596,3 +596,66 @@ html.card-term { --card-border: 1px solid var(--line); }
 .hero.has-mascot > .who, .hero.has-mascot > .avg-label, .hero.has-mascot > .avg-comment { padding-right: 104px; }
 .kawaii-mascot { position: absolute; top: 8px; right: 4px; width: 96px; height: 96px; transform: rotate(4deg); animation: wobble 1.8s ease-in-out infinite alternate; }
 @keyframes wobble { from { transform: rotate(6deg); } to { transform: rotate(-2deg); } }
+
+/* ---------- Thèmes Légendaires (ui/Legend*.kt) ---------- */
+.hero.legend { overflow: hidden; margin: 0 -12px; padding-left: 18px; padding-right: 18px; }
+.hero.legend > .deco-canvas { position: absolute; inset: 0; z-index: 0; }
+.hero.legend > :not(.deco-canvas) { position: relative; z-index: 1; }
+.avg-n[class*="moy-"] { color: transparent; -webkit-text-fill-color: transparent; -webkit-background-clip: text; background-clip: text; text-shadow: none; }
+html[class*="legend-"] :is(.card, .rows, .summary-card, .eval-card) { position: relative; overflow: hidden; isolation: isolate; }
+html[class*="legend-"] :is(.card, .rows, .summary-card, .eval-card)::before,
+html[class*="legend-"] :is(.card, .rows, .summary-card, .eval-card)::after { pointer-events: none; }
+
+/* Aquarium : verre d'eau (caustiques qui dérivent + reflet en diagonale), onde au tap ; moyenne aqua → blanc → corail */
+html.legend-aquarium :is(.card, .rows, .summary-card, .eval-card)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; opacity: 0.6;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='60'%3E%3Cpath d='M0 20 Q30 12 60 20 T120 20 T180 20 T240 20 M0 46 Q30 54 60 46 T120 46 T180 46 T240 46' fill='none' stroke='white' stroke-opacity='.09' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 240px 60px repeat;
+  animation: aq-drift 16s linear infinite;
+}
+html.legend-aquarium :is(.card, .rows, .summary-card, .eval-card)::after {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background: linear-gradient(115deg, transparent 45%, rgba(255,255,255,0.07) 50%, transparent 55%) no-repeat;
+  background-size: 300% 100%; animation: aq-sheen 16s linear infinite;
+}
+@keyframes aq-drift { to { background-position: 240px 30px; } }
+@keyframes aq-sheen { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+.legend-ripple {
+  position: absolute; left: var(--rx); top: var(--ry); width: 0; height: 0; z-index: 3; pointer-events: none; border-radius: 50%;
+  box-shadow: 0 0 0 0 rgba(255,255,255,0.38); background: rgba(127,219,255,0.08);
+  animation: aq-ripple 1.4s ease-out forwards;
+}
+@keyframes aq-ripple {
+  from { width: 0; height: 0; margin: 0; border: 2.8px solid rgba(255,255,255,0.38); opacity: 1; }
+  to { width: 840px; height: 840px; margin: -420px 0 0 -420px; border: 0.6px solid rgba(255,255,255,0); opacity: 0; }
+}
+.avg-n.moy-aquarium {
+  background-image: linear-gradient(120deg, #7FDBFF, #F2FCFF 25%, #FF9F5A 50%, #F2FCFF 75%, #7FDBFF);
+  background-size: 480px 100%; animation: moy-slide 6s linear infinite;
+}
+@keyframes moy-slide { to { background-position: 480px 0; } }
+
+/* Cosmos : liseré lumineux qui tourne autour de la carte + micro-étoiles ; moyenne blanc → bleu pâle → orange solaire */
+@property --cosmos-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+html.legend-cosmos :is(.card, .rows, .summary-card, .eval-card)::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; padding: 1.3px;
+  background: conic-gradient(from var(--cosmos-a), rgba(157,180,255,0.18), rgba(157,180,255,0.95) 12%, rgba(255,126,182,0.95) 22%, rgba(255,184,107,0.9) 32%, rgba(255,184,107,0.18) 45%, rgba(157,180,255,0.14) 62%, rgba(255,126,182,0.35) 72%, rgba(157,180,255,0.14) 82%, rgba(157,180,255,0.18));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: cosmos-spin 9s linear infinite;
+}
+html.legend-cosmos :is(.card, .rows, .summary-card, .eval-card)::after {
+  content: ""; position: absolute; top: 4px; right: 8px; width: 34px; height: 22px; z-index: 2;
+  background:
+    radial-gradient(circle at 26px 7px, #fff 0 1px, rgba(255,255,255,0.35) 1.6px, transparent 3.2px),
+    radial-gradient(circle at 13px 2px, #FF7EB6 0 0.8px, transparent 2px),
+    radial-gradient(circle at 18px 16px, #fff 0 0.7px, transparent 1.6px),
+    radial-gradient(circle at 4px 10px, #FFB86B 0 0.6px, transparent 1.3px);
+  animation: cosmos-twinkle 3s ease-in-out infinite alternate;
+}
+@keyframes cosmos-spin { to { --cosmos-a: 360deg; } }
+@keyframes cosmos-twinkle { from { opacity: 0.25; } to { opacity: 0.85; } }
+.avg-n.moy-cosmos {
+  background-image: linear-gradient(105deg, #FFFFFF, #D3DEFF 15%, #AFC3FF 25%, #FFD9A0 39%, #FFA54F 50%, #FFD9A0 61%, #AFC3FF 75%, #D3DEFF 85%, #FFFFFF);
+  background-size: 400px 100%; animation: moy-slide-c 7s linear infinite;
+}
+@keyframes moy-slide-c { to { background-position: 400px 0; } }

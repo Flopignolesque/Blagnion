@@ -2,6 +2,7 @@
 // Le choix (thème + mode Système / Clair / Sombre) reste sur l'appareil, chiffré dans IndexedDB.
 
 import { mountDeco } from "./deco/index.js";
+import { cardRipple } from "./deco/legend.js";
 import { el } from "./dom.js";
 import { actions, registry } from "./state.js";
 import { themeById } from "./theme-spec.js";
@@ -34,6 +35,8 @@ function setVars(vars) {
 const opaque = (c) => (c && c.length === 9 ? c.slice(0, 7) : c);
 
 let deco = { id: null, unmount: () => {} };
+/** Thèmes Légendaires (ui/Legendary.kt) : cartes, en-tête et moyenne propres au thème. */
+export const LEGENDARY = new Set(["cosmos", "aquarium", "noiror", "arcenciel", "neant", "divin"]);
 
 /** Décor animé du thème, derrière tout le contenu (#deco). Remonté seulement si le thème change. */
 function setDeco(id) {
@@ -53,7 +56,7 @@ export function applyTheme(id, mode = prefs.mode) {
   const root = document.documentElement;
   const wantDark = mode === "dark" || (mode === "system" && darkQuery.matches);
   const dark = t.force === "dark" || (t.force !== "light" && wantDark);
-  for (const c of [...root.classList]) if (/^(deco|font|mode|card)-/.test(c)) root.classList.remove(c);
+  for (const c of [...root.classList]) if (/^(deco|font|mode|card|legend)-/.test(c)) root.classList.remove(c);
   root.dataset.theme = t.id;
   const meta = document.querySelector('meta[name="theme-color"]');
   const c = t.colors;
@@ -84,11 +87,14 @@ export function applyTheme(id, mode = prefs.mode) {
   }
   if (t.deco && t.deco !== "None") root.classList.add("deco-" + t.deco.toLowerCase());
   root.classList.add("card-" + String(t.card || "Rounded").toLowerCase());
+  if (LEGENDARY.has(t.id)) root.classList.add("legend-" + t.id);
   const f = FONT[t.titleFont] || FONT[t.bodyFont];
   if (f) root.classList.add("font-" + f);
   setDeco(t.id);
 }
 darkQuery.addEventListener("change", () => applyTheme(prefs.theme));
+// Aquarium : une onde part du point touché sur une carte.
+document.addEventListener("click", (e) => document.documentElement.classList.contains("legend-aquarium") && cardRipple(e), { passive: true });
 
 async function save() {
   await vault.savePref("theme", { ...prefs }).catch(() => {});
