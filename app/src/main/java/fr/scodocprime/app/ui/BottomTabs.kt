@@ -1,109 +1,91 @@
 package fr.scodocprime.app.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-private data class TabItem(val tab: Tab, val label: String, val icon: ImageVector)
+/** Onglets rangés dans « Plus » : quand l'un d'eux est ouvert, c'est « Plus » qui est allumé. */
+private val IN_MORE = setOf(Tab.More, Tab.Absences, Tab.Iris, Tab.News)
 
-/**
- * Barre du bas : 6 onglets en 2 rangées de 3. Au repos, seule la rangée de l'onglet actif est visible ;
- * on tire la barre vers le haut (ou on touche la poignée) pour déplier l'autre rangée.
- */
+/** Barre du bas classique : 5 onglets fixes, le reste dans « Plus ». */
 @Composable
 fun BottomTabs(vm: MainViewModel) {
     val v = LocalAppTheme.current.vocab
-    val row1 = listOf(
-        TabItem(Tab.Home, v.tabs[0], Icons.Default.Home),
-        TabItem(Tab.Notes, v.tabs[1], Icons.AutoMirrored.Filled.List),
-        TabItem(Tab.Absences, v.tabs[3], Icons.Default.Warning),
+    val items = listOf(
+        Triple(Tab.Home, v.tabs[0], Icons.Default.Home),
+        Triple(Tab.Notes, v.tabs[1], Icons.AutoMirrored.Filled.List),
+        Triple(Tab.Edt, v.edtTab, Icons.Default.DateRange),
+        Triple(Tab.Mail, "Mails", Icons.Default.Email),
+        Triple(Tab.More, "Plus", Icons.Default.Menu),
     )
-    val row2 = listOf(
-        TabItem(Tab.Edt, v.edtTab, Icons.Default.DateRange),
-        TabItem(Tab.Mail, "Mails", Icons.Default.Email),
-        TabItem(Tab.Iris, "Iris", Icons.Default.Create),
-    )
-    val activeRow = if (row2.any { it.tab == vm.tab }) row2 else row1
-    val otherRow = if (activeRow === row2) row1 else row2
-    var drag by remember { mutableFloatStateOf(0f) }
-    val threshold = with(LocalDensity.current) { 24.dp.toPx() }
-    BackHandler(enabled = vm.barExpanded) { vm.barExpanded = false }
-
-    @Composable
-    fun TabRow(items: List<TabItem>) {
-        Row(Modifier.fillMaxWidth().height(64.dp)) {
-            items.forEach { t ->
-                NavigationBarItem(
-                    selected = vm.tab == t.tab,
-                    onClick = { vm.tab = t.tab; vm.barExpanded = false },
-                    icon = { Icon(t.icon, null) },
-                    label = { Text(t.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                )
-            }
+    NavigationBar {
+        items.forEach { (tab, label, icon) ->
+            NavigationBarItem(
+                selected = if (tab == Tab.More) vm.tab in IN_MORE else vm.tab == tab,
+                onClick = { vm.tab = tab },
+                icon = { Icon(icon, null) },
+                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
         }
     }
+}
 
-    Surface(color = NavigationBarDefaults.containerColor, tonalElevation = NavigationBarDefaults.Elevation) {
-        Column(
-            Modifier.navigationBarsPadding().draggable(
-                orientation = Orientation.Vertical,
-                state = rememberDraggableState { d -> drag += d },
-                onDragStarted = { drag = 0f },
-                onDragStopped = {
-                    if (drag < -threshold) vm.barExpanded = true else if (drag > threshold) vm.barExpanded = false
-                    drag = 0f
+/** Page « Plus » : les écrans moins utilisés. */
+@Composable
+fun MoreTab(vm: MainViewModel) {
+    val v = LocalAppTheme.current.vocab
+    @Composable
+    fun Entry(label: String, icon: ImageVector, badge: Int = 0, onClick: () -> Unit) {
+        AppCard(Modifier.fillMaxWidth()) {
+            ListItem(
+                headlineContent = { Text(label) },
+                leadingContent = {
+                    BadgedBox(badge = { if (badge > 0) Badge { Text(if (badge > 99) "99+" else "$badge") } }) { Icon(icon, null) }
                 },
-            ),
-        ) {
-            Box(
-                Modifier.fillMaxWidth().clickable { vm.barExpanded = !vm.barExpanded }.padding(top = 6.dp, bottom = 2.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.size(width = 32.dp, height = 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)))
-            }
-            AnimatedVisibility(visible = vm.barExpanded, enter = expandVertically(), exit = shrinkVertically()) {
-                TabRow(otherRow)
-            }
-            TabRow(activeRow)
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                modifier = Modifier.clickable(onClick = onClick),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
         }
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item { Entry(v.tabs[3], Icons.Default.Warning) { vm.tab = Tab.Absences } }
+        item { Entry("Iris", Icons.Default.Create) { vm.tab = Tab.Iris } }
+        item { Entry(v.tabs[2], Icons.Default.Notifications, vm.unreadCount) { vm.openNews() } }
+        item { Entry("Paramètres", Icons.Default.Settings) { vm.open(Route.Settings) } }
     }
 }

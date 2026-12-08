@@ -31,7 +31,7 @@ import org.json.JSONObject
 import java.io.File
 
 enum class Screen { Login, Main }
-enum class Tab { Home, Notes, News, Absences, Edt, Mail, Iris }
+enum class Tab { Home, Notes, News, Absences, Edt, Mail, Iris, More }
 enum class SortMode(val label: String) { Code("Code"), Moyenne("Moyenne"), Recent("Dernière note") }
 
 sealed interface Route {
@@ -144,8 +144,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Incrémentés par le bouton Actualiser sur Mails / Iris (recharge la page de cet onglet seulement). */
     var mailRefreshTick by mutableStateOf(0)
     var irisRefreshTick by mutableStateOf(0)
-    /** Barre du bas dépliée (2e rangée visible). */
-    var barExpanded by mutableStateOf(false)
     /** Incrémenté par le bouton Actualiser quand l'onglet EDT est ouvert. */
     var edtRefreshTick by mutableStateOf(0)
     // Collection de thèmes
@@ -186,6 +184,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun back(): Boolean {
         if (stack.isNotEmpty()) {
             stack = stack.dropLast(1)
+            return true
+        }
+        // Absences et Iris s'ouvrent depuis « Plus » : le retour y ramène.
+        if (tab == Tab.Absences || tab == Tab.Iris) {
+            tab = Tab.More
             return true
         }
         if (tab != Tab.Home) {

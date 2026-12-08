@@ -120,7 +120,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
     fun trusted(): Set<String> = setOfNotNull(vm.prefs.casHost) + vm.prefs.extraCasHosts
 
     // Retour : page précédente du site en sautant le CAS (qui renverrait aussitôt ici), sinon Accueil.
-    BackHandler(enabled = !vm.barExpanded) {
+    BackHandler {
         val w = state.web
         val list = w?.copyBackForwardList()
         val target = if (list == null) null else SiteRules.backTarget(

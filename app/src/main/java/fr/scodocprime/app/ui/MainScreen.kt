@@ -126,6 +126,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                             Tab.Edt -> v.edtTab
                             Tab.Mail -> "Mails"
                             Tab.Iris -> "Iris"
+                            Tab.More -> "Plus"
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -172,6 +173,10 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             fr.scodocprime.app.ui.edt.EdtTab(vm)
             return@AnimatedContent
         }
+        if (tab == Tab.More) {
+            MoreTab(vm)
+            return@AnimatedContent
+        }
         if (tab == Tab.Mail || tab == Tab.Iris) {
             val st = if (tab == Tab.Mail) sites.get("mail", fr.scodocprime.app.ui.site.MAIL_URL) else sites.get("iris", fr.scodocprime.app.ui.site.IRIS_URL)
             fr.scodocprime.app.ui.site.SiteTab(st, vm, if (tab == Tab.Mail) vm.mailRefreshTick else vm.irisRefreshTick)
@@ -199,7 +204,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     Tab.Notes -> notesTab(vm)
                     Tab.News -> newsTab(vm)
                     Tab.Absences -> absencesTab(vm)
-                    Tab.Edt, Tab.Mail, Tab.Iris -> {}
+                    Tab.Edt, Tab.Mail, Tab.Iris, Tab.More -> {}
                 }
             }
         }
