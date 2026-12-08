@@ -88,6 +88,60 @@ async function disableNotesNotify() {
   actions.rerender();
 }
 
+// Réglages comme dans l'appli : fréquence, heures calmes (heure locale de l'appareil), thème pour le texte.
+const DEFAULT_PREFS = { freq: 30, quiet: false, quietStart: 22, quietEnd: 7 };
+const prefsOf = () => ({ ...DEFAULT_PREFS, ...((nt.push && nt.push.prefs) || {}) });
+
+async function sendPrefs(change = {}, quietly = false) {
+  if (!nt.push || !nt.push.subscribed) return;
+  const next = { ...prefsOf(), ...change };
+  const body = { ...next, tz: -new Date().getTimezoneOffset(), theme: actions.theme ? actions.theme().id : "auto" };
+  const r = quietly ? await post("/api/push/prefs", body).catch(() => null) : await run(() => post("/api/push/prefs", body));
+  if (r) nt.push.prefs = next;
+  actions.rerender();
+}
+
+async function checkNow() {
+  await run(() => post("/api/push/notes/check-now", {}));
+  // Sur le site ouvert, on actualise tout de suite ; le serveur revérifie aussi dans les 5 minutes.
+  await actions.refresh();
+  toast("Vérification faite");
+}
+
+function hourSelect(label, value, onPick) {
+  return el(
+    "select",
+    { class: "hour-select", "aria-label": label, on: { change: (e) => onPick(Number(e.target.value)) } },
+    Array.from({ length: 24 }, (_, h) => el("option", { value: String(h), selected: h === value, text: `${h} h` })),
+  );
+}
+
+function notesPrefs() {
+  const q = prefsOf();
+  return el(
+    "div",
+    { class: "notif-prefs" },
+    el("p", { class: "field-label", text: "Vérifier toutes les" }),
+    el(
+      "div",
+      { class: "seg", role: "radiogroup", "aria-label": "Vérifier toutes les" },
+      [[15, "15 min"], [30, "30 min"], [60, "1 h"]].map(([v, l]) =>
+        el("button", { class: "seg-btn", type: "button", role: "radio", "data-k": String(v), "aria-checked": q.freq === v ? "true" : "false", text: l, on: { click: () => sendPrefs({ freq: v }) } }),
+      ),
+    ),
+    el(
+      "label",
+      { class: "check" },
+      el("input", { type: "checkbox", checked: q.quiet, on: { change: (e) => sendPrefs({ quiet: e.target.checked }) } }),
+      el("span", { class: "row-main" }, el("span", { text: "Heures calmes" }), el("span", { class: "meta", text: "Pas de notif la nuit, elles arrivent au réveil" })),
+    ),
+    q.quiet
+      ? el("p", { class: "quiet-hours" }, "De ", hourSelect("Début des heures calmes", q.quietStart, (h) => sendPrefs({ quietStart: h })), " à ", hourSelect("Fin des heures calmes", q.quietEnd, (h) => sendPrefs({ quietEnd: h })))
+      : null,
+    el("button", { class: "btn ghost check-now", type: "button", text: "↻ Vérifier maintenant", on: { click: checkNow } }),
+  );
+}
+
 function notifySettings() {
   const p = nt.push;
   const subscribed = p && p.subscribed;
@@ -111,7 +165,7 @@ function notifySettings() {
           )
         : el("button", { class: "btn primary", type: "button", text: "Activer les notifications", on: { click: () => enablePush().catch((e) => toast(e.message || "Impossible", true)) } }),
     ),
-    el("h2", { class: "sub", text: "Nouvelles notes, site fermé" }),
+    el("h2", { class: "sub", text: "Nouvelles notes" }),
     el(
       "div",
       { class: "card prose" },
@@ -125,6 +179,7 @@ function notifySettings() {
         el("p", { text: "Pour tes notes, le serveur ne garde que des empreintes (impossibles à relire) des notes déjà vues, pour savoir lesquelles sont nouvelles. La notification dit seulement le module, jamais la note." }),
         el("p", { text: "Tu peux tout effacer à tout moment avec le bouton ci-dessous. Si ton mot de passe change, tout est effacé automatiquement." }),
       ),
+      p && p.notesNotify ? notesPrefs() : null,
       !subscribed
         ? el("p", { class: "meta", text: "Active d'abord les notifications ci-dessus." })
         : p.notesNotify
@@ -156,5 +211,9 @@ const prevBoot = actions.onBoot;
 actions.onBoot = async () => {
   if (prevBoot) await prevBoot();
   await pushStatus();
-  actions.rerender();
+  // Thème et fuseau à jour côté serveur (texte des notifications, heures calmes).
+  if (nt.push && nt.push.subscribed) await sendPrefs({}, true);
+  else actions.rerender();
 };
+
+actions.onThemeChange = () => sendPrefs({}, true);

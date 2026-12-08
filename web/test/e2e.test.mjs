@@ -278,6 +278,32 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     ok(fake.state.log.filter((l) => l.method === "POST").length > nPosts, "au rechargement : notes actualisées sans retaper le mot de passe");
     ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toUpperCase())) === "#FFC94A", "thème équipé gardé après rechargement");
 
+    // Nouveautés : une note qui tombe entre deux actualisations entre dans l'historique.
+    fake.state.extraNote = true;
+    await page.click(".status .btn");
+    await page.waitForFunction(() => /À jour/.test(document.querySelector(".status")?.textContent || ""), null, { timeout: 20000 });
+    await page.click("[data-tab=plus]");
+    ok((await page.locator(".plus-entry[data-k=news] .badge").count()) === 1, "Nouveautés : pastille du nombre de notes non lues");
+    await page.click(".plus-entry[data-k=news]");
+    await page.waitForSelector(".news-row");
+    ok((await page.locator(".news-row.is-unread").count()) === 1 && /Partiel/.test(await page.textContent(".news")), "Nouveautés : la nouvelle note, non lue, dans l'historique");
+    ok(/Aujourd'hui/.test(await page.textContent("main")), "Nouveautés : groupées par jour");
+    await page.click(".news-row");
+    await page.waitForSelector(".eval-card");
+    await page.goBack();
+    await page.waitForSelector(".news-row");
+    ok((await page.locator(".news-row.is-unread").count()) === 0, "Nouveautés : ouverte, la note est marquée lue");
+    await page.click("text=Effacer l'historique");
+    const L0 = await import("../public/js/themes-data.js");
+    const casinoEmpty = L0.THEMES.find((t) => t.id === "casino").vocab.emptyNews;
+    ok((await page.textContent("main .card.info")) === casinoEmpty && (await page.locator(".news-row").count()) === 0, "Nouveautés : historique effacé, texte vide du thème");
+    fake.state.extraNote = false;
+    await page.goBack();
+    await page.click("[data-tab=plus]");
+    await page.click(".plus-entry[data-k=settings]");
+    ok((await page.locator("h2.sub:text-is('Nouvelles notes')").count()) === 1, "réglages : section « Nouvelles notes »");
+    await page.click("[data-tab=accueil]");
+
     await page.click("[data-tab=plus]");
     await page.click(".plus-entry[data-k=settings]");
     await page.click("text=Se déconnecter et tout effacer");

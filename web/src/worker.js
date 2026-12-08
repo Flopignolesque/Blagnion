@@ -7,6 +7,7 @@
 
 import FILES from "./assets.gen.js";
 import { checkSubscription, sendPush, vapidPublicKey } from "./push.js";
+import { checkPrefs, isDue, notesMessage } from "./notifs.js";
 import { crousMenu, edtFetch, edtTarget } from "./upstream.js";
 
 const COOKIE = "__Host-sid";
@@ -218,13 +219,31 @@ async function pushRoutes(req, env, now, url, p) {
   if (!s) throw new HttpError(401, "Session expirée, recharge la page");
 
   if (p === "/api/push/status" && req.method === "GET") {
-    const row = await env.DB.prepare("SELECT notes_notify, last_notes_check FROM push_subs WHERE pub_id = ?").bind(s.pub_id).first();
+    const row = await env.DB.prepare("SELECT notes_notify, last_notes_check, freq_min, quiet, quiet_start, quiet_end FROM push_subs WHERE pub_id = ?").bind(s.pub_id).first();
     let stored = false;
     if (row && row.notes_notify) {
       const r = await env.AUTH.fetch("https://auth.internal/notify/status", { headers: { "x-sp-pub": s.pub_id } });
       stored = !!(await r.json().catch(() => ({}))).stored;
     }
-    return json({ subscribed: !!row, notesNotify: !!(row && row.notes_notify && stored), lastCheck: row ? row.last_notes_check : 0, device: s.pub_id });
+    const prefs = row ? { freq: row.freq_min, quiet: !!row.quiet, quietStart: row.quiet_start, quietEnd: row.quiet_end } : null;
+    return json({ subscribed: !!row, notesNotify: !!(row && row.notes_notify && stored), lastCheck: row ? row.last_notes_check : 0, prefs, device: s.pub_id });
+  }
+  // Réglages : fréquence, heures calmes, thème (pour le texte). Seules les valeurs de l'appli sont acceptées.
+  if (p === "/api/push/prefs" && req.method === "POST") {
+    await rateLimit(env, "pp:" + s.pub_id, now, 60, 3600 * 1000);
+    const v = checkPrefs(await parseJson(req));
+    if (!v) throw new HttpError(400, "Réglages refusés");
+    const r = await env.DB.prepare("UPDATE push_subs SET freq_min = ?, quiet = ?, quiet_start = ?, quiet_end = ?, tz_offset = ?, theme = ? WHERE pub_id = ?")
+      .bind(v.freq_min, v.quiet, v.quiet_start, v.quiet_end, v.tz_offset, v.theme, s.pub_id)
+      .run();
+    if (!r.meta || !r.meta.changes) throw new HttpError(400, "Notifications pas activées sur cet appareil");
+    return json({ ok: true });
+  }
+  // « Vérifier maintenant » : la prochaine passe du cron (dans les 5 min) vérifie cet appareil.
+  if (p === "/api/push/notes/check-now" && req.method === "POST") {
+    await rateLimit(env, "pn:" + s.pub_id, now, 6, 3600 * 1000);
+    await env.DB.prepare("UPDATE push_subs SET last_notes_check = 0 WHERE pub_id = ? AND notes_notify = 1").bind(s.pub_id).run();
+    return json({ ok: true });
   }
   if (p === "/api/push/subscribe" && req.method === "POST") {
     await rateLimit(env, "ps:" + s.pub_id, now, 20, 3600 * 1000);
@@ -244,7 +263,7 @@ async function pushRoutes(req, env, now, url, p) {
     await rateLimit(env, "pt:" + s.pub_id, now, 5, 3600 * 1000);
     const row = await env.DB.prepare("SELECT * FROM push_subs WHERE pub_id = ?").bind(s.pub_id).first();
     if (!row) throw new HttpError(400, "Notifications pas activées sur cet appareil");
-    const r = await sendPush(env, row, { title: "ScoDoc Prime", body: "Les notifications marchent 🎉", tag: "test" }, subjectOf(env, url), now);
+    const r = await sendPush(env, row, { title: "Blagnion", body: "Les notifications marchent 🎉", tag: "test" }, subjectOf(env, url), now);
     return json({ ok: r === "ok" });
   }
   // Option « notifications site fermé » pour les notes : le blob scellé part au Worker auth dans une enveloppe neuve.
@@ -275,7 +294,6 @@ async function deliver(env, row, msg, subject, now) {
 
 const MAX_PUSH_PER_RUN = 25; // notifications envoyées au plus par passage du cron
 const MAX_NOTES_CHECKS_PER_RUN = 8; // chaque vérification = une connexion CAS dans le Worker auth
-const NOTES_EVERY = 30 * 60 * 1000;
 
 async function cron(env, now) {
   const subject = subjectOf(env);
@@ -283,10 +301,13 @@ async function cron(env, now) {
   // Abonnements orphelins (session expirée ou effacée) ou en échec répété : supprimés.
   await env.DB.prepare("DELETE FROM push_subs WHERE failures >= 20 OR pub_id NOT IN (SELECT pub_id FROM web_sessions)").run();
 
-  // 1. Nouvelles notes (option « site fermé »), au plus une vérification par appareil toutes les 30 min.
-  const due = (await env.DB.prepare(
-    "SELECT * FROM push_subs WHERE notes_notify = 1 AND last_notes_check <= ? ORDER BY last_notes_check LIMIT ?",
-  ).bind(now - (env.TEST_PUSH ? 0 : NOTES_EVERY), MAX_NOTES_CHECKS_PER_RUN).all()).results;
+  // 1. Nouvelles notes (option « site fermé ») : chaque appareil à sa fréquence (15 min, 30 min, 1 h),
+  //    jamais pendant ses heures calmes (la note tombée la nuit est annoncée à la fin des heures calmes).
+  //    En test, l'intervalle est ignoré (les heures calmes non).
+  const candidates = (await env.DB.prepare(
+    "SELECT * FROM push_subs WHERE notes_notify = 1 AND last_notes_check <= ? ORDER BY last_notes_check LIMIT 200",
+  ).bind(now - (env.TEST_PUSH ? 0 : 15 * 60 * 1000)).all()).results;
+  const due = candidates.filter((row) => isDue(env.TEST_PUSH ? { ...row, last_notes_check: 0 } : row, now)).slice(0, MAX_NOTES_CHECKS_PER_RUN);
   for (const row of due) {
     await env.DB.prepare("UPDATE push_subs SET last_notes_check = ? WHERE pub_id = ?").bind(now, row.pub_id).run();
     let res;
@@ -305,8 +326,8 @@ async function cron(env, now) {
       continue;
     }
     if (res.fresh > 0 && sent < MAX_PUSH_PER_RUN) {
-      const mods = (res.modules || []).map((x) => String(x).slice(0, 20)).join(", ");
-      await deliver(env, row, { title: res.fresh > 1 ? `${res.fresh} nouvelles notes` : "Nouvelle note", body: mods ? `En ${mods}` : "Ouvre l'appli pour la voir", url: "/", tag: "notes" }, subject, now);
+      const m = notesMessage(row.theme, res.fresh, res.modules || []);
+      await deliver(env, row, { ...m, url: "/", tag: "notes" }, subject, now);
       sent++;
     }
   }

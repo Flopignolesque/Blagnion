@@ -27,4 +27,4 @@ service = "scodocprime-auth"
 
 # Notifications de nouvelles notes (si l'option est activée) et alertes de sécurité.
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["*/5 * * * *"]

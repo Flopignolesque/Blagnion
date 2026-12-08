@@ -882,3 +882,18 @@ button.edt-title { cursor: pointer; }
 .edt-set-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
 .edt-set-row .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .edt-toggle { padding: 6px 0; }
+
+/* ---------- Réglages des notifications, Nouveautés ---------- */
+.notif-prefs { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.notif-prefs .field-label { margin: 0; }
+.notif-prefs .seg { align-self: flex-start; }
+.notif-prefs .check .row-main { display: flex; flex-direction: column; }
+.quiet-hours { margin: 0 0 0 32px; display: flex; align-items: center; gap: 6px; }
+.hour-select { font: inherit; padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
+.check-now { align-self: flex-start; padding-left: 0; }
+.news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.news-row { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer; border: 0; }
+.news-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.news-row.is-unread .news-dot { background: var(--accent); }
+.news-row.is-unread .row-title { font-weight: 600; }
+.news-mod { font-size: 0.78rem; font-weight: 600; color: var(--accent); }

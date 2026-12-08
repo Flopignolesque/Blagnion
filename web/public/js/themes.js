@@ -115,6 +115,7 @@ async function save() {
 export async function equip(id) {
   prefs.theme = themeById(id).id;
   applyTheme(prefs.theme);
+  if (actions.onThemeChange) actions.onThemeChange(prefs.theme);
   actions.rerender();
   await save();
 }

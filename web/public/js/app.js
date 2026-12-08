@@ -276,33 +276,11 @@ function placeholder(title, text) {
   return el("main", { class: "screen" }, el("h1", { class: "page-title", text: title }), el("p", { class: "card info", text }));
 }
 
-/** Nouveautés : les notes tombées depuis la dernière visite (fil complet à l'étape des notifications). */
-function newsScreen() {
-  const r = state.releve;
-  const t = actions.theme ? actions.theme() : null;
-  const items = [];
-  for (const m of r.modules || []) for (const e of m.evals) if (state.fresh.has(e.key)) items.push({ m, e });
-  return el(
-    "main",
-    { class: "screen" },
-    el(
-      "header",
-      { class: "detail-head" },
-      el("button", { class: "back", type: "button", "aria-label": "Retour", text: "‹ Retour", on: { click: () => back() } }),
-      el("h1", { class: "page-title", text: "Nouveautés" }),
-    ),
-    items.length
-      ? el("ul", { class: "rows" }, items.map(({ m, e }) => el("li", { class: "row" }, el("span", { class: "row-main" }, el("span", { class: "code", text: m.code }), el("span", { class: "row-title", text: e.desc })), el("span", { class: "pill", text: String(e.note.value) }))))
-      : el("p", { class: "card info", text: t ? t.vocab.emptyNews : "Aucune nouvelle note pour l'instant." }),
-  );
-}
-
 const VIEWS = registry.views;
 VIEWS.module = (v) => moduleScreen(v.code);
 VIEWS.ue = (v) => ueScreen(v.code);
 VIEWS.absences = () => absencesScreen();
 VIEWS.settings = () => settingsScreen();
-VIEWS.news = () => newsScreen();
 VIEWS.simulateur = (v) => simulatorScreen(v);
 
 function go(view) {
@@ -401,4 +379,4 @@ async function boot() {
 }
 
 // Les modules optionnels (mode en ligne, thèmes) s'enregistrent avant le démarrage.
-Promise.allSettled([import("./notify.js"), import("./themes.js"), import("./edt/screens.js")]).finally(boot);
+Promise.allSettled([import("./notify.js"), import("./themes.js"), import("./edt/screens.js"), import("./news.js")]).finally(boot);

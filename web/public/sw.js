@@ -1,9 +1,9 @@
 // Service worker : met en cache UNIQUEMENT les fichiers du site, jamais les réponses /api (notes, sessions).
-const VERSION = "sp-v6";
+const VERSION = "sp-v7";
 const SHELL = [
   "/", "/index.html", "/css/app.css", "/manifest.webmanifest", "/fonts/bricolage.woff2",
   "/js/app.js", "/js/api.js", "/js/dom.js", "/js/envelope.js", "/js/vault.js", "/js/state.js", "/js/notes.js",
-  "/js/notify.js", "/js/themes.js", "/js/edt/logic.js", "/js/edt/screens.js",
+  "/js/notify.js", "/js/themes.js", "/js/edt/logic.js", "/js/edt/screens.js", "/js/news.js",
   "/js/themes-data.js",
   "/icons/icon-192.png", "/icons/apple-touch-icon.png",
 ];

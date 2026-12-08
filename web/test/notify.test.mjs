@@ -50,7 +50,7 @@ export default async function (ctx) {
   ok((await W(a, "/api/push/test", {})).status === 200, "notification de test envoyée");
   let got = await waitPush(n0);
   const msg = got.length ? await decrypt(dev, got[0].body).catch(() => null) : null;
-  ok(msg && msg.title === "ScoDoc Prime", "notification chiffrée (RFC 8291), déchiffrable seulement par l'appareil");
+  ok(msg && msg.title === "Blagnion", "notification chiffrée (RFC 8291), déchiffrable seulement par l'appareil");
   ok(got.length && got[0].headers["content-encoding"] === "aes128gcm" && (await verifyVapid(got[0].headers.authorization, key, "https://web.push.apple.com")), "signature VAPID valide");
 
 
@@ -87,13 +87,41 @@ export default async function (ctx) {
   await cron();
   got = (await waitPush(n0)).filter((x) => x.path.includes("dev-n-"));
   const nm = got.length ? await decrypt(devN, got[0].body).catch(() => null) : null;
-  ok(nm && nm.title === "Nouvelle note" && nm.body === "En R3.01", "nouvelle note : notifiée avec le module seulement");
+  ok(nm && nm.title === "Nouvelle note · R3.01" && nm.body === "Ouvre Blagnion pour la voir", "nouvelle note : notifiée avec le module seulement");
   ok(nm && !JSON.stringify(nm).includes("17"), "la valeur de la note n'est jamais dans la notification");
   n0 = push.received.length;
   await cron();
   await new Promise((res) => setTimeout(res, 1500));
   ok(push.received.slice(n0).every((x) => !x.path.includes("dev-n-")), "même note : pas notifiée deux fois");
   fake.state.extraNote = false;
+
+  section("Réglages des notifications (comme l'appli)");
+  await cron(); // la note retirée sort des « déjà vues » : elle sera de nouveau nouvelle
+  await new Promise((res) => setTimeout(res, 1500));
+  const P = { freq: 15, quiet: false, quietStart: 22, quietEnd: 7, tz: 60, theme: "kawaii" };
+  for (const bad of [{ ...P, freq: 20 }, { ...P, quietStart: 24 }, { ...P, quietEnd: -1 }, { ...P, theme: "<b>" }, { ...P, tz: 5000 }])
+    ok((await W(n, "/api/push/prefs", bad)).status === 400, `réglage refusé : ${JSON.stringify(bad).slice(0, 60)}`);
+  ok((await W(other, "/api/push/prefs", { ...P })).status === 200, "réglages d'un autre appareil abonné : acceptés");
+  ok((await W(await newClient(), "/api/push/prefs", { ...P })).status === 400, "réglages sans abonnement : refusés");
+  ok((await W(n, "/api/push/prefs", P)).status === 200, "réglages enregistrés (15 min, thème Kawaii)");
+  const st = (await G(n, "/api/push/status")).json.prefs;
+  ok(st && st.freq === 15 && st.quiet === false, "état : réglages relus");
+  // Heures calmes couvrant toute heure possible sauf une : l'appareil n'est pas vérifié
+  const hNow = new Date(Date.now() + 60 * 60_000).getUTCHours();
+  ok((await W(n, "/api/push/prefs", { ...P, quiet: true, quietStart: (hNow + 23) % 24, quietEnd: (hNow + 1) % 24 })).status === 200, "heures calmes réglées autour de maintenant");
+  fake.state.extraNote = true;
+  n0 = push.received.length;
+  await cron();
+  await new Promise((res) => setTimeout(res, 1500));
+  ok(push.received.slice(n0).every((x) => !x.path.includes("dev-n-")), "heures calmes : pas de vérification, pas de notification");
+  await W(n, "/api/push/prefs", P);
+  n0 = push.received.length;
+  await cron();
+  got = (await waitPush(n0)).filter((x) => x.path.includes("dev-n-"));
+  const kw = got.length ? await decrypt(devN, got[0].body).catch(() => null) : null;
+  ok(kw && kw.title === "Kyaaa~ nouvelle nowote en R3.01 ✨", "thème Kawaii : « Kyaaa~ nouvelle nowote en R3.01 ✨ »");
+  fake.state.extraNote = false;
+  ok((await W(n, "/api/push/notes/check-now", {})).status === 200, "« Vérifier maintenant » accepté");
 
   r = await W(n, "/api/push/notes/disable", {});
   ok(r.status === 200 && r.json.erased === true, "« effacer mes identifiants du serveur » : effacés");
