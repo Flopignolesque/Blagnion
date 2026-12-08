@@ -1,12 +1,10 @@
 package fr.scodocprime.app.ui.site
 
 import android.annotation.SuppressLint
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.MediaStore
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.URLUtil
@@ -43,6 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import fr.scodocprime.app.ui.HAS_PASSWORD_JS
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -75,6 +77,13 @@ class SiteState(val startUrl: String) {
     /** Iris : page à rouvrir une fois connecté, et connexion automatique déjà tentée. */
     var pendingTarget: String? = null
     var loginTried = false
+    /** PDF ouvert par-dessus la page (avant de l'enregistrer). */
+    var doc by mutableStateOf<DocPreview?>(null)
+
+    fun closeDoc() {
+        doc?.job?.cancel()
+        doc = null
+    }
 }
 
 /** Les sites intégrés (Mails, Iris), un état chacun. À garder avec `remember` au-dessus des onglets. */
@@ -122,6 +131,8 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
         )
         if (w != null && list != null && target != null) w.goBackOrForward(target - list.currentIndex) else vm.back()
     }
+    // Un PDF ouvert se referme d'abord.
+    BackHandler(enabled = state.doc != null) { state.closeDoc() }
 
     fun fill(view: WebView) {
         val h = host(view.url)
@@ -243,7 +254,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 }
                             }
                         }
-                        setDownloadListener { url, ua, disposition, mime, _ -> download(this, url, ua, disposition, mime, host(state.startUrl), trusted()) }
+                        setDownloadListener { url, ua, disposition, mime, _ -> download(this, state, url, ua, disposition, mime, host(state.startUrl), trusted()) }
                         loadUrl(state.startUrl)
                     }.also { state.web = it }
                     (wv.parent as? ViewGroup)?.removeView(wv)
@@ -255,6 +266,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
             if (state.progress in 1..99) {
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
+            state.doc?.let { DocPreviewScreen(it) { state.closeDoc() } }
         }
     }
 }
@@ -262,11 +274,13 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 private val downloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /**
- * Téléchargement (pièce jointe, PDF Moodle) dans Téléchargements.
+ * Fichier reçu d'un site (pièce jointe, document Moodle).
+ * Un PDF s'affiche d'abord dans l'appli, comme dans un navigateur : on l'enregistre ensuite si on veut.
+ * Les autres fichiers vont dans Téléchargements, avec une notification qui les ouvre.
  * Fait par l'appli : à chaque redirection, seuls les cookies du site visité sont envoyés
  * (jamais ceux de la fac vers un autre site), et uniquement en HTTPS.
  */
-private fun download(view: WebView, url: String, ua: String?, disposition: String?, mime: String?, startHost: String, trusted: Set<String>) {
+private fun download(view: WebView, state: SiteState, url: String, ua: String?, disposition: String?, mime: String?, startHost: String, trusted: Set<String>) {
     val ctx: Context = view.context.applicationContext
     if (!url.startsWith("https://")) {
         Toast.makeText(ctx, "Ce fichier ne peut pas être téléchargé ici : ouvre la page dans ton navigateur.", Toast.LENGTH_LONG).show()
@@ -276,78 +290,122 @@ private fun download(view: WebView, url: String, ua: String?, disposition: Strin
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         return
     }
+    val guess = URLUtil.guessFileName(url, disposition, mime)
+    state.closeDoc()
+    // Écran de chargement tout de suite si ça ressemble à un PDF (confirmé ou annulé à la réponse).
+    var doc: DocPreview? = if (isPdf(mime, guess)) DocPreview(guess).also { state.doc = it } else null
     val id = (System.currentTimeMillis() and 0x3fffffff).toInt()
-    if (!Notifier.downloadProgress(ctx, id, null, 0, -1)) Toast.makeText(ctx, "Téléchargement…", Toast.LENGTH_SHORT).show()
-    downloads.launch {
+    var notified = false
+    val job = downloads.launch {
         var name: String? = null
         val result = runCatching {
-            var u = url
-            repeat(6) {
-                if (!u.startsWith("https://")) error("non sécurisé")
-                val c = URL(u).openConnection() as HttpURLConnection
-                try {
-                    c.instanceFollowRedirects = false
-                    c.connectTimeout = 15_000
-                    c.readTimeout = 60_000
-                    ua?.let { c.setRequestProperty("User-Agent", it) }
-                    if (SiteRules.isInside(host(u), startHost, trusted)) {
-                        CookieManager.getInstance().getCookie(u)?.let { c.setRequestProperty("Cookie", it) }
+            val (c, finalUrl) = openFinal(url, ua, startHost, trusted)
+            try {
+                val type = c.contentType?.substringBefore(';')?.trim()?.ifEmpty { null } ?: mime ?: "application/octet-stream"
+                val fileName = URLUtil.guessFileName(finalUrl, c.getHeaderField("Content-Disposition") ?: disposition, type)
+                name = fileName
+                val total = c.contentLengthLong
+                if (isPdf(type, fileName)) {
+                    val d = doc ?: DocPreview(fileName).also {
+                        it.job = currentCoroutineContext()[Job]
+                        withContext(Dispatchers.Main) { state.closeDoc(); state.doc = it }
                     }
-                    val code = c.responseCode
-                    if (code in 300..399) {
-                        u = URL(URL(u), c.getHeaderField("Location") ?: error("redirection vide")).toString()
-                        return@repeat
-                    }
-                    if (code != 200) error("erreur $code")
-                    val type = c.contentType?.substringBefore(';') ?: mime ?: "application/octet-stream"
-                    val fileName = URLUtil.guessFileName(u, c.getHeaderField("Content-Disposition") ?: disposition, type)
-                    name = fileName
-                    val total = c.contentLengthLong
-                    val resolver = ctx.contentResolver
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                        put(MediaStore.Downloads.MIME_TYPE, type)
-                        put(MediaStore.Downloads.IS_PENDING, 1)
-                    }
-                    val dest = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("stockage")
+                    doc = d
+                    val f = DocPreview.cacheFile(ctx, fileName)
                     try {
-                        resolver.openOutputStream(dest)?.use { out ->
-                            c.inputStream.use { input ->
-                                val buf = ByteArray(64 * 1024)
-                                var done = 0L
-                                var shown = 0L
-                                while (true) {
-                                    val n = input.read(buf)
-                                    if (n < 0) break
-                                    out.write(buf, 0, n)
-                                    done += n
-                                    val now = System.currentTimeMillis()
-                                    if (now - shown > 500) { shown = now; Notifier.downloadProgress(ctx, id, fileName, done, total) }
-                                }
-                            }
-                        } ?: error("stockage")
-                    } catch (e: Exception) {
-                        resolver.delete(dest, null, null)
+                        f.outputStream().use { out -> copy(c, out, total) { done -> d.progress = if (total > 0) done.toFloat() / total else -1f } }
+                    } catch (e: Throwable) {
+                        f.delete()
                         throw e
                     }
-                    resolver.update(dest, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-                    return@runCatching Triple(fileName, dest, type)
-                } finally {
-                    c.disconnect()
+                    withContext(Dispatchers.Main) {
+                        d.name = fileName
+                        d.file = f
+                    }
+                    null
+                } else {
+                    doc?.let { d -> withContext(Dispatchers.Main) { if (state.doc === d) state.doc = null } }
+                    doc = null
+                    notified = Notifier.downloadProgress(ctx, id, fileName, 0, total)
+                    if (!notified) withContext(Dispatchers.Main) { Toast.makeText(ctx, "Téléchargement…", Toast.LENGTH_SHORT).show() }
+                    val dest = saveToDownloads(ctx, fileName, type) { out ->
+                        copy(c, out, total) { done -> if (notified) Notifier.downloadProgress(ctx, id, fileName, done, total) }
+                    }
+                    Triple(fileName, dest, type)
+                }
+            } finally {
+                c.disconnect()
+            }
+        }
+        if (!isActive) return@launch
+        withContext(Dispatchers.Main) {
+            result.onSuccess { t ->
+                if (t != null && !Notifier.downloadDone(ctx, id, t.first, t.second, t.third)) {
+                    Toast.makeText(ctx, "Téléchargé dans Téléchargements : ${t.first}", Toast.LENGTH_LONG).show()
+                }
+            }.onFailure { e ->
+                val d = doc
+                if (d != null) {
+                    d.error = e.message ?: "erreur"
+                } else if (!(notified && Notifier.downloadFailed(ctx, id, name, e.message))) {
+                    Toast.makeText(ctx, "Téléchargement impossible (${e.message})", Toast.LENGTH_LONG).show()
                 }
             }
-            error("trop de redirections")
         }
-        withContext(Dispatchers.Main) {
-            result.fold(
-                { (n, uri, type) ->
-                    if (!Notifier.downloadDone(ctx, id, n, uri, type)) Toast.makeText(ctx, "Téléchargé dans Téléchargements : $n", Toast.LENGTH_LONG).show()
-                },
-                { e ->
-                    if (!Notifier.downloadFailed(ctx, id, name, e.message)) Toast.makeText(ctx, "Téléchargement impossible (${e.message})", Toast.LENGTH_LONG).show()
-                },
-            )
+    }
+    doc?.job = job
+}
+
+/** Suit les redirections (HTTPS seulement, cookies de la fac seulement chez elle) jusqu'à la réponse 200. */
+private fun openFinal(url: String, ua: String?, startHost: String, trusted: Set<String>): Pair<HttpURLConnection, String> {
+    var u = url
+    repeat(6) {
+        if (!u.startsWith("https://")) error("non sécurisé")
+        val c = URL(u).openConnection() as HttpURLConnection
+        var keep = false
+        try {
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 15_000
+            c.readTimeout = 60_000
+            ua?.let { c.setRequestProperty("User-Agent", it) }
+            if (SiteRules.isInside(host(u), startHost, trusted)) {
+                CookieManager.getInstance().getCookie(u)?.let { c.setRequestProperty("Cookie", it) }
+            }
+            val code = c.responseCode
+            if (code in 300..399) {
+                u = URL(URL(u), c.getHeaderField("Location") ?: error("redirection vide")).toString()
+                return@repeat
+            }
+            if (code != 200) error("erreur $code")
+            keep = true
+            return c to u
+        } finally {
+            if (!keep) c.disconnect()
         }
+    }
+    error("trop de redirections")
+}
+
+/** Copie le corps de la réponse ; [onProgress] au plus toutes les 500 ms. S'arrête si l'aperçu est fermé. */
+private suspend fun copy(c: HttpURLConnection, out: java.io.OutputStream, total: Long, onProgress: (Long) -> Unit) {
+    val ctx = currentCoroutineContext()
+    c.inputStream.use { input ->
+        val buf = ByteArray(64 * 1024)
+        var done = 0L
+        var shown = 0L
+        while (true) {
+            ctx.ensureActive()
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            done += n
+            val now = System.currentTimeMillis()
+            if (now - shown > 500) {
+                shown = now
+                onProgress(done)
+            }
+        }
+        onProgress(done)
     }
 }
 
