@@ -1,7 +1,8 @@
-// ScoDoc Prime — site installable. Connexion, notes (module, UE + simulateur, absences), réglages.
+// ScoDoc Prime — site installable. Connexion, notes (module, UE, simulateur, absences), réglages.
 import { ApiError, logout, sealedPost, session } from "./api.js";
 import { el, mount } from "./dom.js";
 import { absencesScreen, moduleScreen, notesScreen, ueScreen } from "./notes.js";
+import { simulatorScreen } from "./simulator.js";
 import { actions, isReal, registry, setRender, state } from "./state.js";
 import * as vault from "./vault.js";
 
@@ -265,6 +266,7 @@ function tabs() {
 const VIEWS = registry.views;
 VIEWS.module = (v) => moduleScreen(v.code);
 VIEWS.ue = (v) => ueScreen(v.code);
+VIEWS.simulateur = (v) => simulatorScreen(v);
 
 function go(view) {
   state.stack.push(view);

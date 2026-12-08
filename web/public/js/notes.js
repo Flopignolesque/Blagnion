@@ -1,6 +1,7 @@
-// Écrans des notes : accueil, détail d'un module (répartition de la promo), détail d'une UE (simulateur), absences.
+// Écrans des notes : accueil, détail d'un module (répartition de la promo), détail d'une UE, absences.
 import { el, safeColor } from "./dom.js";
-import { actions, fmt, fmtDate, fmtDay, grade, isReal, num, plural, state, timeAgo } from "./state.js";
+import { simulatorButton } from "./simulator.js";
+import { actions, fmt, fmtDate, fmtDay, grade, isReal, num, state, timeAgo } from "./state.js";
 
 // ---------------------------------------------------------------------------
 // Petits composants
@@ -157,7 +158,7 @@ function uesBlock(r) {
               { class: "row-main" },
               el("span", { class: "code", text: u.code }),
               el("span", { class: "row-title", text: u.titre }),
-              el("span", { class: "meta", text: [u.rang ? "Rang " + u.rang : null, u.ects ? u.ects + " ECTS" : null, "simulateur"].filter(Boolean).join(", ") }),
+              el("span", { class: "meta", text: [u.rang ? "Rang " + u.rang : null, u.ects ? u.ects + " ECTS" : null].filter(Boolean).join(", ") }),
             ),
             el("span", { class: "big g-" + grade(n), text: fmt(u.moyenne && u.moyenne.value) }),
           ),
@@ -248,6 +249,7 @@ export function notesScreen() {
     actions.extraTop ? actions.extraTop() : null,
     hero(r),
     semesterPicker(r),
+    (r.modules || []).length ? simulatorButton() : null,
     latest(r),
     uesBlock(r),
     modulesBlock(r),
@@ -316,27 +318,8 @@ export function moduleScreen(code) {
 }
 
 // ---------------------------------------------------------------------------
-// Détail d'une UE + simulateur
+// Détail d'une UE
 // ---------------------------------------------------------------------------
-
-const sims = new Map(); // code UE -> { target, values: Map(module -> note) }
-
-function simState(ue, mods) {
-  if (!sims.has(ue.code)) sims.set(ue.code, { target: 10, values: new Map(mods.map((x) => [x.code, x.moyenne ?? 10])) });
-  return sims.get(ue.code);
-}
-
-function slider(value, onInput, label) {
-  return el("input", {
-    type: "range",
-    min: 0,
-    max: 20,
-    step: 0.5,
-    value: String(value),
-    "aria-label": label,
-    on: { input: (ev) => onInput(Number(ev.target.value)) },
-  });
-}
 
 export function ueScreen(code) {
   const r = state.releve;
@@ -345,55 +328,7 @@ export function ueScreen(code) {
   const mods = ue.modules.filter((x) => (x.coef || 0) > 0);
   const total = mods.reduce((s, x) => s + x.coef, 0);
   const color = safeColor(ue.color, "var(--accent)");
-  const sim = simState(ue, mods);
   const titleOf = (c) => ((r.modules || []).find((m) => m.code === c) || {}).titre || c;
-
-  // --- Objectif ---
-  const targetLabel = el("strong", { text: `${fmt(sim.target)}/20` });
-  const targetMsg = el("p", { class: "sim-msg", "aria-live": "polite" });
-  const known = mods.filter((x) => x.moyenne != null);
-  const remaining = mods.filter((x) => x.moyenne == null);
-  const knownSum = known.reduce((s, x) => s + x.coef * x.moyenne, 0);
-  const remCoef = remaining.reduce((s, x) => s + x.coef, 0);
-  const updateTarget = () => {
-    targetLabel.textContent = `${fmt(sim.target)}/20`;
-    if (!remaining.length) {
-      const cur = total > 0 ? knownSum / total : 0;
-      targetMsg.textContent = `Tous les modules sont notés : estimation ${fmt(cur)}/20, objectif ${cur >= sim.target ? "atteint" : "pas atteint"}.`;
-    } else {
-      const need = (sim.target * total - knownSum) / remCoef;
-      const names = remaining.map((x) => x.code).join(", ");
-      if (need <= 0) targetMsg.textContent = `Objectif déjà assuré, même avec 0 dans ${plural(remaining.length, "module pas encore noté", "modules pas encore notés")}.`;
-      else if (need > 20) targetMsg.textContent = `Objectif impossible : il faudrait ${fmt(need)} de moyenne sur ce qui reste.`;
-      else targetMsg.textContent = `Il te faut au moins ${fmt(need)} de moyenne sur ${names}.`;
-    }
-  };
-  updateTarget();
-
-  // --- Simulation libre ---
-  const simOut = el("strong", { class: "big" });
-  const updateSim = () => {
-    const v = total > 0 ? mods.reduce((s, x) => s + x.coef * (sim.values.get(x.code) ?? 10), 0) / total : 0;
-    simOut.textContent = fmt(v);
-    simOut.className = "big g-" + grade(v);
-  };
-  const valueLabels = new Map();
-  const simRows = mods.map((x) => {
-    const lab = el("span", { class: "sim-val", text: fmt(sim.values.get(x.code)) });
-    valueLabels.set(x.code, lab);
-    return el(
-      "div",
-      { class: "sim-row" },
-      el("span", { class: "code", text: x.code }),
-      slider(sim.values.get(x.code), (v) => {
-        sim.values.set(x.code, v);
-        lab.textContent = fmt(v);
-        updateSim();
-      }, `Moyenne simulée en ${x.code}`),
-      lab,
-    );
-  });
-  updateSim();
 
   return el(
     "main",
@@ -429,30 +364,7 @@ export function ueScreen(code) {
                 ),
               ),
           ),
-          el("h2", { text: "Simulateur" }),
-          el(
-            "section",
-            { class: "card sim" },
-            el("label", { class: "sim-target" }, el("span", {}, "Objectif : ", targetLabel), slider(sim.target, (v) => {
-              sim.target = v;
-              updateTarget();
-            }, "Objectif de moyenne pour l'UE")),
-            targetMsg,
-            el("div", { class: "sim-head" }, el("div", {}, el("strong", { text: "Simulation libre" }), el("p", { class: "meta", text: "Bouge les moyennes pour voir le résultat." })), simOut),
-            simRows,
-            el("button", {
-              class: "btn ghost",
-              type: "button",
-              text: "Réinitialiser",
-              on: {
-                click: () => {
-                  sims.delete(ue.code);
-                  actions.rerender();
-                },
-              },
-            }),
-            el("p", { class: "meta", text: "Estimation à partir des coefficients de l'UE, sans bonus ni malus. La moyenne officielle reste celle de ScoDoc." }),
-          ),
+          simulatorButton(ue.code, `🧮 Simuler ${ue.code}`, "Ce qu'il te faut pour la valider, et le poids de chaque éval"),
         ]
       : el("p", { class: "meta", text: "Aucun coefficient connu pour cette UE." }),
   );

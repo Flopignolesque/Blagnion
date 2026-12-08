@@ -12,6 +12,7 @@ export const state = {
   error: null,
   offline: false,
   hasSealed: false,
+  simNotes: {}, // notes simulées par clé d'éval (« R1.01|42 »), gardées le temps de la visite
 };
 
 let renderFn = () => {};

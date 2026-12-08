@@ -349,13 +349,46 @@ li.row.ue { border-left: 6px solid var(--c); }
 
 /* ---------- Simulateur ---------- */
 
-.sim { display: flex; flex-direction: column; gap: 12px; }
-.sim-target { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
-.sim-msg { margin: 0; padding: 10px 12px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--accent) 9%, transparent); font-weight: 600; }
-.sim-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
-.sim-head p { margin: 0; }
-.sim-row { display: grid; grid-template-columns: 70px 1fr 44px; align-items: center; gap: 10px; }
-.sim-val { font-weight: 800; font-family: var(--display); text-align: right; }
+.simulator h2 { margin-top: 20px; }
+.sim-open {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit;
+  border: 0; background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.sim-open .chev { font-size: 1.6rem; color: var(--accent); }
+.sim-headcard { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); display: flex; flex-direction: column; gap: 10px; }
+.sim-top { display: flex; align-items: center; gap: 12px; }
+.sim-main { font-family: var(--display); font-size: 2.5rem; font-weight: 900; line-height: 1; }
+.sim-delta { font-size: 0.85rem; }
+.sim-delta.up { color: #2E9E5B; }
+.sim-delta.down { color: #D64545; }
+.sim-ues { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sim-ue { display: flex; flex-direction: column; align-items: center; padding: 6px 10px; border-radius: 12px; flex: 0 0 auto; --u: var(--ink-2); background: color-mix(in srgb, var(--u) 16%, transparent); }
+.sim-ue.is-focus { background: color-mix(in srgb, var(--u) 32%, transparent); }
+.sim-ue strong { color: var(--u); }
+.u-ok { --u: #2E9E5B; } .u-warn { --u: #E6891A; } .u-low { --u: #D64545; }
+.sim-verdict { margin: 0; font-weight: 600; }
+.sim-partial { margin: 0; }
+.sim-chip[aria-selected="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.sim-goals { display: flex; flex-direction: column; gap: 4px; }
+.sim-goals > p { margin: 0 0 4px; }
+.need { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.need:first-of-type { border-top: 0; }
+.need-n { font-family: var(--display); font-size: 1.4rem; font-weight: 900; }
+.need-safe { color: #2E9E5B; } .need-impossible { color: #D64545; }
+.sim-eval { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.sim-eval-top { display: flex; align-items: center; gap: 8px; }
+.sim-eval-top .row-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sim-eval input[type="range"] { opacity: 0.45; transition: opacity 0.2s; }
+.sim-eval.is-set input[type="range"] { opacity: 1; }
+.sim-val { font-weight: 900; font-family: var(--display); font-size: 1.4rem; min-width: 2.5ch; text-align: right; }
+.sim-val.g-none { color: var(--ink-2); }
+.icon-btn { border: 0; background: transparent; color: var(--ink-2); font-size: 1rem; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
+.sim-graded summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; margin: 20px 0 10px; }
+.sim-graded summary h2 { margin: 0; }
+.sim-graded summary::after { content: "▾"; align-self: flex-end; margin-top: -1.6em; color: var(--ink-2); }
+.sim-graded[open] summary::after { content: "▴"; }
+.sim-foot { margin: 16px 4px; }
+.card.info { margin: 0; }
 input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 
 /* ---------- Absences ---------- */
@@ -545,3 +578,13 @@ html.deco-footprints body::before { background: radial-gradient(ellipse 5px 8px,
 /* Le titre prend la place restante ; la note reste toujours sur une ligne (ex. « 15,5 » jamais coupé). */
 .row > .row-main { flex: 1 1 auto; }
 .row > .big, .row > .pill, .row > .tag, .row > .btn { flex: none; white-space: nowrap; }
+
+/* Puces cliquables du simulateur (portée, scénarios) */
+.sim-chip, .sim-scen {
+  font: inherit; font-size: 0.88rem; font-weight: 600; padding: 8px 12px; cursor: pointer;
+  border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.simulator .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.simulator .chips > * { flex: 0 0 auto; }
+.sim-main, .need-n, .sim-val, .need .btn, .sim-ue strong { white-space: nowrap; flex-shrink: 0; }
+.sim-top .row-main, .need .row-main { min-width: 0; flex: 1; }
