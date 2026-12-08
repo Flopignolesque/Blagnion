@@ -24,7 +24,7 @@ Les potes du développeur sont sur iPhone et n'ont pas l'appli Android. Il veut 
 ## Contraintes
 - Safari ne peut pas lire ScoDoc, le CAS, flopEDT ni le Crous (CORS, cookies) : tout passe par les Workers Cloudflare.
 - Web push sur iPhone : iOS 16.4 minimum, et seulement une fois le site ajouté à l'écran d'accueil.
-- Plan Cloudflare gratuit, même compte et mêmes Workers qu'avant (`scodocprime-web`, `scodocprime-auth`, `scodocprime-paris` + D1). Les secrets des Workers sont déjà en place ; le secret GitHub `CLOUDFLARE_API_TOKEN` (+ `CLOUDFLARE_ACCOUNT_ID`) existe.
+- Plan Cloudflare gratuit, même compte qu'avant ; on garde `scodocprime-web` et `scodocprime-auth` et la base D1 `scodocprime`. Le Worker `scodocprime-paris` (mode en ligne) n'est plus déployé. Les secrets des Workers sont déjà en place ; le secret GitHub `CLOUDFLARE_API_TOKEN` (+ `CLOUDFLARE_ACCOUNT_ID`) existe.
 - Cette session ne joint ni Cloudflare, ni l'université : tests en local (faux CAS, `wrangler dev`, Playwright en émulation iPhone), déploiement par GitHub Actions, essai réel par le développeur.
 
 ## Approches envisagées
@@ -34,7 +34,7 @@ Les potes du développeur sont sur iPhone et n'ont pas l'appli Android. Il veut 
 
 ## Ce qui est décidé
 1. **Une seule branche.** `web/`, `auth/`, `server/` et `docs/web/` sont ramenés sur la branche par défaut en fusionnant `claude/beautiful-lovelace-m8q5sc` (ses 9 commits ne touchent pas `app/`). Conflit attendu sur `.github/workflows/build.yml` : on garde le job APK actuel, et les jobs de déploiement.
-2. **Déploiement par la CI**, avec les secrets GitHub existants : `server` (déjà dans l'ancienne CI), plus `auth` et `web`. Un job sans secret ne fait rien, comme aujourd'hui.
+2. **Déploiement par la CI**, avec les secrets GitHub existants : `auth` et `web` ; les migrations de la base passent de `server/` à `web/`. Un job sans secret ne fait rien, comme aujourd'hui.
 3. **Thèmes générés depuis Kotlin.** `web/scripts/extract-themes.py` est mis à jour pour le `Themes.kt` actuel (10 thèmes, vocabulaire, `notifTitle`/`notifText`, textes d'écran de `Style2.kt`), et la CI vérifie que `themes-data.js` est à jour.
 4. **Décors des thèmes légendaires** (`Legend*.kt`, `Kawaii.kt`, `Decorations.kt`) portés à la main en CSS/canvas, un par thème, en reprenant formes, couleurs et animations.
 5. **Simulateur porté depuis `Simulation.kt`** (poids par UE, rattrapages, session 2, bonus, calage sur ScoDoc, tri R… puis SAÉ en ordre naturel), avec les mêmes cas de test que `SimulationTest.kt`.

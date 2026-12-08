@@ -4,7 +4,7 @@
 
 **Goal:** Bring the old Blagnion PWA up to parity with the Android app (v1.0.80): same look, same 10 themes, same screens, same notifications, and deploy it through CI.
 
-**Architecture:** Merge branch `claude/beautiful-lovelace-m8q5sc` (folders `web/`, `auth/`, `server/`, `docs/web/`) into the default branch. Keep its 3 Cloudflare Workers (`scodocprime-web` serves the PWA and relays `/api`, `scodocprime-auth` alone talks to the CAS and ScoDoc, `scodocprime-paris` holds D1 sessions and push subscriptions). Port each missing Android screen from the Kotlin sources named per task into vanilla JS modules under `web/public/js/`.
+**Architecture:** Merge branch `claude/beautiful-lovelace-m8q5sc` (folders `web/`, `auth/`, `server/`, `docs/web/`) into the default branch. Keep 2 Cloudflare Workers: `scodocprime-web` serves the PWA, relays `/api` and owns the D1 database `scodocprime` (sessions, push subscriptions); `scodocprime-auth` alone talks to the CAS and ScoDoc. The old betting Worker `scodocprime-paris` is no longer deployed: only its D1 database and migrations are kept, moved to `web/migrations/`. Port each missing Android screen from the Kotlin sources named per task into vanilla JS modules under `web/public/js/`.
 
 **Tech Stack:** HTML/CSS/JS with no runtime dependency and no CDN, Cloudflare Workers + D1, Web Push (VAPID), Node 20 test scripts (`node --test` for unit tests, the existing `web/test/run.mjs` for end-to-end), Playwright (preinstalled) for iPhone emulation.
 
@@ -43,7 +43,7 @@
 **Interfaces:**
 - Produces: the `web/test/unit/` folder, run by `npm test` in `web/`, which every later task adds tests to.
 
-- [ ] **Step 1:** `git merge --no-ff origin/claude/beautiful-lovelace-m8q5sc`. In `build.yml` keep the current APK job unchanged and add the old `server` job before it (with `needs: server` on the APK job, as in the old file).
+- [ ] **Step 1:** `git merge --no-ff origin/claude/beautiful-lovelace-m8q5sc`. In `build.yml` keep the current APK job unchanged; drop the old `server` job. Move `server/migrations/` to `web/migrations/` (`migrations_dir = "migrations"` on the D1 binding of `web/wrangler.toml`), delete the rest of `server/`, and point `web/test/run.mjs` at the new migrations folder.
 - [ ] **Step 2:** Write `smoke.test.mjs` asserting that `web/public/index.html` exists and that `git ls-files app/` is unchanged by the merge (`git diff --quiet HEAD~1 -- app/` exit 0).
 - [ ] **Step 3:** In `web/` run `npm ci && npm test`. Expected: all ok, including the canary check. Fix only what the merge broke.
 - [ ] **Step 4:** Commit `Site web : ramené sur la branche principale`.
@@ -53,7 +53,7 @@
 **Files:**
 - Modify: `.github/workflows/build.yml`
 
-- [ ] **Step 1:** Add jobs `auth` and `web`, same gate as `server` (skip when `secrets.CLOUDFLARE_API_TOKEN` is empty), `needs: server`. `auth`: `npm ci` in `auth/` if it has a package.json (else `npx wrangler@4.42.0`), `node scripts/ensure-secrets.mjs` (creates missing Worker secrets without printing them), `wrangler d1 migrations apply scodocprime-auth --remote`, `wrangler deploy`. `web`: `needs: [server, auth]`, `npm ci && npm run build && npx wrangler deploy` in `web/`. Pin every action by commit SHA as in commit `e18cfd9` of the old branch, the APK job's actions too.
+- [ ] **Step 1:** Add jobs `auth` and `web`, gated like the old `server` job (skip when `secrets.CLOUDFLARE_API_TOKEN` is empty). `auth`: `npm ci` in `auth/` if it has a package.json (else `npx wrangler@4.42.0`), `node scripts/ensure-secrets.mjs` (creates missing Worker secrets without printing them), `wrangler d1 migrations apply scodocprime-auth --remote`, `wrangler deploy`. `web`: `needs: auth`, `npm ci && npm run build && npx wrangler d1 migrations apply scodocprime --remote && npx wrangler deploy` in `web/`. Pin every action by commit SHA as in commit `e18cfd9` of the old branch, the APK job's actions too.
 - [ ] **Step 2:** Validate the YAML: `python3 -c "import yaml,sys;yaml.safe_load(open('.github/workflows/build.yml'))"` and `npx wrangler deploy --dry-run` in `web/` and `auth/`. Expected: no error.
 - [ ] **Step 3:** Commit `CI : déploiement du site et du Worker auth`.
 
@@ -191,7 +191,7 @@
 ### Task 14: Notifications like Android, and News
 
 **Files:**
-- Create: `server/migrations/0005_push_prefs.sql` (`ALTER TABLE push_subs ADD freq_min INTEGER NOT NULL DEFAULT 30; … quiet INTEGER NOT NULL DEFAULT 0; quiet_start INTEGER NOT NULL DEFAULT 22; quiet_end INTEGER NOT NULL DEFAULT 7; tz_offset INTEGER NOT NULL DEFAULT 60; theme TEXT NOT NULL DEFAULT 'auto'`)
+- Create: `web/migrations/0005_push_prefs.sql` (`ALTER TABLE push_subs ADD freq_min INTEGER NOT NULL DEFAULT 30; … quiet INTEGER NOT NULL DEFAULT 0; quiet_start INTEGER NOT NULL DEFAULT 22; quiet_end INTEGER NOT NULL DEFAULT 7; tz_offset INTEGER NOT NULL DEFAULT 60; theme TEXT NOT NULL DEFAULT 'auto'`)
 - Modify: `web/src/worker.js` (`cron`: due when `now - last_notes_check >= freq_min` minutes; during quiet hours hold and send at `quiet_end`; title and text from the theme's `notifTitle`/`notifText`; route `POST /api/push/prefs`), `web/wrangler.toml` (`crons = ["*/5 * * * *"]`)
 - Modify: `web/public/js/notify.js` (settings as in `ui/SettingsScreen.kt`: `Nouvelles notes`, `Vérifier toutes les` 15 min / 30 min / 1 h, `Heures calmes` with hours, `Vérifier maintenant`; the iPhone hint to add the site to the home screen when push is unavailable)
 - Create: `web/public/js/news.js` (Nouveautés: feed of new grades, empty text = theme's `emptyNews`)
@@ -214,4 +214,4 @@
 - [ ] **Step 1:** Lock tests: enabling registers a credential; reopening after the delay shows the lock; a successful assertion unlocks; a failed one keeps it locked.
 - [ ] **Step 2:** Run, FAIL; implement; run, PASS.
 - [ ] **Step 3:** Generate icons; check the PNG sizes; full `npm test` and the layout run (10 themes × 5 tabs at 375 px, no horizontal scroll).
-- [ ] **Step 4:** Commit, push, wait for CI: APK built, `server`, `auth`, `web` jobs deployed (or skipped with the reason shown). Report the site URL from the `web` job log.
+- [ ] **Step 4:** Commit, push, wait for CI: APK built, `auth`, `web` jobs deployed (or skipped with the reason shown). Report the site URL from the `web` job log, and tell the user they can delete the `scodocprime-paris` Worker (not its D1 database).
