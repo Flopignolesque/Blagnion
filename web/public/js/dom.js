@@ -16,9 +16,13 @@ const ATTRS = new Set([
 ]);
 const BOOL = new Set(["disabled", "checked", "required", "open", "hidden", "autofocus", "selected", "readonly", "multiple"]);
 
+/** Seuls liens vers l'extérieur : la messagerie et Iris de l'université (ouverts dans un nouvel onglet). */
+export const EXTERNAL = new Set(["https://mail.univ-tlse2.fr", "https://iris.univ-tlse2.fr"]);
+
 function safeHref(v) {
   const s = String(v);
-  return /^(\/(?!\/)|#)/.test(s) ? s : null; // liens internes uniquement
+  if (EXTERNAL.has(s)) return s;
+  return /^(\/(?!\/)|#)/.test(s) ? s : null; // sinon, liens internes uniquement
 }
 
 /**
@@ -41,6 +45,10 @@ export function el(tag, props = {}, ...children) {
     } else if (k === "href") {
       const h = safeHref(v);
       if (h) node.setAttribute("href", h);
+      if (h && EXTERNAL.has(h)) {
+        node.setAttribute("target", "_blank");
+        node.setAttribute("rel", "noopener noreferrer");
+      }
     } else if (BOOL.has(k)) {
       if (v) node.setAttribute(k, "");
       if (k === "checked" || k === "selected") node[k] = !!v;

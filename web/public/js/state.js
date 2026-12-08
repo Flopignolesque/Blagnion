@@ -6,11 +6,12 @@ export const state = {
   fresh: new Set(),
   dist: {}, // id d'évaluation -> { bins, n } | { few: true } | null
   distLoading: false,
-  tab: "notes",
+  tab: "accueil",
   stack: [], // vues empilées au-dessus de l'onglet : { type: "module" | "ue" | …, … }
   busy: false,
   error: null,
   offline: false,
+  netDown: false, // serveur injoignable (réseau coupé) : bandeau « hors ligne » du thème
   hasSealed: false,
   simNotes: {}, // notes simulées par clé d'éval (« R1.01|42 »), gardées le temps de la visite
 };
@@ -66,5 +67,5 @@ export const actions = {
   loadDist: async () => {},
 };
 
-/** Points d'extension pour les modules optionnels (mode en ligne, thèmes) : onglets, vues, sections de réglages. */
-export const registry = { tabs: [], settings: [], views: {} };
+/** Points d'extension pour les modules optionnels (thèmes, notifications) : vues et sections de réglages. Onglets : tabs.js. */
+export const registry = { settings: [], views: {} };

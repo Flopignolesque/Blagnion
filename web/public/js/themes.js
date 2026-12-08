@@ -38,7 +38,7 @@ export function applyTheme(id, mode = prefs.mode) {
   const root = document.documentElement;
   const wantDark = mode === "dark" || (mode === "system" && darkQuery.matches);
   const dark = t.force === "dark" || (t.force !== "light" && wantDark);
-  for (const c of [...root.classList]) if (/^(deco|font|mode)-/.test(c)) root.classList.remove(c);
+  for (const c of [...root.classList]) if (/^(deco|font|mode|card)-/.test(c)) root.classList.remove(c);
   root.dataset.theme = t.id;
   const meta = document.querySelector('meta[name="theme-color"]');
   const c = t.colors;
@@ -68,6 +68,7 @@ export function applyTheme(id, mode = prefs.mode) {
     meta?.setAttribute("content", opaque(paper));
   }
   if (t.deco && t.deco !== "None") root.classList.add("deco-" + t.deco.toLowerCase());
+  root.classList.add("card-" + String(t.card || "Rounded").toLowerCase());
   const f = FONT[t.titleFont] || FONT[t.bodyFont];
   if (f) root.classList.add("font-" + f);
 }

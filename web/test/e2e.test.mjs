@@ -99,7 +99,16 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
 
     // Étape 2 : détail d'un module, UE + simulateur, absences, bouton retour.
     await page.waitForFunction(() => !document.querySelector(".status .spin"), null, { timeout: 20000 });
-    await page.locator(".block:has(h2:text('Ressources et SAÉ')) .row-btn").first().click();
+    ok(JSON.stringify(await page.$$eval(".tabs .tab", (n) => n.map((x) => x.textContent.trim()))) === JSON.stringify(["Accueil", "Notes", "EDT", "Mails", "Plus"]), "barre du bas : Accueil, Notes, EDT, Mails, Plus");
+    await page.click("[data-tab=notes]");
+    await page.waitForSelector(".notes-list");
+    await page.fill(".search", "r3.01");
+    ok((await page.locator(".module-row").count()) === 1, "onglet Notes : la recherche filtre les matières");
+    await page.fill(".search", "");
+    await page.click(".sim-chip[data-k=sae]");
+    ok((await page.locator(".module-row").count()) === 1 && /SAÉ3\.01/.test(await page.textContent(".notes-list")), "onglet Notes : filtre SAÉ");
+    await page.click(".sim-chip[data-k=all]");
+    await page.locator(".module-row").first().click();
     await page.waitForSelector(".eval-card");
     ok((await page.locator(".eval-card").count()) === 2, "détail du module : ses évaluations");
     ok((await page.locator(".promobar").count()) >= 1, "barre min / moyenne / max de la promo");
@@ -107,9 +116,11 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     ok((await page.locator("svg.histo rect.is-me").count()) === 1, "courbe de répartition avec ta position");
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "module.png"), fullPage: true });
     await page.goBack();
-    await page.waitForSelector(".hero");
+    await page.waitForSelector(".notes-list");
     ok(true, "retour (geste iOS / bouton précédent) : retour aux notes");
-    await page.locator(".ue .row-btn").first().click();
+    await page.click("[data-tab=accueil]");
+    await page.waitForSelector(".hero");
+    await page.locator(".ue-card").first().click();
     await page.click(".sim-open");
     await page.waitForSelector(".simulator");
     ok(/Simulateur · UE3\.1/.test(await page.textContent("h1")), "simulateur ouvert depuis l'UE, centré sur elle");
@@ -132,18 +143,20 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.waitForSelector(".detail-head");
     await page.click(".back");
     await page.waitForSelector(".hero");
-    await page.click("[data-tab=absences]");
+    await page.click("[data-tab=plus]");
+    await page.click(".plus-entry[data-k=absences]");
     await page.waitForSelector(".abs-stats");
     ok((await page.locator(".tag.bad").count()) === 1 && /Développement|window/.test(await page.textContent("main")), "onglet absences : liste et totaux");
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "absences.png"), fullPage: true });
-    await page.click("[data-tab=notes]");
+    await page.click("[data-tab=accueil]");
     ok((await page.evaluate(() => window.__xss)) === undefined && (await page.locator("img, script:not([src])").count()) === 0, "écrans de détail : toujours aucun script injecté");
 
     // Le mode en ligne n'existe plus sur le site.
     ok((await page.locator("[data-tab=online]").count()) === 0, "pas d'onglet « En ligne »");
 
     // Thèmes : les 10 de l'appli, tous disponibles.
-    await page.click("[data-tab=settings]");
+    await page.click("[data-tab=plus]");
+    await page.click(".plus-entry[data-k=settings]");
     await page.click(".theme-open");
     await page.waitForSelector(".theme-grid");
     ok((await page.locator(".theme-cell").count()) === 10, "thèmes : les 10 thèmes de l'appli, tous disponibles");
@@ -156,7 +169,7 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.goBack();
     await page.click(".seg-btn[data-k=light]");
     ok((await page.locator(".seg-btn[data-k=light][aria-checked=true]").count()) === 1, "mode Clair choisi");
-    await page.click("[data-tab=notes]");
+    await page.click("[data-tab=accueil]");
 
     // Rechargement : reconnexion automatique avec le blob scellé, sans retaper le mot de passe.
     const nPosts = fake.state.log.filter((l) => l.method === "POST").length;
@@ -166,7 +179,8 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     ok(fake.state.log.filter((l) => l.method === "POST").length > nPosts, "au rechargement : notes actualisées sans retaper le mot de passe");
     ok((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().toUpperCase())) === "#FFC94A", "thème équipé gardé après rechargement");
 
-    await page.click("[data-tab=settings]");
+    await page.click("[data-tab=plus]");
+    await page.click(".plus-entry[data-k=settings]");
     await page.click("text=Se déconnecter et tout effacer");
     await page.waitForSelector("#user");
     const after = await page.evaluate(

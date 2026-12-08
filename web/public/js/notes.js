@@ -1,6 +1,7 @@
-// Écrans des notes : accueil, détail d'un module (répartition de la promo), détail d'une UE, absences.
+// Écrans des notes : accueil, onglet Notes, détail d'un module (répartition de la promo), détail d'une UE, absences.
 import { el, safeColor } from "./dom.js";
 import { simulatorButton } from "./simulator.js";
+import { comment, themeById } from "./theme-spec.js";
 import { actions, fmt, fmtDate, fmtDay, grade, isReal, num, state, timeAgo } from "./state.js";
 
 // ---------------------------------------------------------------------------
@@ -64,40 +65,41 @@ export function histogram(bins, mine, n) {
 }
 
 // ---------------------------------------------------------------------------
-// Accueil des notes
+// Accueil (ui/Tabs.kt : homeTab, HeaderCard)
 // ---------------------------------------------------------------------------
 
+const theme = () => (actions.theme ? actions.theme() : themeById("auto"));
+
+/** Moyenne générale et chiffres du semestre, posés sur le fond du thème (sans carte colorée). */
 function hero(r) {
+  const t = theme();
   const moy = r.moyenne && r.moyenne.value;
-  const band = el(
-    "div",
-    { class: "band", role: "img", "aria-label": "Moyennes par compétence" },
-    (r.ues || []).map((u) => {
-      const n = num(u.moyenne && u.moyenne.value);
-      return el(
-        "span",
-        { class: "band-bar", vars: { "--h": n == null ? 0.06 : Math.max(0.06, Math.min(1, n / 20)), "--c": safeColor(u.color, "var(--accent)") } },
-        el("span", { class: "band-code", text: u.code }),
-      );
-    }),
-  );
+  const n = num(moy);
+  const said = comment(t, n);
+  const sub = [r.titreSemestre, r.formation].filter(Boolean).join(" · ");
   const stats = [
-    r.rang ? ["Rang", r.rang] : null,
-    r.moyenne && r.moyenne.moy != null ? ["Moyenne promo", fmt(r.moyenne.moy)] : null,
+    r.rang ? [t.vocab.rang, r.rang] : null,
+    r.moyenne && r.moyenne.moy != null ? ["Promo", fmt(r.moyenne.moy)] : null,
     r.ects ? ["ECTS", r.ects] : null,
+    r.absTotal != null ? ["Abs.", `${r.absTotal} (${r.absInjust ?? 0} inj.)`] : null,
   ].filter(Boolean);
   return el(
     "section",
-    { class: "hero" },
-    el("p", { class: "who" }, r.nom ? el("strong", { text: r.nom }) : null, r.titreSemestre ? el("span", { text: r.titreSemestre }) : null),
+    { class: "hero" + (t.colors.light || t.colors.dark ? " themed" : "") },
+    el("p", { class: "who" }, r.nom ? el("strong", { text: r.nom }) : null, sub ? el("span", { text: sub }) : null),
+    el("p", { class: "avg-label", text: t.vocab.moyenne }),
     el(
       "p",
-      { class: "avg", "aria-label": "Moyenne générale " + fmt(moy) + " sur 20" },
-      el("span", { class: "avg-n", text: fmt(moy) }),
+      { class: "avg", "aria-label": `${t.vocab.moyenne} ${fmt(moy)} sur 20` },
+      el("span", { class: "avg-n g-" + grade(n), text: fmt(moy) }),
       el("span", { class: "avg-d", text: "/20" }),
     ),
-    band,
+    said ? el("p", { class: "avg-comment", text: said }) : null,
     stats.length ? el("dl", { class: "stats" }, stats.map(([k, v]) => el("div", {}, el("dt", { text: k }), el("dd", { text: v })))) : null,
+    r.moyenne && (r.moyenne.min != null || r.moyenne.max != null)
+      ? el("p", { class: "meta", text: `Promo : min ${fmt(r.moyenne.min)} · max ${fmt(r.moyenne.max)}` })
+      : null,
+    r.situation ? el("p", { class: "situation", text: String(r.situation).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() }) : null,
   );
 }
 
@@ -105,96 +107,173 @@ function rowButton(onClick, ...children) {
   return el("li", { class: "row-li" }, el("button", { class: "row row-btn", type: "button", on: { click: onClick } }, ...children));
 }
 
+const newBadge = () => el("span", { class: "new-badge", text: theme().vocab.newBadge });
+
+/** Dernières notes : les nouvelles d'abord (badge du thème), sinon les 3 plus récentes. */
 function latest(r) {
   const out = [];
   for (const m of r.modules || []) for (const e of m.evals) if (e.note && isReal(e.note.value)) out.push({ m, e });
   out.sort((a, b) => String(b.e.date || "").localeCompare(String(a.e.date || "")));
   const fresh = out.filter((x) => state.fresh.has(x.e.key));
-  const list = (fresh.length ? fresh : out).slice(0, fresh.length ? 20 : 5);
-  if (!list.length) return null;
+  const list = (fresh.length ? fresh : out).slice(0, 3);
   return el(
     "section",
     { class: "block" },
-    el("h2", { text: fresh.length ? (fresh.length > 1 ? `${fresh.length} nouvelles notes` : "Nouvelle note") : "Dernières notes" }),
     el(
-      "ul",
-      { class: "rows" },
-      list.map(({ m, e }) =>
-        rowButton(
-          () => actions.go({ type: "module", code: m.code }),
-          el(
-            "span",
-            { class: "row-main" + (state.fresh.has(e.key) ? " is-new" : "") },
-            el("span", { class: "code", text: m.code }),
-            el("span", { class: "row-title", text: e.desc }),
-            el("span", { class: "meta", text: m.titre }),
+      "div",
+      { class: "block-head" },
+      el("h2", { text: "Dernières notes" }),
+      el("button", { class: "btn ghost", type: "button", text: "Tout voir", on: { click: () => actions.go({ type: "news" }) } }),
+    ),
+    list.length
+      ? el(
+          "ul",
+          { class: "cards" },
+          list.map(({ m, e }) =>
+            el(
+              "li",
+              {},
+              el(
+                "button",
+                { class: "card recent", type: "button", on: { click: () => actions.go({ type: "module", code: m.code }) } },
+                el(
+                  "span",
+                  { class: "row-main" },
+                  el("span", { class: "code-line" }, el("span", { class: "code", text: m.code }), state.fresh.has(e.key) ? newBadge() : null),
+                  el("span", { class: "row-title ellipsis", text: e.desc }),
+                  e.date ? el("span", { class: "meta", text: fmtDate(e.date) }) : null,
+                ),
+                pill(e.note),
+              ),
+            ),
           ),
-          pill(e.note),
-        ),
+        )
+      : el("p", { class: "card info", text: "Pas encore de note ce semestre." }),
+  );
+}
+
+/** Carte d'UE : liseré de sa couleur, code, titre, rang / ECTS / promo, moyenne. */
+function ueCard(u) {
+  const n = num(u.moyenne && u.moyenne.value);
+  const details = [u.rang ? "Rang " + u.rang : null, u.ects ? "ECTS " + u.ects : null, u.moyenne && u.moyenne.moy != null ? "Promo " + fmt(u.moyenne.moy) : null].filter(Boolean);
+  return el(
+    "li",
+    { class: "ue" },
+    el(
+      "button",
+      { class: "card ue-card", type: "button", vars: { "--c": safeColor(u.color, "var(--accent)") }, on: { click: () => actions.go({ type: "ue", code: u.code }) } },
+      el(
+        "span",
+        { class: "row-main" },
+        el("span", { class: "code ue-code", text: u.code }),
+        el("span", { class: "row-title", text: u.titre }),
+        details.length ? el("span", { class: "meta", text: details.join(" · ") }) : null,
       ),
+      el("span", { class: "big g-" + grade(n), text: fmt(u.moyenne && u.moyenne.value) }),
     ),
   );
 }
 
 function uesBlock(r) {
   if (!r.ues || !r.ues.length) return null;
+  return el("section", { class: "block" }, el("h2", { text: "Compétences" }), el("ul", { class: "cards" }, r.ues.map(ueCard)));
+}
+
+export function homeScreen() {
+  const r = state.releve;
   return el(
-    "section",
-    { class: "block" },
-    el("h2", { text: "Compétences" }),
+    "main",
+    { class: "screen home" },
+    statusBar(),
+    actions.extraTop ? actions.extraTop() : null,
+    hero(r),
+    semesterPicker(r),
+    (r.modules || []).length ? simulatorButton() : null,
+    latest(r),
+    uesBlock(r),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Onglet Notes (ui/Tabs.kt : notesTab) : recherche, filtres, tri, matières
+// ---------------------------------------------------------------------------
+
+const SORTS = [
+  ["code", "Code"],
+  ["moyenne", "Moyenne"],
+  ["recent", "Récent"],
+];
+const notesView = { q: "", filter: "all", sort: "code" };
+
+function moduleRow(m) {
+  const graded = m.evals.filter((e) => e.note && isReal(e.note.value));
+  const hasNew = m.evals.some((e) => state.fresh.has(e.key));
+  const avg = moduleAverage(m);
+  return el(
+    "li",
+    {},
     el(
-      "ul",
-      { class: "rows" },
-      r.ues.map((u) => {
-        const n = num(u.moyenne && u.moyenne.value);
-        return el(
-          "li",
-          { class: "row-li ue", vars: { "--c": safeColor(u.color, "var(--accent)") } },
-          el(
-            "button",
-            { class: "row row-btn", type: "button", on: { click: () => actions.go({ type: "ue", code: u.code }) } },
-            el(
-              "span",
-              { class: "row-main" },
-              el("span", { class: "code", text: u.code }),
-              el("span", { class: "row-title", text: u.titre }),
-              el("span", { class: "meta", text: [u.rang ? "Rang " + u.rang : null, u.ects ? u.ects + " ECTS" : null].filter(Boolean).join(", ") }),
-            ),
-            el("span", { class: "big g-" + grade(n), text: fmt(u.moyenne && u.moyenne.value) }),
-          ),
-        );
-      }),
+      "button",
+      { class: "card module-row" + (hasNew ? " has-new" : ""), type: "button", on: { click: () => actions.go({ type: "module", code: m.code }) } },
+      el(
+        "span",
+        { class: "row-main" },
+        el("span", { class: "code-line" }, el("span", { class: "code", text: m.code }), m.sae ? el("span", { class: "sae", text: "SAÉ" }) : null, hasNew ? newBadge() : null),
+        el("span", { class: "row-title", text: m.titre }),
+        el("span", { class: "meta", text: `${graded.length} note${graded.length > 1 ? "s" : ""} sur ${m.evals.length}` }),
+      ),
+      avg == null ? el("span", { class: "pill g-none", text: "—" }) : el("span", { class: "pill soft g-" + grade(avg), text: fmt(avg) }),
     ),
   );
 }
 
-function modulesBlock(r) {
-  const list = (r.modules || []).slice().sort((a, b) => Number(a.sae) - Number(b.sae));
-  if (!list.length) return null;
+function filteredModules(r) {
+  const q = notesView.q.trim().toLowerCase();
+  const ue = (r.ues || []).find((u) => u.code === notesView.filter);
+  const inUe = ue ? new Set((ue.modules || []).map((x) => x.code)) : null;
+  const lastDate = (m) => m.evals.reduce((d, e) => (String(e.date || "") > d ? String(e.date) : d), "");
+  const list = (r.modules || [])
+    .filter((m) => (notesView.filter === "all" ? true : notesView.filter === "res" ? !m.sae : notesView.filter === "sae" ? m.sae : inUe ? inUe.has(m.code) : true))
+    .filter((m) => !q || m.code.toLowerCase().includes(q) || String(m.titre).toLowerCase().includes(q) || m.evals.some((e) => String(e.desc || "").toLowerCase().includes(q)));
+  if (notesView.sort === "moyenne") return list.sort((a, b) => (moduleAverage(b) ?? -1) - (moduleAverage(a) ?? -1));
+  if (notesView.sort === "recent") return list.sort((a, b) => lastDate(b).localeCompare(lastDate(a)));
+  return list.sort((a, b) => Number(a.sae) - Number(b.sae) || String(a.code).localeCompare(String(b.code), "fr", { numeric: true }));
+}
+
+export function notesScreen() {
+  const r = state.releve;
+  const box = el("ul", { class: "cards notes-list" });
+  const draw = () => {
+    const list = filteredModules(r);
+    while (box.firstChild) box.removeChild(box.firstChild);
+    if (!list.length) box.appendChild(el("li", {}, el("p", { class: "card info", text: "Aucune matière ne correspond." })));
+    for (const m of list) box.appendChild(moduleRow(m));
+  };
+  draw();
+  const opts = [["all", "Tout"], ["res", "Ressources"], ["sae", "SAÉ"], ...(r.ues || []).map((u) => [u.code, u.code])];
   return el(
-    "section",
-    { class: "block" },
-    el("h2", { text: "Ressources et SAÉ" }),
+    "main",
+    { class: "screen" },
+    el("h1", { class: "page-title", text: "Notes" }),
+    el("input", {
+      class: "search", type: "search", placeholder: "Rechercher une matière, un DS…", "aria-label": "Rechercher", value: notesView.q, enterkeyhint: "search",
+      on: { input: (ev) => { notesView.q = ev.target.value; draw(); } },
+    }),
+    (r.modules || []).length ? simulatorButton((r.ues || []).some((u) => u.code === notesView.filter) ? notesView.filter : null) : null,
     el(
-      "ul",
-      { class: "rows" },
-      list.map((m) => {
-        const graded = m.evals.filter((e) => e.note && isReal(e.note.value));
-        const hasNew = m.evals.some((e) => state.fresh.has(e.key));
-        const avg = moduleAverage(m);
-        return rowButton(
-          () => actions.go({ type: "module", code: m.code }),
-          el(
-            "span",
-            { class: "row-main" + (hasNew ? " is-new" : "") },
-            el("span", { class: "code", text: m.code + (m.sae ? " · SAÉ" : "") }),
-            el("span", { class: "row-title", text: m.titre }),
-            el("span", { class: "meta", text: `${graded.length} note${graded.length > 1 ? "s" : ""} sur ${m.evals.length}` }),
-          ),
-          avg == null ? el("span", { class: "pill g-none", text: "—" }) : el("span", { class: "pill soft g-" + grade(avg), text: fmt(avg) }),
-        );
-      }),
+      "div",
+      { class: "chips scroll", role: "tablist", "aria-label": "Filtrer" },
+      opts.map(([k, label]) =>
+        el("button", { class: "chip sim-chip", type: "button", role: "tab", "data-k": k, "aria-selected": String(notesView.filter === k), text: label, on: { click: () => { notesView.filter = k; actions.rerender(); } } }),
+      ),
     ),
+    el(
+      "label",
+      { class: "sort" },
+      el("span", { text: "Tri :" }),
+      el("select", { on: { change: (ev) => { notesView.sort = ev.target.value; draw(); } } }, SORTS.map(([k, label]) => el("option", { value: k, selected: notesView.sort === k, text: label }))),
+    ),
+    box,
   );
 }
 
@@ -216,8 +295,10 @@ export function moduleAverage(m) {
 function statusBar() {
   const parts = [];
   if (state.busy) parts.push(el("span", { class: "spin", "aria-hidden": "true" }), el("span", { text: "Actualisation…" }));
-  else if (state.offline) parts.push(el("span", { text: `${state.error || "Hors ligne"}. Notes du ${timeAgo(state.fetchedAt)}.` }));
-  else if (state.fetchedAt) parts.push(el("span", { text: "À jour, " + timeAgo(state.fetchedAt) }));
+  else if (state.offline) {
+    const why = state.netDown ? theme().vocab.offline : state.error || "Hors ligne";
+    parts.push(el("span", { text: `${why}. Notes du ${timeAgo(state.fetchedAt)}.` }));
+  } else if (state.fetchedAt) parts.push(el("span", { text: "À jour, " + timeAgo(state.fetchedAt) }));
   return el(
     "div",
     { class: "status" + (state.offline ? " is-off" : ""), role: "status", "aria-live": "polite" },
@@ -237,22 +318,6 @@ function semesterPicker(r) {
       { on: { change: (ev) => actions.refresh(ev.target.value) } },
       r.semestres.map((s) => el("option", { value: s.id, selected: r.semestre && s.id === r.semestre.id, text: s.titre + (s.annee ? " (" + s.annee + ")" : "") })),
     ),
-  );
-}
-
-export function notesScreen() {
-  const r = state.releve;
-  return el(
-    "main",
-    { class: "screen" },
-    statusBar(),
-    actions.extraTop ? actions.extraTop() : null,
-    hero(r),
-    semesterPicker(r),
-    (r.modules || []).length ? simulatorButton() : null,
-    latest(r),
-    uesBlock(r),
-    modulesBlock(r),
   );
 }
 
@@ -387,7 +452,7 @@ export function absencesScreen() {
   return el(
     "main",
     { class: "screen" },
-    el("h1", { class: "page-title", text: "Absences" }),
+    backBar("Absences"),
     el(
       "dl",
       { class: "abs-stats" },

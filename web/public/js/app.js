@@ -1,14 +1,15 @@
-// ScoDoc Prime — site installable. Connexion, notes (module, UE, simulateur, absences), réglages.
+// Blagnion — site installable. Connexion, notes (module, UE, simulateur, absences), réglages.
 import { ApiError, logout, sealedPost, session } from "./api.js";
 import { el, mount } from "./dom.js";
-import { absencesScreen, moduleScreen, notesScreen, ueScreen } from "./notes.js";
+import { mailsScreen } from "./mails.js";
+import { absencesScreen, homeScreen, moduleScreen, notesScreen, ueScreen } from "./notes.js";
 import { simulatorScreen } from "./simulator.js";
 import { actions, isReal, registry, setRender, state } from "./state.js";
+import { registerPlusEntry, registerTab, tabBar, tabs } from "./tabs.js";
 import * as vault from "./vault.js";
 
 const root = document.getElementById("app");
 const MAX_DIST = 30;
-const extraTabs = registry.tabs;
 const extraSettings = registry.settings;
 
 // ---------------------------------------------------------------------------
@@ -46,6 +47,7 @@ async function accept(releve) {
   state.fetchedAt = Date.now();
   state.fresh = fresh;
   state.offline = false;
+  state.netDown = false;
   await vault.saveReleve(releve);
   await vault.saveSeen(now);
   if (actions.onReleve) actions.onReleve(releve);
@@ -75,6 +77,7 @@ async function refresh(sem, opts = {}) {
     }
     state.error = e.message;
     state.offline = true;
+    state.netDown = !(e instanceof ApiError) || e.status === 0;
   } finally {
     state.busy = false;
     state.distLoading = false;
@@ -104,6 +107,7 @@ async function loadDist() {
 
 function showLogin(message) {
   state.releve = state.releve || null;
+  const screens = (actions.theme ? actions.theme() : null)?.screens || { loginTitle: "Blagnion", loginSubtitle: "Ton companion de l'IUT de Blagnac" };
   const err = el("p", { class: "form-error", role: "alert", "aria-live": "polite", text: message || "" });
   const user = el("input", {
     id: "user", name: "username", type: "text", autocomplete: "username", autocapitalize: "none", spellcheck: "false",
@@ -143,7 +147,7 @@ function showLogin(message) {
             }
             await accept(res.releve);
             state.error = null;
-            state.tab = "notes";
+            state.tab = "accueil";
             state.stack = [];
             distTried = false;
             render();
@@ -174,8 +178,8 @@ function showLogin(message) {
     el(
       "main",
       { class: "screen login-screen" },
-      el("div", { class: "brand" }, el("span", { class: "brand-mark", "aria-hidden": "true" }), el("h1", { text: "ScoDoc Prime" })),
-      el("p", { class: "lede", text: "Tes notes de l'IUT de Blagnac, avec les mêmes identifiants que sur ScoDoc étudiant." }),
+      el("div", { class: "brand" }, el("span", { class: "brand-mark", "aria-hidden": "true" }), el("h1", { text: screens.loginTitle })),
+      el("p", { class: "lede", text: screens.loginSubtitle + ". Connecte-toi avec tes identifiants de l'université (les mêmes que sur ScoDoc)." }),
       form,
       el(
         "details",
@@ -222,7 +226,12 @@ function settingsScreen() {
   return el(
     "main",
     { class: "screen" },
-    el("h1", { class: "page-title", text: "Réglages" }),
+    el(
+      "header",
+      { class: "detail-head" },
+      el("button", { class: "back", type: "button", "aria-label": "Retour", text: "‹ Retour", on: { click: () => back() } }),
+      el("h1", { class: "page-title", text: "Paramètres" }),
+    ),
     extraSettings.map((fn) => fn()),
     el(
       "section",
@@ -254,18 +263,46 @@ function settingsScreen() {
 // Navigation : onglets + pile de vues (bouton retour et geste retour d'iOS)
 // ---------------------------------------------------------------------------
 
-function tabs() {
-  return [
-    { id: "notes", label: "Notes", screen: notesScreen },
-    { id: "absences", label: "Absences", screen: absencesScreen },
-    ...extraTabs,
-    { id: "settings", label: "Réglages", screen: settingsScreen },
-  ];
+registerTab({ id: "accueil", screen: homeScreen });
+registerTab({ id: "notes", screen: notesScreen });
+registerTab({ id: "edt", screen: () => placeholder("EDT", "Ton emploi du temps arrive ici très bientôt.") });
+registerTab({ id: "mails", screen: mailsScreen });
+registerPlusEntry({ id: "absences", label: "Absences", icon: "warning", open: () => go({ type: "absences" }) });
+registerPlusEntry({ id: "iris", label: "Iris", icon: "create", href: "https://iris.univ-tlse2.fr" });
+registerPlusEntry({ id: "news", label: "Nouveautés", icon: "bell", open: () => go({ type: "news" }) });
+registerPlusEntry({ id: "settings", label: "Paramètres", icon: "settings", open: () => go({ type: "settings" }) });
+
+function placeholder(title, text) {
+  return el("main", { class: "screen" }, el("h1", { class: "page-title", text: title }), el("p", { class: "card info", text }));
+}
+
+/** Nouveautés : les notes tombées depuis la dernière visite (fil complet à l'étape des notifications). */
+function newsScreen() {
+  const r = state.releve;
+  const t = actions.theme ? actions.theme() : null;
+  const items = [];
+  for (const m of r.modules || []) for (const e of m.evals) if (state.fresh.has(e.key)) items.push({ m, e });
+  return el(
+    "main",
+    { class: "screen" },
+    el(
+      "header",
+      { class: "detail-head" },
+      el("button", { class: "back", type: "button", "aria-label": "Retour", text: "‹ Retour", on: { click: () => back() } }),
+      el("h1", { class: "page-title", text: "Nouveautés" }),
+    ),
+    items.length
+      ? el("ul", { class: "rows" }, items.map(({ m, e }) => el("li", { class: "row" }, el("span", { class: "row-main" }, el("span", { class: "code", text: m.code }), el("span", { class: "row-title", text: e.desc })), el("span", { class: "pill", text: String(e.note.value) }))))
+      : el("p", { class: "card info", text: t ? t.vocab.emptyNews : "Aucune nouvelle note pour l'instant." }),
+  );
 }
 
 const VIEWS = registry.views;
 VIEWS.module = (v) => moduleScreen(v.code);
 VIEWS.ue = (v) => ueScreen(v.code);
+VIEWS.absences = () => absencesScreen();
+VIEWS.settings = () => settingsScreen();
+VIEWS.news = () => newsScreen();
 VIEWS.simulateur = (v) => simulatorScreen(v);
 
 function go(view) {
@@ -299,27 +336,6 @@ function setTab(id) {
   window.scrollTo(0, 0);
 }
 
-function tabBar() {
-  return el(
-    "nav",
-    { class: "tabs", "aria-label": "Sections" },
-    tabs().map((t) =>
-      el(
-        "button",
-        {
-          type: "button",
-          class: "tab",
-          "data-tab": t.id,
-          "aria-current": state.tab === t.id && !state.stack.length ? "page" : null,
-          on: { click: () => setTab(t.id) },
-        },
-        el("span", { text: t.label }),
-        t.badge && t.badge() ? el("span", { class: "badge", text: String(t.badge()) }) : null,
-      ),
-    ),
-  );
-}
-
 function render() {
   if (!state.releve) return;
   const top = state.stack[state.stack.length - 1];
@@ -329,7 +345,7 @@ function render() {
     const t = tabs().find((x) => x.id === state.tab) || tabs()[0];
     screen = t.screen();
   }
-  mount(root, screen, tabBar());
+  mount(root, screen, tabBar(setTab));
 }
 
 setRender(render);
@@ -367,6 +383,11 @@ async function boot() {
     await session();
   } catch (e) {
     if (!cached) mount(root, el("main", { class: "screen" }, el("p", { class: "form-error", role: "alert", text: e.message })));
+    else {
+      state.netDown = !(e instanceof ApiError) || e.status === 0;
+      state.error = e.message;
+      render();
+    }
     return;
   }
   if (actions.onBoot) actions.onBoot();

@@ -192,6 +192,7 @@ async function main() {
     await (await import("./api.test.mjs")).default(ctx);
     await (await import("./notify.test.mjs")).default(ctx);
     if (!process.env.SKIP_E2E) await (await import("./e2e.test.mjs")).default(ctx);
+    if (!process.env.SKIP_E2E) await (await import("./ui/layout.mjs")).default(ctx);
     await ctx.rateLimitTests(); // en dernier : bloque l'IP et l'identifiant de test pendant 10 min
   } finally {
     if (proc) {
