@@ -47,6 +47,11 @@ export default async function (ctx) {
     );
   }
   ok((await c.req("GET", "/api/session")).headers.get("cache-control") === "no-store", "réponses /api jamais mises en cache");
+
+  // Emploi du temps et Crous : seulement avec une session, et seulement les chemins de l'appli.
+  const nobody = new Client();
+  ok((await nobody.req("GET", "/api/crous")).status === 401 && (await nobody.req("GET", "/api/edt/api/rooms/all/?dept=INFO")).status === 401, "EDT et Crous : 401 sans session");
+  ok((await c.req("GET", "/api/edt/admin/")).status === 404 && (await c.req("GET", "/api/edt/api/rooms/all/?dept=INFO&url=x")).status === 404, "EDT : chemin ou paramètre hors liste -> 404");
   const html = (await c.req("GET", "/")).text;
   ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html) && !/\son[a-z]+=/i.test(html) && !/style=/i.test(html), "index.html : aucun script, style ou gestionnaire en ligne");
   ok(!/https?:\/\//.test(html.replace(/http:\/\/www\.w3\.org[^"]*/g, "")), "index.html : aucune ressource externe");

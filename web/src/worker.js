@@ -7,6 +7,7 @@
 
 import FILES from "./assets.gen.js";
 import { checkSubscription, sendPush, vapidPublicKey } from "./push.js";
+import { crousMenu, edtFetch, edtTarget } from "./upstream.js";
 
 const COOKIE = "__Host-sid";
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
@@ -361,6 +362,17 @@ async function api(req, env, now) {
   }
 
   if (p.startsWith("/api/push/")) return pushRoutes(req, env, now, url, p);
+
+  // Emploi du temps et menu du Crous : pages publiques relayées (le navigateur ne peut pas les lire lui-même),
+  // réservées aux sessions du site pour que la passerelle ne serve pas de relais ouvert.
+  if ((p.startsWith("/api/edt/") || p === "/api/crous") && m === "GET") {
+    if (!(await loadSession(env, req, now))) throw new HttpError(401, "Session expirée");
+    const deps = { fetch: (u, i) => fetch(u, i), cache: caches.default, now: Date.now };
+    if (p === "/api/crous") return json(await crousMenu(deps));
+    const target = edtTarget(p.slice("/api/edt/".length), url.search);
+    if (!target) throw new HttpError(404, "Introuvable");
+    return edtFetch(target, deps);
+  }
 
   throw new HttpError(404, "Introuvable");
 }
