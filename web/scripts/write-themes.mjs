@@ -1,7 +1,6 @@
 import fs from "node:fs";
 const themes = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-const out = `// Généré depuis app/src/main/java/fr/scodocprime/app/ui/Themes.kt et Style2.kt par web/scripts/extract-themes.py — ne pas modifier à la main.
-export const THEMES = ${JSON.stringify(themes, null, 1)};
+const out = `export const THEMES = ${JSON.stringify(themes, null, 1)};
 `;
 fs.writeFileSync(new URL("../public/js/themes-data.js", import.meta.url), out);
 console.log(themes.length + " thèmes");
