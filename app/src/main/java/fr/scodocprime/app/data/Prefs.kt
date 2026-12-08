@@ -56,6 +56,10 @@ class Prefs(context: Context) {
     var credsRejected: Boolean
         get() = sp.getBoolean("credsRejected", false)
         set(v) = sp.edit { putBoolean("credsRejected", v) }
+    /** La messagerie ne s'affiche qu'en se présentant comme un ordinateur sur ce téléphone (constaté par l'appli). */
+    var mailDesktopUa: Boolean
+        get() = sp.getBoolean("mailDesktopUa", false)
+        set(v) = sp.edit { putBoolean("mailDesktopUa", v) }
     var mailNotif: Boolean
         get() = sp.getBoolean("mailNotif", true)
         set(v) = sp.edit { putBoolean("mailNotif", v) }

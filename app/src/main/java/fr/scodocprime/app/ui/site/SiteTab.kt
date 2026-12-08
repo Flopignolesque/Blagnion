@@ -225,7 +225,25 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 if (state.startUrl == MAIL_URL && url != null && host(url) == host(MAIL_URL)) view.postDelayed({
                                     if (host(view.url) != host(MAIL_URL)) return@postDelayed
                                     view.evaluateJavascript(BLANK_JS) { r ->
-                                        if (r == "true") { state.blank = true; state.note("ÉCRAN BLANC détecté") }
+                                        when (r) {
+                                            "\"ok\"" -> if (state.desktop && !vm.prefs.mailDesktopUa) {
+                                                vm.prefs.mailDesktopUa = true
+                                                state.note("le mode ordinateur affiche la messagerie : gardé")
+                                            }
+                                            "\"blank\"" -> {
+                                                state.note("ÉCRAN BLANC détecté")
+                                                view.evaluateJavascript(LAYOUT_DUMP_JS) { d -> state.note("structure $d") }
+                                                if (!state.desktop) {
+                                                    // Essai automatique : le serveur envoie une autre version de la page à un ordinateur.
+                                                    state.note("essai automatique en mode ordinateur")
+                                                    setDesktop(state, view, true)
+                                                    view.loadUrl(state.startUrl)
+                                                } else {
+                                                    if (vm.prefs.mailDesktopUa) vm.prefs.mailDesktopUa = false
+                                                    state.blank = true
+                                                }
+                                            }
+                                        }
                                     }
                                 }, 8000)
                                 if (url == null || !url.startsWith("https://")) return
@@ -270,6 +288,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 }
                             }
                         }
+                        if (state.startUrl == MAIL_URL && vm.prefs.mailDesktopUa) setDesktop(state, this, true)
                         state.note("moteur web " + (androidx.webkit.WebViewCompat.getCurrentWebViewPackage(c)?.let { "${it.packageName} ${it.versionName}" } ?: "?") +
                             " · Android ${Build.VERSION.RELEASE} · ${settings.userAgentString}")
                         setDownloadListener { url, ua, disposition, mime, _ -> download(this, url, ua, disposition, mime, host(state.startUrl), trusted()) }
@@ -390,13 +409,8 @@ private fun DiagnosticPanel(state: SiteState) {
                     Toast.makeText(ctx, "Copié", Toast.LENGTH_SHORT).show()
                 }) { Text("Copier") }
                 TextButton(onClick = {
-                    state.desktop = !state.desktop
                     state.web?.let { w ->
-                        val ua = android.webkit.WebSettings.getDefaultUserAgent(ctx)
-                        w.settings.userAgentString = if (state.desktop)
-                            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                        else ua
-                        state.note(if (state.desktop) "MODE ORDINATEUR activé" else "mode mobile")
+                        setDesktop(state, w, !state.desktop)
                         w.loadUrl(state.startUrl)
                     }
                     state.showLog = false
@@ -412,10 +426,29 @@ private fun DiagnosticPanel(state: SiteState) {
     }
 }
 
-/** Messagerie chargée (beaucoup d'éléments, titre de boîte) mais rien au centre de l'écran. */
+/** « blank » : messagerie chargée (beaucoup d'éléments) mais rien au centre de l'écran ; « ok » : affichée ; sinon « loading ». */
 private const val BLANK_JS =
-    "(function(){var e=document.elementFromPoint(innerWidth/2,innerHeight/2);" +
-        "return document.getElementsByTagName('*').length>500&&(!e||e===document.documentElement||e===document.body)})()"
+    "(function(){if(document.getElementsByTagName('*').length<=500)return 'loading';" +
+        "var e=document.elementFromPoint(innerWidth/2,innerHeight/2);" +
+        "return (!e||e===document.documentElement||e===document.body)?'blank':'ok'})()"
+
+/** Enfants directs de <body> avec position, taille et visibilité : dit où est passée la messagerie. */
+private const val LAYOUT_DUMP_JS =
+    "(function(){var v=window.visualViewport;var o='scroll='+scrollX+','+scrollY+(v?' vv='+Math.round(v.width)+'x'+Math.round(v.height)+'@'+v.scale.toFixed(2)+' off='+Math.round(v.offsetLeft)+','+Math.round(v.offsetTop):'')" +
+        "+' screen='+screen.width+'x'+screen.height+' dpr='+devicePixelRatio;" +
+        "var c=document.body?document.body.children:[];for(var i=0;i<c.length&&i<12;i++){var e=c[i],r=e.getBoundingClientRect(),s=getComputedStyle(e);" +
+        "o+=' | '+e.tagName+'#'+e.id+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+s.display+'/'+s.visibility+'/'+s.position}" +
+        "return o})()"
+
+private const val DESKTOP_UA =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+/** Se présenter comme un ordinateur (le serveur adapte la page à l'appareil annoncé). */
+private fun setDesktop(state: SiteState, w: WebView, on: Boolean) {
+    state.desktop = on
+    w.settings.userAgentString = if (on) DESKTOP_UA else null
+    state.note(if (on) "MODE ORDINATEUR activé" else "mode mobile")
+}
 
 /** Ouvre le site dans un onglet Chrome intégré à l'appli (Custom Tab), à défaut dans le navigateur. */
 internal fun openInCustomTab(ctx: Context, url: String) {
