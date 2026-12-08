@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -151,10 +150,6 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                             else -> vm.refresh()
                         }
                     }) { Icon(Icons.Default.Refresh, "Actualiser") }
-                    if (vm.tab == Tab.Mail || vm.tab == Tab.Iris) IconButton(onClick = {
-                        val st = if (vm.tab == Tab.Mail) sites.get("mail", fr.scodocprime.app.ui.site.MAIL_URL) else sites.get("iris", fr.scodocprime.app.ui.site.IRIS_URL)
-                        st.showLog = !st.showLog
-                    }) { Icon(Icons.Default.Info, "Diagnostic") }
                     IconButton(onClick = { vm.open(Route.Settings) }) { Icon(Icons.Default.Settings, "Paramètres") }
                 },
             )

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,9 +50,12 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import fr.scodocprime.app.ui.MainViewModel
+import fr.scodocprime.app.work.Notifier
 
 const val MAIL_URL = "https://mail.univ-tlse2.fr/mail"
 const val IRIS_URL = "https://iris.univ-tlse2.fr/course/index.php?categoryid=560"
+/** Connexion Iris : passe par le CAS de l'ENT (sans formulaire si la session ENT est ouverte). */
+private const val IRIS_LOGIN_URL = "https://iris.univ-tlse2.fr/login/index.php"
 
 /** État d'un site intégré, gardé en vie quand on change d'onglet. */
 class SiteState(val startUrl: String) {
@@ -68,16 +70,11 @@ class SiteState(val startUrl: String) {
     /** Sélecteur de fichiers de la composition en cours (le WebChromeClient survit aux compositions). */
     var launchChooser: ((Intent) -> Unit)? = null
 
-    /** Journal de diagnostic (adresses sans paramètres : jamais de jeton ni d'identifiant). */
-    val log = mutableListOf<String>()
-    var showLog by mutableStateOf(false)
-    var desktop = false
-    /** Page chargée mais rien d'affiché (constaté sur certains téléphones avec la messagerie). */
+    /** Page chargée mais rien d'affiché : on propose l'onglet Chrome. */
     var blank by mutableStateOf(false)
-    fun note(msg: String) {
-        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.FRANCE).format(java.util.Date())
-        synchronized(log) { log += "$t $msg"; if (log.size > 60) log.removeAt(0) }
-    }
+    /** Iris : page à rouvrir une fois connecté, et connexion automatique déjà tentée. */
+    var pendingTarget: String? = null
+    var loginTried = false
 }
 
 /** Les sites intégrés (Mails, Iris), un état chacun. À garder avec `remember` au-dessus des onglets. */
@@ -89,11 +86,6 @@ class SiteWebViews {
         states.clear()
     }
 }
-
-/** host + chemin, sans requête ni ancre (les jetons SAML/CAS y passent). */
-internal fun short(u: String?): String = runCatching {
-    val x = Uri.parse(u); "${x.scheme}://${x.host}${x.path ?: ""}".take(120)
-}.getOrNull() ?: "?"
 
 private fun host(u: String?): String = runCatching { Uri.parse(u).host?.lowercase() }.getOrNull() ?: ""
 
@@ -190,7 +182,6 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 }
                                 val h = u.host?.lowercase() ?: return false
                                 if (request.isForMainFrame) SiteRules.httpsUpgrade(u.toString(), host(state.startUrl), trusted())?.let {
-                                    state.note("http → https ${short(it)}")
                                     view.loadUrl(it)
                                     return true
                                 }
@@ -204,51 +195,14 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                 state.askFill = null
                                 state.blank = false
-                                state.note("→ ${short(url)}")
-                            }
-
-                            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
-                                if (request.isForMainFrame) state.note("ERREUR ${error.errorCode} ${error.description} ${short(request.url.toString())}")
-                            }
-
-                            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, r: android.webkit.WebResourceResponse) {
-                                if (request.isForMainFrame || r.statusCode >= 500) state.note("HTTP ${r.statusCode} ${short(request.url.toString())}")
-                            }
-
-                            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
-                                state.note("MOTEUR WEB PLANTÉ (crash=${detail.didCrash()})")
-                                return false
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
                                 CookieManager.getInstance().flush()
-                                if (url != null) view.evaluateJavascript(PAGE_INFO_JS) { state.note("✓ ${short(url)} $it vue=${view.width}x${view.height}") }
-                                // La messagerie finit de se dessiner après « chargé » : second relevé 5 s plus tard.
-                                if (url != null) view.postDelayed({ view.evaluateJavascript(PAGE_INFO_JS) { state.note("+5s $it vue=${view.width}x${view.height}") } }, 5000)
-                                if (state.startUrl == MAIL_URL && url != null && host(url) == host(MAIL_URL)) view.postDelayed({
-                                    if (host(view.url) != host(MAIL_URL)) return@postDelayed
-                                    view.evaluateJavascript(BLANK_JS) { r ->
-                                        when (r) {
-                                            "\"ok\"" -> if (state.desktop && !vm.prefs.mailDesktopUa) {
-                                                vm.prefs.mailDesktopUa = true
-                                                state.note("le mode ordinateur affiche la messagerie : gardé")
-                                            }
-                                            "\"blank\"" -> {
-                                                state.note("ÉCRAN BLANC détecté")
-                                                view.evaluateJavascript(LAYOUT_DUMP_JS) { d -> state.note("structure $d") }
-                                                if (!state.desktop) {
-                                                    // Essai automatique : le serveur envoie une autre version de la page à un ordinateur.
-                                                    state.note("essai automatique en mode ordinateur")
-                                                    setDesktop(state, view, true)
-                                                    view.loadUrl(state.startUrl)
-                                                } else {
-                                                    if (vm.prefs.mailDesktopUa) vm.prefs.mailDesktopUa = false
-                                                    state.blank = true
-                                                }
-                                            }
-                                        }
-                                    }
+                                if (url != null && state.startUrl == MAIL_URL && host(url) == host(MAIL_URL)) view.postDelayed({
+                                    if (host(view.url) == host(MAIL_URL)) view.evaluateJavascript(BLANK_JS) { if (it == "\"blank\"") state.blank = true }
                                 }, 8000)
+                                if (url != null && state.startUrl == IRIS_URL && host(url) == host(IRIS_URL)) moodleAutoLogin(view, state)
                                 if (url == null || !url.startsWith("https://")) return
                                 val h = host(url)
                                 view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
@@ -270,13 +224,6 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 state.progress = newProgress
                             }
 
-                            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
-                                    state.note("JS ${m.message().take(160)} (${short(m.sourceId())}:${m.lineNumber()})")
-                                }
-                                return false
-                            }
-
                             override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                                 state.fileCallback?.onReceiveValue(null)
                                 state.fileCallback = cb
@@ -291,9 +238,6 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 }
                             }
                         }
-                        if (state.startUrl == MAIL_URL && vm.prefs.mailDesktopUa) setDesktop(state, this, true)
-                        state.note("moteur web " + (androidx.webkit.WebViewCompat.getCurrentWebViewPackage(c)?.let { "${it.packageName} ${it.versionName}" } ?: "?") +
-                            " · Android ${Build.VERSION.RELEASE} · ${settings.userAgentString}")
                         setDownloadListener { url, ua, disposition, mime, _ -> download(this, url, ua, disposition, mime, host(state.startUrl), trusted()) }
                         loadUrl(state.startUrl)
                     }.also { state.web = it }
@@ -302,8 +246,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (state.blank && !state.showLog) BlankFallback(state)
-            if (state.showLog) DiagnosticPanel(state)
+            if (state.blank) BlankFallback(state)
             if (state.progress in 1..99) {
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
@@ -328,8 +271,10 @@ private fun download(view: WebView, url: String, ua: String?, disposition: Strin
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         return
     }
-    Toast.makeText(ctx, "Téléchargement…", Toast.LENGTH_SHORT).show()
+    val id = (System.currentTimeMillis() and 0x3fffffff).toInt()
+    if (!Notifier.downloadProgress(ctx, id, null, 0, -1)) Toast.makeText(ctx, "Téléchargement…", Toast.LENGTH_SHORT).show()
     downloads.launch {
+        var name: String? = null
         val result = runCatching {
             var u = url
             repeat(6) {
@@ -350,22 +295,38 @@ private fun download(view: WebView, url: String, ua: String?, disposition: Strin
                     }
                     if (code != 200) error("erreur $code")
                     val type = c.contentType?.substringBefore(';') ?: mime ?: "application/octet-stream"
-                    val name = URLUtil.guessFileName(u, c.getHeaderField("Content-Disposition") ?: disposition, type)
+                    val fileName = URLUtil.guessFileName(u, c.getHeaderField("Content-Disposition") ?: disposition, type)
+                    name = fileName
+                    val total = c.contentLengthLong
                     val resolver = ctx.contentResolver
                     val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, name)
+                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                         put(MediaStore.Downloads.MIME_TYPE, type)
                         put(MediaStore.Downloads.IS_PENDING, 1)
                     }
                     val dest = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("stockage")
                     try {
-                        resolver.openOutputStream(dest)?.use { out -> c.inputStream.use { it.copyTo(out) } } ?: error("stockage")
+                        resolver.openOutputStream(dest)?.use { out ->
+                            c.inputStream.use { input ->
+                                val buf = ByteArray(64 * 1024)
+                                var done = 0L
+                                var shown = 0L
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    out.write(buf, 0, n)
+                                    done += n
+                                    val now = System.currentTimeMillis()
+                                    if (now - shown > 500) { shown = now; Notifier.downloadProgress(ctx, id, fileName, done, total) }
+                                }
+                            }
+                        } ?: error("stockage")
                     } catch (e: Exception) {
                         resolver.delete(dest, null, null)
                         throw e
                     }
                     resolver.update(dest, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-                    return@runCatching name
+                    return@runCatching Triple(fileName, dest, type)
                 } finally {
                     c.disconnect()
                 }
@@ -373,57 +334,13 @@ private fun download(view: WebView, url: String, ua: String?, disposition: Strin
             error("trop de redirections")
         }
         withContext(Dispatchers.Main) {
-            val msg = result.fold({ "Téléchargé dans Téléchargements : $it" }, { "Téléchargement impossible (${it.message})" })
-            Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
-        }
-    }
-}
-
-/** Titre, taille du texte visible et éléments de la page : distingue « vraiment vide » de « pas encore dessiné ». */
-private const val PAGE_INFO_JS =
-    "(function(){var b=document.body;return '« '+document.title.slice(0,40)+' » texte='+(b?b.innerText.length:-1)" +
-        "+' éléments='+document.getElementsByTagName('*').length+' taille='+innerWidth+'x'+innerHeight" +
-        "+' centre='+(function(e){return e?(e.tagName+'#'+e.id+'.'+String(e.className).slice(0,30)):'rien'})(document.elementFromPoint(innerWidth/2,innerHeight/2))" +
-        "+['z_shell','skin_outer','z_splash','z_curtain'].map(function(i){var e=document.getElementById(i);if(!e)return '';var r=e.getBoundingClientRect(),s=getComputedStyle(e);" +
-        "return ' '+i+'='+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+s.display+'/'+s.visibility+'/z'+s.zIndex+'/o'+s.opacity}).join('')" +
-        "+' body='+(document.body?Math.round(document.body.getBoundingClientRect().width)+'x'+Math.round(document.body.getBoundingClientRect().height):'-')})()"
-
-@Composable
-private fun DiagnosticPanel(state: SiteState) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val text = synchronized(state.log) { state.log.joinToString("\n") }.ifEmpty { "(rien encore)" }
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        tonalElevation = 6.dp,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Diagnostic", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { state.showLog = false }) { Text("Fermer") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = {
-                    openInCustomTab(ctx, state.startUrl)
-                }) { Text("Chrome") }
-                TextButton(onClick = {
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Diagnostic Blagnion", text))
-                    Toast.makeText(ctx, "Copié", Toast.LENGTH_SHORT).show()
-                }) { Text("Copier") }
-                TextButton(onClick = {
-                    state.web?.let { w ->
-                        setDesktop(state, w, !state.desktop)
-                        w.loadUrl(state.startUrl)
-                    }
-                    state.showLog = false
-                }) { Text(if (state.desktop) "Mode mobile" else "Mode ordi") }
-            }
-            Text(
-                text,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()),
+            result.fold(
+                { (n, uri, type) ->
+                    if (!Notifier.downloadDone(ctx, id, n, uri, type)) Toast.makeText(ctx, "Téléchargé dans Téléchargements : $n", Toast.LENGTH_LONG).show()
+                },
+                { e ->
+                    if (!Notifier.downloadFailed(ctx, id, name, e.message)) Toast.makeText(ctx, "Téléchargement impossible (${e.message})", Toast.LENGTH_LONG).show()
+                },
             )
         }
     }
@@ -434,24 +351,6 @@ private const val BLANK_JS =
     "(function(){if(document.getElementsByTagName('*').length<=500)return 'loading';" +
         "var e=document.elementFromPoint(innerWidth/2,innerHeight/2);" +
         "return (!e||e===document.documentElement||e===document.body)?'blank':'ok'})()"
-
-/** Enfants directs de <body> avec position, taille et visibilité : dit où est passée la messagerie. */
-private const val LAYOUT_DUMP_JS =
-    "(function(){var v=window.visualViewport;var o='scroll='+scrollX+','+scrollY+(v?' vv='+Math.round(v.width)+'x'+Math.round(v.height)+'@'+v.scale.toFixed(2)+' off='+Math.round(v.offsetLeft)+','+Math.round(v.offsetTop):'')" +
-        "+' screen='+screen.width+'x'+screen.height+' dpr='+devicePixelRatio;" +
-        "var c=document.body?document.body.children:[];for(var i=0;i<c.length&&i<12;i++){var e=c[i],r=e.getBoundingClientRect(),s=getComputedStyle(e);" +
-        "o+=' | '+e.tagName+'#'+e.id+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+s.display+'/'+s.visibility+'/'+s.position}" +
-        "return o})()"
-
-private const val DESKTOP_UA =
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-
-/** Se présenter comme un ordinateur (le serveur adapte la page à l'appareil annoncé). */
-private fun setDesktop(state: SiteState, w: WebView, on: Boolean) {
-    state.desktop = on
-    w.settings.userAgentString = if (on) DESKTOP_UA else null
-    state.note(if (on) "MODE ORDINATEUR activé" else "mode mobile")
-}
 
 /** Ouvre le site dans un onglet Chrome intégré à l'appli (Custom Tab), à défaut dans le navigateur. */
 internal fun openInCustomTab(ctx: Context, url: String) {
@@ -475,10 +374,34 @@ private fun BlankFallback(state: SiteState) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             androidx.compose.material3.Button(onClick = { openInCustomTab(ctx, state.startUrl) }) { Text("Ouvrir dans Chrome") }
-            Row {
-                TextButton(onClick = { state.blank = false; state.web?.reload() }) { Text("Réessayer") }
-                TextButton(onClick = { state.showLog = true }) { Text("Diagnostic") }
-            }
+            TextButton(onClick = { state.blank = false; state.web?.reload() }) { Text("Réessayer") }
         }
+    }
+}
+
+/** Iris montre la catégorie « connecté anonymement » : la page d'accueil Moodle porte alors la classe notloggedin. */
+private const val MOODLE_GUEST_JS =
+    "(function(){return document.body?document.body.classList.contains('notloggedin'):null})()"
+
+/** Iris : en invité, une connexion (CAS de l'ENT, rempli automatiquement) puis retour à la page demandée. */
+private fun moodleAutoLogin(view: WebView, state: SiteState) {
+    view.evaluateJavascript(MOODLE_GUEST_JS) { r ->
+        val url = view.url ?: return@evaluateJavascript
+        if (host(url) != host(IRIS_URL) || (r != "true" && r != "false")) return@evaluateJavascript
+        val loggedIn = r == "false"
+        when (val next = SiteRules.moodleNext(Uri.parse(url).path ?: "", loggedIn, state.pendingTarget, state.loginTried)) {
+            SiteRules.Moodle.Login -> {
+                state.loginTried = true
+                state.pendingTarget = url
+                view.loadUrl(IRIS_LOGIN_URL)
+            }
+            is SiteRules.Moodle.GoTo -> {
+                state.pendingTarget = null
+                if (url != next.url) view.loadUrl(next.url)
+            }
+            SiteRules.Moodle.Stay -> {}
+        }
+        // Connecté : nouvelle tentative autorisée à la prochaine expiration de session.
+        if (loggedIn) state.loginTried = false
     }
 }

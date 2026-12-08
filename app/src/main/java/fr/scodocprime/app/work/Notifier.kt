@@ -26,6 +26,7 @@ object Notifier {
     private const val ID_SUMMARY = 2
     private const val CHANNEL_MAIL = "mails"
     private const val ID_MAIL_SUMMARY = 3
+    private const val CHANNEL_DL = "downloads"
     const val EXTRA_OPEN_NEWS = "open_news"
     const val EXTRA_OPEN_MAIL = "open_mail"
 
@@ -39,6 +40,11 @@ object Notifier {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_MAIL, "Nouveaux mails", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Nouveaux mails dans ta boîte Partage"
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_DL, "Téléchargements", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Fichiers téléchargés depuis Iris ou les mails"
             }
         )
         nm.deleteNotificationChannel("paris") // ancien canal du mode en ligne (supprimé)
@@ -151,5 +157,53 @@ object Notifier {
             .setContentIntent(openApp(ctx, false))
             .build()
         NotificationManagerCompat.from(ctx).notify(ID_AUTH, notif)
+    }
+
+    // ---------------- Téléchargements (comme un navigateur) ----------------
+
+    /** @return false si les notifs sont refusées (l'appelant affiche alors un toast). */
+    @SuppressLint("MissingPermission")
+    fun downloadProgress(ctx: Context, id: Int, name: String?, done: Long, total: Long): Boolean {
+        if (!canPost(ctx)) return false
+        ensureChannels(ctx)
+        val pct = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else 0
+        NotificationManagerCompat.from(ctx).notify(id, NotificationCompat.Builder(ctx, CHANNEL_DL)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(name ?: "Téléchargement")
+            .setContentText(if (total > 0) "Téléchargement… $pct %" else "Téléchargement…")
+            .setProgress(100, pct, total <= 0)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build())
+        return true
+    }
+
+    /** Fichier prêt : appuyer sur la notif l'ouvre avec l'appli adaptée (lecteur PDF…). */
+    @SuppressLint("MissingPermission")
+    fun downloadDone(ctx: Context, id: Int, name: String, uri: android.net.Uri, mime: String): Boolean {
+        if (!canPost(ctx)) return false
+        val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        NotificationManagerCompat.from(ctx).notify(id, NotificationCompat.Builder(ctx, CHANNEL_DL)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(name)
+            .setContentText("Téléchargement terminé · appuie pour ouvrir")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build())
+        return true
+    }
+
+    @SuppressLint("MissingPermission")
+    fun downloadFailed(ctx: Context, id: Int, name: String?, reason: String?): Boolean {
+        if (!canPost(ctx)) return false
+        NotificationManagerCompat.from(ctx).notify(id, NotificationCompat.Builder(ctx, CHANNEL_DL)
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle(name ?: "Téléchargement")
+            .setContentText("Échec du téléchargement" + (reason?.let { " ($it)" } ?: ""))
+            .setAutoCancel(true)
+            .build())
+        return true
     }
 }

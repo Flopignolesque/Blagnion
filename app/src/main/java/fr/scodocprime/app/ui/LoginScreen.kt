@@ -117,6 +117,10 @@ fun WebLoginScreen(vm: MainViewModel) {
             AndroidView(
                 factory = { c ->
                     WebView(c).apply {
+                        // Même cause que l'écran blanc de Mails : sans MATCH_PARENT, la page aurait une hauteur nulle.
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.saveFormData = false

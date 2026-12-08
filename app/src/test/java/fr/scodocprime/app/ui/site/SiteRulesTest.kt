@@ -64,4 +64,20 @@ class SiteRulesTest {
         assertEquals(null, SiteRules.httpsUpgrade("https://mail.univ-tlse2.fr/mail", "mail.univ-tlse2.fr", emptySet()))
         assertEquals(null, SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr:8080/mail", "mail.univ-tlse2.fr", emptySet()))
     }
+
+    // Iris (Moodle) affiche la catégorie en « connecté anonymement » : on passe par la connexion puis on revient.
+    @Test fun moodleGuestPageTriggersOneLogin() {
+        assertEquals(SiteRules.Moodle.Login, SiteRules.moodleNext("/course/index.php", loggedIn = false, pending = null, tried = false))
+        assertEquals(SiteRules.Moodle.Stay, SiteRules.moodleNext("/course/index.php", loggedIn = false, pending = null, tried = true))
+    }
+
+    @Test fun moodleLoginPagesAreLeftAlone() {
+        assertEquals(SiteRules.Moodle.Stay, SiteRules.moodleNext("/login/index.php", loggedIn = false, pending = "x", tried = false))
+    }
+
+    @Test fun moodleReturnsToTargetOnceLoggedIn() {
+        val t = "https://iris.univ-tlse2.fr/course/index.php?categoryid=560"
+        assertEquals(SiteRules.Moodle.GoTo(t), SiteRules.moodleNext("/my/", loggedIn = true, pending = t, tried = true))
+        assertEquals(SiteRules.Moodle.Stay, SiteRules.moodleNext("/my/", loggedIn = true, pending = null, tried = true))
+    }
 }

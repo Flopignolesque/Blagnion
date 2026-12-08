@@ -36,4 +36,22 @@ object SiteRules {
         if (u.scheme?.lowercase() != "http" || u.port != -1 || !isInside(h, startHost, trusted)) return null
         return "https" + url.substring(url.indexOf(':'))
     }
+
+    /** Ce que fait l'onglet Iris (Moodle) après un chargement de page. */
+    sealed class Moodle {
+        data object Stay : Moodle()
+        data object Login : Moodle()
+        data class GoTo(val url: String) : Moodle()
+    }
+
+    /**
+     * Page en invité (« connecté anonymement ») : une seule tentative de connexion ;
+     * connecté avec une page en attente : on y retourne. Les pages /login/ sont laissées au CAS.
+     */
+    fun moodleNext(path: String, loggedIn: Boolean, pending: String?, tried: Boolean): Moodle = when {
+        path.startsWith("/login/") -> Moodle.Stay
+        loggedIn -> if (pending != null) Moodle.GoTo(pending) else Moodle.Stay
+        !tried -> Moodle.Login
+        else -> Moodle.Stay
+    }
 }
