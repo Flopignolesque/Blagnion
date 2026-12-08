@@ -109,13 +109,12 @@ nouveautés), détail module, réglages (se déconnecter, tout effacer). PWA : m
 
 ## Chaîne d'outils, CI, déploiement (exig. 8)
 - Zéro dépendance npm à l'exécution. `wrangler` reste en devDependency figée, avec lockfile.
-- Nouveau workflow `.github/workflows/web.yml` (et mise à jour de `build.yml`) : toutes les actions figées par SHA de commit,
-  `permissions` minimales par job, déploiement uniquement depuis la branche dédiée puis `main`.
+- Job `site` du workflow `.github/workflows/build.yml` : toutes les actions figées par SHA de commit,
+  `permissions` minimales par job, déploiement uniquement depuis la branche par défaut.
 - Jeton Cloudflare de déploiement **nouveau et minimal** : Workers Scripts:Edit + D1:Edit sur le compte, rien d'autre ;
   c'est toi qui le crées et le mets en secret GitHub (`CLOUDFLARE_API_TOKEN`) — je te donne la procédure, je ne le vois jamais.
 - Secrets Worker (`AUTH_ECDH_PRIV`, `K_seal`, `AUTH_MASTER_KEY_v1`, `K_notes`, `INTERNAL_KEY`, VAPID) : générés **dans la CI** au
   premier déploiement s'ils manquent (`wrangler secret put` depuis un script qui ne les affiche jamais), jamais dans le repo ni le chat.
-- Branche : `claude/beautiful-lovelace-m8q5sc`. URL du site donnée à la fin de chaque étape.
 
 ## Tests (exig. 10) — `npm test` lance tout en local (`wrangler dev` + faux CAS)
 - Faux CAS + faux ScoDoc (serveur Node local) qui imitent redirections, formulaire, cookies, relevé.

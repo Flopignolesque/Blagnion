@@ -8,5 +8,4 @@ captures/
 .kotlin/
 node_modules/
 signing/
-.superpowers/
 web/test/ui/shots/
