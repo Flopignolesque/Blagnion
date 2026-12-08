@@ -745,3 +745,140 @@ html.legend-neant :is(.card, .rows, .summary-card, .eval-card).crumbling { anima
   0% { background-position: 0 0; filter: none; } 40% { background-position: 160px 0; } 80% { background-position: 40px 0; filter: none; }
   85% { background-position: -80px 0; filter: brightness(0.75); } 91% { background-position: 0 0; filter: none; } 100% { background-position: 0 0; }
 }
+
+/* ---------- Emploi du temps (ui/edt) ----------
+   Fond opaque et police système, comme dans l'appli : l'EDT reste lisible quel que soit le thème. */
+
+.screen.edt {
+  position: relative; min-height: 100dvh; background: var(--paper);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --muted: #5F6977; --edt-acc: #3D5A80; --now: #C2410C; --on-edt-acc: #fff;
+}
+.mode-dark .screen.edt { --muted: #9AA4B1; --edt-acc: #8FB0DC; --now: #F59E6B; --on-edt-acc: #10161E; }
+.screen.edt .page-title { font-family: inherit; }
+.edt .meta { color: var(--muted); }
+.edt-top { margin-bottom: 4px; }
+.edt-title-row { display: flex; align-items: center; gap: 4px; }
+.edt-title {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; margin: 0; padding: 6px 0;
+  font: inherit; font-size: 1.15rem; font-weight: 700; color: var(--ink); background: transparent; border: 0; text-align: left;
+}
+button.edt-title { cursor: pointer; }
+.edt-title .caret { color: var(--muted); }
+.edt-today { padding: 6px 10px; }
+.edt-search-btn { font-size: 1.35rem; color: var(--ink); width: 40px; height: 40px; }
+.edt-week-row { display: flex; align-items: center; }
+.edt-week-row .icon-btn { font-size: 1.6rem; color: var(--ink); width: 44px; height: 44px; }
+.edt-week-label { flex: 1; text-align: center; font-weight: 600; }
+.edt-offline { margin: 2px 0 6px; }
+.edt-lister-btn { margin: 0 0 6px; }
+
+.edt-days { display: flex; gap: 4px; margin: 4px -4px 8px; touch-action: pan-y; }
+.edt-day {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 0;
+  border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+}
+.edt-day .d-name { font-size: 0.75rem; color: var(--muted); }
+.edt-day .d-num { font-size: 1.06rem; font-weight: 700; }
+.edt-day.is-today .d-num { color: var(--edt-acc); }
+.edt-day .d-dot { width: 5px; height: 5px; border-radius: 50%; }
+.edt-day .d-dot.on { background: var(--ink); }
+.edt-day[aria-selected="true"] { background: var(--edt-acc); }
+.edt-day[aria-selected="true"] > span { color: var(--on-edt-acc); }
+.edt-day[aria-selected="true"] .d-dot.on { background: var(--on-edt-acc); }
+
+.edt-body { touch-action: pan-y; min-height: 50vh; }
+.edt-body.slide-next { animation: edt-in-next 0.22s ease-out; }
+.edt-body.slide-prev { animation: edt-in-prev 0.22s ease-out; }
+.edt-body.fade-in { animation: edt-fade 0.2s ease-out; }
+@keyframes edt-in-next { from { transform: translateX(25%); opacity: 0; } }
+@keyframes edt-in-prev { from { transform: translateX(-25%); opacity: 0; } }
+@keyframes edt-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .edt-body.slide-next, .edt-body.slide-prev, .edt-body.fade-in { animation: none; } }
+
+.edt-dayview { display: flex; flex-direction: column; gap: 8px; padding-bottom: 24px; }
+.edt-day-title { font-size: 1.06rem; margin: 4px 0 0; }
+.edt-gap { margin: 0 0 0 58px; font-size: 0.8rem; color: var(--muted); }
+.edt-slot { display: flex; gap: 8px; align-items: stretch; }
+.edt-time { width: 50px; flex: none; padding-top: 10px; display: flex; flex-direction: column; font-size: 0.85rem; }
+.edt-time span { color: var(--muted); font-size: 0.8rem; }
+
+.edt-course {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--c-fg); background: var(--c-bg); border: 0; border-radius: 12px;
+  padding: 10px 10px 10px 16px; box-shadow: inset 5px 0 0 var(--c-acc);
+}
+.edt-course.is-past { opacity: 0.6; }
+.edt-course.is-now { outline: 2px solid var(--now); outline-offset: -2px; }
+.edt-course .c-head { font-weight: 700; font-size: 0.94rem; }
+.edt-course .c-abbr { color: var(--c-acc); font-weight: 700; }
+.edt-course .c-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 0.87rem; opacity: 0.85; }
+.edt-lister-day { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.edt-lister-day .edt-course { flex: none; }
+
+.edt-grid { margin: 0 -8px; }
+.g-head { display: grid; grid-template-columns: 30px repeat(var(--days), 1fr); font-size: 0.75rem; text-align: center; color: var(--muted); }
+.g-dayname.is-today { color: var(--edt-acc); font-weight: 700; }
+.g-body { display: grid; grid-template-columns: 30px repeat(var(--days), 1fr); height: var(--h); margin: 8px 0 16px; }
+.g-hours, .g-col { position: relative; }
+.g-hour { position: absolute; top: calc(var(--y) - 6px); left: 0; font-size: 0.62rem; color: var(--muted); }
+.g-col.is-today { background: color-mix(in srgb, var(--edt-acc) 6%, transparent); }
+.edt-course.compact {
+  position: absolute; top: var(--top); height: var(--len); box-sizing: border-box;
+  left: calc(100% * var(--col) / var(--cols)); width: calc(100% / var(--cols));
+  padding: 3px 3px 3px 6px; gap: 0; border-radius: 8px; box-shadow: inset 3px 0 0 var(--c-acc);
+  border: 1px solid var(--paper); overflow: hidden;
+}
+.edt-course.compact span { font-size: 0.66rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.edt-course.compact .c-room { font-size: 0.6rem; }
+.g-now { position: absolute; top: var(--top); left: 0; right: 0; height: 2px; background: var(--now); pointer-events: none; }
+
+.edt-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 16px; text-align: center; }
+.edt-state p { margin: 0; }
+.edt-skel { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; }
+.edt-skel-row { height: 72px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 7%, transparent); animation: edt-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes edt-pulse { to { opacity: 0.5; } }
+
+.edt-menu { margin-top: 8px; padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); display: flex; flex-direction: column; gap: 6px; }
+.edt-menu p { margin: 0; }
+.edt-meal-sec { font-weight: 600; font-size: 0.9rem; margin-top: 4px !important; }
+.edt-meal-items { margin: 0; padding-left: 18px; font-size: 0.9rem; }
+.edt-menu .btn.ghost { align-self: flex-start; padding: 6px 0; }
+
+.edt-link {
+  border: 0; background: transparent; padding: 0; font: inherit; color: var(--edt-acc);
+  text-decoration: underline; cursor: pointer;
+}
+.edt-sheet-wrap {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center;
+  background: rgb(0 0 0 / 0.4); animation: edt-fade 0.15s ease-out;
+}
+.edt-sheet {
+  width: min(560px, 100%); max-height: 85dvh; overflow: auto; box-sizing: border-box;
+  background: var(--paper); color: var(--ink); border-radius: 20px 20px 0 0;
+  padding: 8px 20px calc(env(safe-area-inset-bottom) + 24px); animation: edt-up 0.2s ease-out;
+}
+@keyframes edt-up { from { transform: translateY(40%); } }
+.sheet-grip { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 10px; }
+.edt-sheet p { margin: 2px 0; }
+.sheet-title { margin: 2px 0; font-size: 1.25rem; }
+.sheet-line { display: flex; padding-top: 10px; }
+.sheet-label { width: 84px; flex: none; color: var(--muted); }
+.sheet-val { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.sheet-close { display: block; margin: 16px 0 0 auto; }
+
+.edt-level { font-size: 0.82rem; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+.edt-level-row { display: flex; align-items: center; gap: 8px; }
+.edt-level-row .edt-level { margin: 0; }
+.edt-choice {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;
+  font: inherit; text-align: left; color: var(--ink); background: var(--surface);
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer;
+}
+.edt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.edt-kinds { margin: 12px 0; }
+.edt-kinds .seg-btn { flex: 1; }
+.edt-results { margin-top: 8px; }
+.edt-set-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.edt-set-row .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.edt-toggle { padding: 6px 0; }

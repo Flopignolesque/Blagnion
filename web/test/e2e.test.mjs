@@ -154,6 +154,105 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     // Le mode en ligne n'existe plus sur le site.
     ok((await page.locator("[data-tab=online]").count()) === 0, "pas d'onglet « En ligne »");
 
+    // Emploi du temps : flopEDT et le Crous sont simulés au niveau du navigateur (le relais du Worker a ses
+    // propres tests). La même semaine de cours est servie pour la semaine affichée, rien pour les autres.
+    {
+      const L = await import("../public/js/edt/logic.js");
+      const FX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures/edt");
+      const fs = await import("node:fs");
+      const read = (f) => fs.readFileSync(path.join(FX, f), "utf8");
+      const shown = L.displayWeekFor(L.localDate(new Date()));
+      const sc = JSON.parse(read("sc-RT-2026-48.json"));
+      for (const r of sc) if (r.course.module && r.course.module.abbrev === "R101") r.course.module.name = '<img src=x onerror="window.__xss=1">Réseaux';
+      const files = { "api/groups/structural/tree/": "tree-RT.json", "api/fetch/constraints/": "constraints-RT.json", "api/user/tutor/": "tutors-RT.json", "api/rooms/all/": "rooms-RT.json" };
+      const edtHits = [];
+      await page.route("**/api/edt/**", (route) => {
+        const u = new URL(route.request().url());
+        const p = u.pathname.slice("/api/edt/".length);
+        edtHits.push(p + u.search);
+        const json = (body) => route.fulfill({ status: 200, contentType: "application/json", body });
+        if (p === "") return route.fulfill({ status: 200, contentType: "text/plain", body: read("home.html") });
+        if (p === "api/groups/transversal/") return json("[]");
+        if (p === "api/fetch/scheduledcourses/") return json(u.searchParams.get("week") === String(shown.week) ? JSON.stringify(sc) : "[]");
+        if (files[p]) return json(read(files[p]));
+        return route.fulfill({ status: 404, body: "{}" });
+      });
+      const menu = ["m", "tu", "w", "th", "f", "sa", "su"].map((d) => ({
+        date: L.dateOf(shown, d),
+        meals: [{ title: "Déjeuner", sections: [{ title: "Plat du jour", items: ["Lasagnes"] }, { title: "Entrées", items: ["Carottes râpées"] }], subjectToChange: true }],
+      }));
+      await page.route("**/api/crous", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(menu) }));
+
+      await page.click("[data-tab=edt]");
+      await page.waitForSelector(".edt-choice[data-k=RT]");
+      ok(/Ton département/.test(await page.textContent("main")), "EDT : choix du département");
+      await page.click(".edt-choice[data-k=RT]");
+      await page.click(".edt-choice[data-k=BUT1]");
+      await page.click('.sim-chip[data-k="1G1"]');
+      await page.click('.sim-chip[data-k="1A"]');
+      await page.waitForSelector(".edt-course");
+      ok(/BUT1 · 1A/.test(await page.textContent(".edt-title")), "EDT : groupe choisi affiché en titre");
+      ok((await page.textContent(".edt-week-label")) === L.formatWeekLabel(shown), "EDT : semaine affichée");
+      ok((await page.locator(".edt-day").count()) >= 5, "EDT : bandeau des jours");
+      // Un jour avec cours, puis la fiche du premier
+      const busy = page.locator(".edt-day:has(.d-dot.on)").first();
+      await busy.click();
+      await page.waitForSelector(".edt-dayview .edt-course");
+      ok((await page.locator(".edt-menu").count()) === 1 && /Lasagnes/.test(await page.textContent(".edt-menu")), "EDT : menu du Resto U' sous les cours");
+      ok(!/Carottes/.test(await page.textContent(".edt-menu")), "EDT : entrées et desserts repliés");
+      await page.click(".edt-menu .btn.ghost");
+      ok(/Carottes/.test(await page.textContent(".edt-menu")), "EDT : entrées et desserts dépliés");
+      await page.locator(".edt-dayview .edt-course").first().click();
+      await page.waitForSelector(".edt-sheet");
+      const sheet = await page.textContent(".edt-sheet");
+      ok(/Prof/.test(sheet) && /Salle/.test(sheet) && /Groupes/.test(sheet), "EDT : fiche cours (prof, salle, groupes)");
+      if (SHOTS) {
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: path.join(SHOTS, "edt-fiche.png") });
+      }
+      await page.click(".sheet-close");
+      ok((await page.locator(".edt-sheet").count()) === 0, "EDT : fiche refermée");
+      ok((await page.evaluate(() => window.__xss)) === undefined && (await page.locator("img").count()) === 0, "EDT : un nom de module piégé reste du texte");
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "edt-jour.png"), fullPage: true });
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "EDT : pas de défilement horizontal");
+      // Semaine suivante (vide), puis retour
+      await page.click(".edt-week-row [data-k=next]");
+      await page.waitForSelector("text=Pas de cours cette semaine");
+      ok((await page.textContent(".edt-week-label")) === L.formatWeekLabel(L.addWeeks(shown, 1)), "EDT : semaine suivante");
+      await page.click(".edt-today");
+      await page.waitForSelector(".edt-course");
+      const nx = L.addWeeks(shown, 1);
+      ok(edtHits.some((h) => h.includes(`week=${nx.week}&year=${nx.year}`)), "EDT : la semaine suivante est demandée au relais");
+      // Fiche d'un cours -> emploi du temps de la salle
+      await page.locator(".edt-course").first().click();
+      await page.locator(".edt-sheet .sheet-line:has-text('Salle') .edt-link").first().click();
+      await page.waitForSelector(".edt-title:has-text('Salle')");
+      ok((await page.locator(".edt-lister-btn").count()) === 1, "EDT : emploi du temps d'une salle, avec « Lister les prochains cours »");
+      await page.click(".back");
+      await page.waitForSelector(".edt-title");
+      // Semaine compacte (réglage), puis retour au mode jour
+      await page.click("[data-tab=plus]");
+      await page.click(".plus-entry[data-k=settings]");
+      await page.locator(".edt-toggle:has-text('Semaine compacte') input").check();
+      await page.click("[data-tab=edt]");
+      await page.waitForSelector(".edt-grid .edt-course.compact");
+      ok((await page.locator(".edt-days").count()) === 0, "EDT : semaine compacte (grille 5 jours)");
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "edt-semaine.png"), fullPage: true });
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "EDT semaine : pas de défilement horizontal");
+      await page.click("[data-tab=plus]");
+      await page.click(".plus-entry[data-k=settings]");
+      await page.locator(".edt-toggle:has-text('Semaine compacte') input").uncheck();
+      // Recherche
+      await page.click("[data-tab=edt]");
+      await page.click(".edt-search-btn");
+      await page.waitForSelector(".edt-results .row");
+      await page.fill(".edt .search", "zzzz-introuvable");
+      ok(/Aucun résultat/.test(await page.textContent("main")), "EDT : recherche sans résultat");
+      await page.click(".back");
+      await page.unroute("**/api/edt/**");
+      await page.unroute("**/api/crous");
+    }
+
     // Thèmes : les 10 de l'appli, tous disponibles.
     await page.click("[data-tab=plus]");
     await page.click(".plus-entry[data-k=settings]");

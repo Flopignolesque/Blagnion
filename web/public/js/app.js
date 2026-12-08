@@ -401,4 +401,4 @@ async function boot() {
 }
 
 // Les modules optionnels (mode en ligne, thèmes) s'enregistrent avant le démarrage.
-Promise.allSettled([import("./notify.js"), import("./themes.js")]).finally(boot);
+Promise.allSettled([import("./notify.js"), import("./themes.js"), import("./edt/screens.js")]).finally(boot);
