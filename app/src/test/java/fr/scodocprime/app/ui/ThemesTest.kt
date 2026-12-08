@@ -9,7 +9,6 @@ class ThemesTest {
     @Test
     fun keptIdsExactly() {
         assertEquals(kept, Themes.all.map { it.id })
-        assertEquals(kept, IconAliases.ids)
     }
 
     @Test
@@ -17,11 +16,5 @@ class ThemesTest {
         for (id in listOf("terminal", "hentai", "bleu", "hologramme", null)) {
             assertEquals("auto", Themes.byId(id).id)
         }
-    }
-
-    @Test
-    fun iconAliasForRemovedTheme() {
-        assertEquals("auto", IconAliases.aliasFor("feet"))
-        assertEquals("cosmos", IconAliases.aliasFor("cosmos"))
     }
 }

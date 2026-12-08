@@ -156,8 +156,6 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Icône de l'appli assortie au thème : changée quand on quitte l'appli (évite une fermeture en pleine utilisation).
-        runCatching { fr.scodocprime.app.ui.IconAliases.apply(this, vm.activeTheme) }
         if (!authInProgress && !isChangingConfigurations) stoppedAt = SystemClock.elapsedRealtime()
     }
 
