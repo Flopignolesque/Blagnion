@@ -128,7 +128,7 @@ function transport(env, endpoint) {
 export async function sendPush(env, sub, msg, subject, now = Date.now()) {
   if (!checkSubscription({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } })) return "gone";
   const payload = JSON.stringify({
-    title: String(msg.title || "ScoDoc Prime").slice(0, 80),
+    title: String(msg.title || "Blagnion").slice(0, 80),
     body: String(msg.body || "").slice(0, 180),
     url: /^\/[a-z0-9/#-]*$/i.test(msg.url || "") ? msg.url : "/",
     tag: String(msg.tag || "sp").slice(0, 32),

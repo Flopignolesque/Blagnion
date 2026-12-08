@@ -23,9 +23,22 @@ Il y a aussi un widget iPhone pour l'appli Scriptable, dans [`ios/`](ios/README.
 
 Chaque push recompile l'APK avec GitHub Actions. Les nouvelles versions s'installent par-dessus l'ancienne, sans perdre tes données.
 
+### Sur iPhone (ou n'importe quel navigateur) : le site
+
+La même appli existe en site installable, avec la même DA, les mêmes thèmes, l'emploi du temps, les mails et les notifications :
+<https://scodocprime-web.florian-taesch-wolffer-gaming.workers.dev>
+
+1. Ouvre le lien dans **Safari**.
+2. Bouton **Partager** → **Sur l'écran d'accueil** → **Ajouter**.
+3. Ouvre Blagnion depuis l'icône et connecte-toi avec tes identifiants de l'ENT.
+4. Pour les notifications : Plus → Paramètres → Notifications → **Activer** (iOS 16.4 minimum, seulement depuis l'icône de l'écran d'accueil).
+
+Contrairement à l'appli Android, le site passe par notre serveur (des Workers Cloudflare) pour parler à l'université : le détail,
+ce qui est stocké et les risques restants sont dans [`docs/web/SECURITE.md`](docs/web/SECURITE.md).
+
 ## Sécurité
 
-- **Pas de serveur intermédiaire** : l'appli parle directement aux services de l'université (CAS, ScoDoc, Iris, messagerie). Tes identifiants et tes notes ne partent nulle part ailleurs.
+- **Pas de serveur intermédiaire (appli Android)** : l'appli parle directement aux services de l'université (CAS, ScoDoc, Iris, messagerie). Tes identifiants et tes notes ne partent nulle part ailleurs.
 - **Mot de passe chiffré** : stocké en AES-GCM avec une clé du Keystore Android. La clé reste dans le matériel du téléphone et ne peut pas en être extraite.
 - **Pas de sauvegarde cloud** : la sauvegarde Android est désactivée, rien ne part chez Google.
 - **HTTPS obligatoire** : le trafic non chiffré et le contenu mixte sont refusés.

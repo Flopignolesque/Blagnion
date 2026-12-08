@@ -1,4 +1,4 @@
-# ScoDoc Prime Web — sécurité
+# Blagnion (site web) — sécurité
 
 ## Chemin du mot de passe
 1. Navigateur : `{identifiant, mot de passe, horodatage, nonce}` chiffré par ECDH P-256 (clé éphémère) → HKDF-SHA256 → AES-256-GCM,
@@ -13,18 +13,40 @@
 ## Ce qui est stocké côté serveur
 - `web_sessions` : empreinte SHA-256 du cookie, id public, jeton CSRF. Aucune donnée de la fac.
 - Base auth : nonces (4 min), compteurs de tentatives indexés par HMAC de l'IP / de l'identifiant, nombre d'échecs par tranche de 10 min.
-- `push_subs` (base paris) : adresse du service de push de l'appareil (Apple/Google/Mozilla/Microsoft uniquement) + ses clés publiques. Aucune note.
+- `push_subs` (base `scodocprime` du site) : adresse du service de push de l'appareil (Apple/Google/Mozilla/Microsoft uniquement) + ses clés publiques,
+  et les réglages des notifications : fréquence (15, 30 ou 60 min), heures calmes, décalage horaire de l'appareil, thème équipé
+  (pour le titre). Valeurs vérifiées par liste blanche (`web/src/notifs.js`), sinon 400. Aucune note.
 - Le site n'a plus de mode en ligne (ni paris, ni boutique) : aucune route du jeu n'est joignable depuis le site, et le Worker web n'a plus de liaison vers le serveur des paris.
 - Thèmes : 100 % locaux (IndexedDB chiffré), rien n'est envoyé au serveur. Pas de thèmes de la boutique ni de thèmes 18+ sur le site.
 
 ## Option « notifications site fermé » (désactivée par défaut)
 - Activée : table `notify` de la base auth = identifiants chiffrés en enveloppe. Une clé aléatoire par appareil (DEK, AES-256-GCM) chiffre
   `{identifiant, mot de passe}` (AAD = id public de l'appareil) ; la DEK est chiffrée par la clé maîtresse `AUTH_MASTER_KEY_V<n>` (secret Worker).
-- Notes déjà vues : seulement des HMAC (`AUTH_NOTES_KEY`), jamais une note. La notification dit « Nouvelle note en R3.01 », sans la valeur.
+- Notes déjà vues : seulement des HMAC (`AUTH_NOTES_KEY`), jamais une note. La notification dit « Nouvelle note · R3.01 »
+  (ou le titre du thème, « Kyaaa~ nouvelle nowote en R3.01 ✨ »…), jamais la valeur : le serveur ne la connaît pas.
+- Vérification par le cron (toutes les 5 min) seulement quand l'intervalle choisi est écoulé, et jamais pendant les heures calmes :
+  une note tombée la nuit est annoncée à la première vérification après la fin des heures calmes.
 - Effacement : bouton « Effacer mes identifiants du serveur », « Couper » les notifications, déconnexion,
   mot de passe changé (détecté au prochain essai), ou 14 jours sans vérification réussie.
 - Rotation de la clé maîtresse : poser `AUTH_MASTER_KEY_V2` puis `AUTH_MASTER_KEY_VERSION=2` (secrets du Worker auth) ; le cron horaire
   rechiffre les DEK ; quand `SELECT COUNT(*) FROM notify WHERE kv = 1` vaut 0, supprimer `AUTH_MASTER_KEY_V1`.
+
+## Emploi du temps et menu du Crous (relais public)
+- Le navigateur ne peut pas lire flopEDT ni la page du Crous (autre origine, pas de CORS) : le Worker web les relaie
+  (`GET /api/edt/…`, `GET /api/crous`), seulement pour une session ouverte (sinon 401).
+- Liste blanche stricte (`web/src/upstream.js`) : les seuls chemins de flopEDT utilisés par l'appli, les seuls paramètres
+  `dept`, `week`, `year`, `work_copy` (lettres, chiffres, `-`, `_`) ; tout le reste (admin, `..`, autre hôte) : 404.
+  Hôtes fixes (`flopedt.iut-blagnac.fr`, `www.crous-toulouse.fr`), redirection suivie seulement sur le même hôte.
+- Aucune donnée personnelle : pas de cookie ni d'identifiant envoyés, réponses publiques gardées 10 min (EDT) / 1 h (menu) dans le cache Cloudflare.
+- Côté site : affichage 100 % `textContent` (test : un nom de module piégé reste du texte). Le groupe choisi, les réglages et
+  une copie hors ligne des dernières semaines sont dans le coffre chiffré de l'appareil (IndexedDB), effacés par « Tout effacer ».
+  Le mail des profs renvoyé par flopEDT n'est jamais gardé.
+
+## Verrou de l'appli (Face ID, désactivé par défaut)
+- WebAuthn avec l'authentificateur intégré de l'appareil (Face ID, Touch ID ou code), `userVerification: "required"` ;
+  le déverrouillage exige le bit « personne vérifiée » de la réponse. Seul l'identifiant de la clé est gardé (coffre local) ; rien ne part au serveur.
+- C'est un écran de confidentialité local (quelqu'un qui prend le téléphone déverrouillé ne voit pas tes notes), pas une
+  protection contre quelqu'un qui contrôle déjà le navigateur. Redemandé après 0, 1 ou 5 min en arrière-plan, et à chaque réouverture.
 
 ## Limites de tentatives
 - Par IP : 30 essais / 10 min, bloquée après 5 échecs / 10 min. Par identifiant : 10 essais et 5 échecs / 10 min. Par session : 30 / h.
@@ -48,7 +70,9 @@ Puis GitHub → Settings → Secrets → Actions → remplacer `CLOUDFLARE_API_T
 ## Tests (`cd web && npm test`)
 Faux CAS + faux ScoDoc locaux, mot de passe canari : absent de toutes les réponses, de tous les logs, de tous les fichiers D1 (SQLite + WAL),
 d'IndexedDB ; rejeu, horodatage, AAD, CSRF (sans jeton, mauvais jeton, Origin étranger, cross-site, text/plain), liste blanche
-(redirection piégée, HTTP, formulaire piégé), limites, XSS via le relevé dans Chromium, CSP sans violation, règles statiques.
+(redirection piégée, HTTP, formulaire piégé), limites, XSS via le relevé dans Chromium, CSP sans violation, règles statiques,
+relais EDT/Crous (liste blanche, 401 sans session), réglages des notifications (valeurs hors liste refusées, heures calmes),
+verrou Face ID (authentificateur WebAuthn virtuel : activation, réouverture, échec, succès).
 
 ## Risques restants (honnêtes)
 - Le site est servi par nous : un compte Cloudflare ou GitHub compromis pourrait servir un JavaScript qui lit le mot de passe à la saisie.

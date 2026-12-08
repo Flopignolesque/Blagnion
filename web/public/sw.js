@@ -1,9 +1,9 @@
 // Service worker : met en cache UNIQUEMENT les fichiers du site, jamais les réponses /api (notes, sessions).
-const VERSION = "sp-v7";
+const VERSION = "sp-v8";
 const SHELL = [
   "/", "/index.html", "/css/app.css", "/manifest.webmanifest", "/fonts/bricolage.woff2",
   "/js/app.js", "/js/api.js", "/js/dom.js", "/js/envelope.js", "/js/vault.js", "/js/state.js", "/js/notes.js",
-  "/js/notify.js", "/js/themes.js", "/js/edt/logic.js", "/js/edt/screens.js", "/js/news.js",
+  "/js/notify.js", "/js/themes.js", "/js/edt/logic.js", "/js/edt/screens.js", "/js/news.js", "/js/lock.js",
   "/js/themes-data.js",
   "/icons/icon-192.png", "/icons/apple-touch-icon.png",
 ];
@@ -48,7 +48,7 @@ self.addEventListener("push", (ev) => {
   }
   const url = typeof d.url === "string" && /^\/[a-z0-9/#-]*$/i.test(d.url) ? d.url : "/";
   ev.waitUntil(
-    self.registration.showNotification(String(d.title || "ScoDoc Prime").slice(0, 80), {
+    self.registration.showNotification(String(d.title || "Blagnion").slice(0, 80), {
       body: String(d.body || "").slice(0, 180),
       tag: String(d.tag || "sp").slice(0, 32),
       icon: "/icons/icon-192.png",

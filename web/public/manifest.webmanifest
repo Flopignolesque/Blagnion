@@ -1,7 +1,7 @@
 {
-  "name": "ScoDoc Prime",
-  "short_name": "ScoDoc Prime",
-  "description": "Tes notes de l'IUT de Blagnac",
+  "name": "Blagnion",
+  "short_name": "Blagnion",
+  "description": "Notes, emploi du temps et mails de l'IUT de Blagnac",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",

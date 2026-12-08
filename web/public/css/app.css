@@ -897,3 +897,16 @@ button.edt-title { cursor: pointer; }
 .news-row.is-unread .news-dot { background: var(--accent); }
 .news-row.is-unread .row-title { font-weight: 600; }
 .news-mod { font-size: 0.78rem; font-weight: 600; color: var(--accent); }
+
+/* ---------- Verrou (Face ID) ---------- */
+.lock {
+  position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 24px; background: var(--paper); color: var(--ink); text-align: center;
+}
+.lock .boot-mark { margin: 0; }
+.lock-text { margin: 0; color: var(--ink-2); }
+.lock .form-error { max-width: 30ch; }
+.lock-delay { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lock-delay .field-label { margin: 0; }
+.lock-delay .seg { align-self: flex-start; }
+.lock-toggle .row-main { display: flex; flex-direction: column; }
