@@ -270,7 +270,7 @@ function headerSim(r) {
     const tc = (s.t / 120) % 1;
     const n = colors.length;
     const cx = 78;
-    const cy = h * s.cyF;
+    const cy = s.ay ?? h * 0.4;
     const minRx = 104;
     const maxRx = Math.max(minRx, w * 0.66);
     const step = n > 1 ? Math.min(30, (maxRx - minRx) / (n - 1)) : 0;
@@ -305,7 +305,6 @@ function headerSim(r) {
     line(g, cx - flare, cy, cx + flare, cy, grad(g, cx - flare, 0, cx + flare, 0, [[0, rgba(BLUE, 0)], [0.25, rgba(BLUE, 0.35)], [0.5, "rgba(255,255,255,0.45)"], [0.75, rgba(BLUE, 0.35)], [1, rgba(BLUE, 0)]]), 1, 1);
     pts.forEach(([x, y, d], i) => d >= 0 && uePlanet(g, i, x, y, d, [cx, cy], coronaR));
   };
-  s.cyF = 0.4;
   return s;
 }
 
@@ -313,5 +312,5 @@ const background = simCanvas(cosmosSim);
 
 export const cosmos = {
   mount: (container, env) => background.mount(container, env),
-  headerBackdrop: (container, env, r) => simCanvas(() => headerSim(r), { local: true }).mount(container, env),
+  headerBackdrop: (container, env, r, anchor) => simCanvas(() => Object.assign(headerSim(r), { ay: anchor && anchor.y }), { local: true }).mount(container, env),
 };

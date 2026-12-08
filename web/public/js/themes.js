@@ -1,7 +1,7 @@
 // Thèmes : les mêmes que l'appli (ui/Themes.kt), tous disponibles pour tout le monde (ui/ThemesScreen.kt).
 // Le choix (thème + mode Système / Clair / Sombre) reste sur l'appareil, chiffré dans IndexedDB.
 
-import { mountDeco } from "./deco/index.js";
+import { mountDeco, mountOverlay } from "./deco/index.js";
 import { cardRipple } from "./deco/legend.js";
 import { el } from "./dom.js";
 import { actions, registry } from "./state.js";
@@ -47,7 +47,13 @@ function setDeco(id) {
     host = el("div", { id: "deco", "aria-hidden": "true" });
     document.body.prepend(host);
   }
-  deco = { id, unmount: mountDeco(id, host) };
+  let over = document.getElementById("deco-over");
+  if (!over) {
+    over = el("div", { id: "deco-over", "aria-hidden": "true" });
+    document.body.append(over);
+  }
+  const off = [mountDeco(id, host), mountOverlay(id, over)];
+  deco = { id, unmount: () => off.forEach((f) => f()) };
 }
 
 /** Applique un thème : variables CSS sur <html> (CSSOM, compatible CSP) + classes de mode, décor et police. */

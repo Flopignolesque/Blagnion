@@ -99,11 +99,16 @@ function runFrames(mount, n = 3) {
   assert.equal(container.children.length, 0);
 }
 
-for (const id of ["aquarium", "cosmos"]) {
+for (const id of ["aquarium", "cosmos", "divin", "noiror"]) {
   test(`Légendaire ${id} : fond et en-tête dessinent sans erreur`, () => {
     const mod = decoOf(id);
     assert.ok(mod && typeof mod.headerBackdrop === "function", "module Légendaire enregistré");
     runFrames((c, env) => mod.mount(c, env));
     runFrames((c, env) => mod.headerBackdrop(c, env, { moyenne: 13.4 }));
+    if (mod.overlay) runFrames((c, env) => mod.overlay(c, env));
   });
 }
+
+test("Divin : calque de plumes par-dessus l'appli", () => {
+  assert.equal(typeof decoOf("divin").overlay, "function");
+});

@@ -490,7 +490,7 @@ function headerSim(r) {
   const small = Array.from({ length: 16 }, () => ({ x: rr(), off: rr(), spd: 0.08 + rr() * 0.12, rad: 1.5 + rr() * 4 }));
   const v = numVal(r && r.moyenne);
   const tint = Number.isNaN(v) ? AQUA : noteColor(v);
-  const s = { w: 0, h: 0, t: 0, jig: 0, cyF: 0.4 };
+  const s = { w: 0, h: 0, t: 0, jig: 0 };
   s.resize = (w, h) => Object.assign(s, { w, h });
   s.onTap = (x, y) => {
     if (x >= 0 && y >= 0 && x <= s.w && y <= s.h) s.jig = 1;
@@ -504,7 +504,7 @@ function headerSim(r) {
     if (w <= 0 || h <= 0) return;
     const rad = Math.min(88, h * 0.36);
     const cx = Math.min(88, w * 0.3);
-    const cy = h * s.cyF;
+    const cy = s.ay ?? h * 0.4;
     disc(g, cx, cy, rad * 1.6, radial(g, cx, cy, rad * 1.6, [[0, rgba(tint, 0.16)], [0.5, rgba(AQUA, 0.05)], [1, rgba(AQUA, 0)]]));
     // Petites bulles qui remontent
     small.forEach((b, i) => {
@@ -569,9 +569,8 @@ function headerSim(r) {
 }
 
 const background = simCanvas(aquaSim);
-const header = (r) => simCanvas(() => headerSim(r), { local: true });
 
 export const aquarium = {
   mount: (container, env) => background.mount(container, env),
-  headerBackdrop: (container, env, r) => header(r).mount(container, env),
+  headerBackdrop: (container, env, r, anchor) => simCanvas(() => Object.assign(headerSim(r), { ay: anchor && anchor.y }), { local: true }).mount(container, env),
 };

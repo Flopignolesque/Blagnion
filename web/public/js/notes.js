@@ -107,7 +107,15 @@ function hero(r) {
   );
   // Décor Légendaire derrière l'en-tête : monté une fois l'en-tête à l'écran (taille connue) ;
   // il s'arrête de lui-même quand l'en-tête est remplacé.
-  if (backdrop) requestAnimationFrame(() => section.isConnected && backdrop(section, window, r));
+  if (backdrop) {
+    requestAnimationFrame(() => {
+      if (!section.isConnected) return;
+      // Centre du gros chiffre, en coordonnées de l'en-tête : l'astre, la bulle ou l'auréole s'y placent.
+      const hb = section.getBoundingClientRect();
+      const nb = big.getBoundingClientRect();
+      backdrop(section, window, r, { x: nb.left + nb.width / 2 - hb.left, y: nb.top + nb.height / 2 - hb.top });
+    });
+  }
   return section;
 }
 

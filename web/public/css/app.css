@@ -659,3 +659,48 @@ html.legend-cosmos :is(.card, .rows, .summary-card, .eval-card)::after {
   background-size: 400px 100%; animation: moy-slide-c 7s linear infinite;
 }
 @keyframes moy-slide-c { to { background-position: 400px 0; } }
+#deco-over { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+
+/* Divin : halo doré qui respire autour des cartes + éclat qui passe ; en-tête qui lévite ; moyenne en or lumineux */
+html.legend-divin :is(.card, .rows, .summary-card, .eval-card) {
+  box-shadow: 0 0 0 1.2px rgba(232,199,102,0.4), 0 0 6px 2px rgba(255,217,112,0.14), 0 0 12px 4px rgba(255,217,112,0.08);
+  animation: dv-breath 4s ease-in-out infinite alternate;
+}
+html.legend-divin :is(.card, .rows, .summary-card, .eval-card)::after {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,223,122,0.3) 50%, transparent 60%) no-repeat;
+  background-size: 300% 100%; animation: dv-sheen 8s linear infinite;
+}
+@keyframes dv-breath { from { box-shadow: 0 0 0 1.2px rgba(232,199,102,0.3), 0 0 6px 2px rgba(255,217,112,0.1), 0 0 12px 4px rgba(255,217,112,0.06); } to { box-shadow: 0 0 0 1.2px rgba(232,199,102,0.42), 0 0 6px 2px rgba(255,217,112,0.15), 0 0 12px 4px rgba(255,217,112,0.09); } }
+@keyframes dv-sheen { 0% { background-position: 150% 0; } 22%, 100% { background-position: -50% 0; } }
+html.legend-divin .hero.legend > :not(.deco-canvas) { animation: dv-levitate 5.2s ease-in-out infinite; }
+@keyframes dv-levitate { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(4px); } 75% { transform: translateY(-4px); } }
+.avg-n.moy-divin {
+  background-image: linear-gradient(100deg, #8A6A10, #A8821A 40%, #E8C766 47%, #FFF6D5 50%, #E8C766 53%, #A8821A 60%, #8A6A10);
+  background-size: 600px 100%; background-repeat: no-repeat; background-color: #8A6A10; animation: moy-sweep 4.2s linear infinite;
+}
+@keyframes moy-sweep { from { background-position: -500px 0; } to { background-position: 900px 0; } }
+
+/* Noir & or : coins coupés, double filet doré, reflet en diagonale ; moyenne or métallique */
+html.legend-noiror :is(.card, .rows, .summary-card, .eval-card) {
+  border: 0; border-radius: 0;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+}
+html.legend-noiror :is(.card, .rows, .summary-card, .eval-card)::before {
+  content: ""; position: absolute; inset: 4px; z-index: 2;
+  border: 0.8px solid rgba(212,175,55,0.5); outline: 0.6px solid rgba(212,175,55,0.28); outline-offset: -3.3px;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+html.legend-noiror :is(.card, .rows, .summary-card, .eval-card)::after {
+  content: ""; position: absolute; inset: 0; z-index: 2;
+  background: linear-gradient(135deg, transparent 40%, rgba(245,230,179,0.08) 46%, rgba(255,248,220,0.18) 50%, rgba(245,230,179,0.08) 54%, transparent 60%) no-repeat;
+  background-size: 300% 300%; animation: no-sheen 7s linear infinite;
+}
+html.legend-noiror :is(.card, .rows):nth-child(2n)::after { animation-delay: -0.6s; }
+html.legend-noiror :is(.card, .rows):nth-child(3n)::after { animation-delay: -1.2s; }
+@keyframes no-sheen { 0% { background-position: 150% 150%; } 24%, 100% { background-position: -50% -50%; } }
+.avg-n.moy-noiror {
+  background-image: linear-gradient(105deg, #8A6A1E, #F5E6B3 14%, #D4AF37 25%, #FFF8DC 31%, #D4AF37 36%, #B8860B 50%, #D4AF37 64%, #FFF8DC 69%, #D4AF37 75%, #F5E6B3 86%, #8A6A1E);
+  background-size: 300px 100%; animation: moy-slide-n 3.6s linear infinite;
+}
+@keyframes moy-slide-n { to { background-position: 300px 0; } }
