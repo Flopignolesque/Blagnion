@@ -70,8 +70,31 @@ object Sim {
     private fun countingUes(r: Releve, code: String): List<String> =
         r.uesOf(code).filter { (it.second.coef ?: 0.0) > 0 }.map { it.first.code }
 
-    /** Évals normales pas encore notées qui comptent dans au moins une UE (pas les rattrapages). */
-    fun pending(r: Releve): List<Pending> = r.modules.flatMap { m ->
+    /** Ordre des matières : ressources (R1.01, R1.02… R1.10) puis SAÉ, codes comparés nombre par nombre. */
+    val moduleOrder: Comparator<Module> = compareBy<Module> { it.sae }.thenComparator { a, b -> naturalCompare(a.code, b.code) }
+
+    /** « R1.2 » < « R1.10 » : les nombres sont comparés comme des nombres, le reste sans casse. */
+    fun naturalCompare(a: String, b: String): Int {
+        val ta = Regex("\\d+|\\D+").findAll(a).map { it.value }.toList()
+        val tb = Regex("\\d+|\\D+").findAll(b).map { it.value }.toList()
+        for (i in 0 until minOf(ta.size, tb.size)) {
+            val x = ta[i]
+            val y = tb[i]
+            val c = if (x[0].isDigit() && y[0].isDigit()) {
+                compareValuesBy(x, y, { it.trimStart('0').length }, { it.trimStart('0') })
+            } else {
+                x.compareTo(y, ignoreCase = true)
+            }
+            if (c != 0) return c
+        }
+        return ta.size - tb.size
+    }
+
+    /**
+     * Évals normales pas encore notées qui comptent dans au moins une UE (pas les rattrapages),
+     * rangées par matière ([moduleOrder]), dans l'ordre du relevé pour une même matière.
+     */
+    fun pending(r: Releve): List<Pending> = r.modules.sortedWith(moduleOrder).flatMap { m ->
         val ues = countingUes(r, m.code)
         m.evaluations.filter { e ->
             e.type == Evaluation.NORMALE && !e.hasNote && coefOf(e) > 0 && ues.any { e.poidsIn(it) > 0 }

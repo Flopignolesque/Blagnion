@@ -99,4 +99,13 @@ class SimulationTest {
     @Test fun pendingSkipsResitsAndEvalsWithoutWeight() {
         assertEquals(listOf("R1.01|3"), Sim.pending(releve()).map { it.eval.key })
     }
+
+    @Test fun subjectsAreSortedResourcesThenSaes() {
+        fun m(code: String, sae: Boolean) = Module(null, code, code, emptyList(), sae)
+        val mods = listOf(m("SAÉ1.02", true), m("R1.10", false), m("R1.02", false), m("SAÉ1.01", true), m("R1.01", false), m("R1.2", false))
+        assertEquals(
+            listOf("R1.01", "R1.02", "R1.2", "R1.10", "SAÉ1.01", "SAÉ1.02"),
+            mods.sortedWith(Sim.moduleOrder).map { it.code },
+        )
+    }
 }

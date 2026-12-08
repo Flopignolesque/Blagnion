@@ -82,10 +82,8 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
     val pending = remember(r) { Sim.pending(r) }
     val weights = remember(r, notes) { Sim.weights(r, notes) }
 
-    // Évals restantes de la vue (toutes, ou celles qui comptent dans l'UE choisie), triées par poids.
-    val shown = pending
-        .filter { p -> f == null || (weights[p.eval.key]?.ues?.get(f) ?: 0.0) > 1e-9 }
-        .sortedByDescending { p -> weights[p.eval.key]?.let { w -> if (f != null) w.ues[f] ?: 0.0 else w.general } ?: 0.0 }
+    // Évals restantes de la vue (toutes, ou celles qui comptent dans l'UE choisie), par matière : R1.01, R1.02… puis SAÉ.
+    val shown = pending.filter { p -> f == null || (weights[p.eval.key]?.ues?.get(f) ?: 0.0) > 1e-9 }
 
     val title = f?.let { "Simulateur · $it" } ?: "Simulateur"
     DetailScaffold(vm, title, r.titreSemestre) { pad ->
@@ -116,7 +114,7 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
             item(key = "sim_obj") { Objectives(vm, r, notes, pending, sim, f) }
 
             item(key = "sim_rem_t") {
-                SectionTitle(if (shown.isEmpty()) "Évals restantes" else "Évals restantes · celles qui pèsent le plus d'abord")
+                SectionTitle(if (shown.isEmpty()) "Évals restantes" else "Évals restantes · par matière")
             }
             if (shown.isEmpty()) {
                 item(key = "sim_rem_none") {
