@@ -8,3 +8,4 @@ captures/
 .kotlin/
 node_modules/
 signing/
+.superpowers/
