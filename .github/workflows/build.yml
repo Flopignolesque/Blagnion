@@ -22,6 +22,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm test
+      - name: Thèmes du site à jour avec l'appli
+        run: |
+          python3 web/scripts/extract-themes.py > "$RUNNER_TEMP/themes.json"
+          node web/scripts/write-themes.mjs "$RUNNER_TEMP/themes.json"
+          git diff --exit-code web/public/js/themes-data.js
       - name: Secrets Cloudflare présents ?
         id: check
         env:

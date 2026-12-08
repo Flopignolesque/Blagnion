@@ -1,616 +1,453 @@
-// Généré depuis app/src/main/java/fr/scodocprime/app/ui/Themes.kt par web/scripts/extract-themes.py — ne pas modifier à la main.
-// Sans les thèmes de la boutique ni les thèmes 18+ (retirés du site).
+// Généré depuis app/src/main/java/fr/scodocprime/app/ui/Themes.kt et Style2.kt par web/scripts/extract-themes.py — ne pas modifier à la main.
 export const THEMES = [
  {
   "id": "auto",
-  "name": "Auto",
+  "name": "Normal",
   "emoji": "🎨",
-  "rarity": null,
-  "seed": 0,
+  "goofy": false,
+  "desc": "Le thème de base, aux couleurs de ton téléphone",
+  "force": null,
+  "colors": {
+   "light": null,
+   "dark": null,
+   "accent": {
+    "light": "#3355CC",
+    "dark": "#B4C5FF",
+    "lightTertiary": "#7A5279",
+    "darkTertiary": "#DEBCDF"
+   }
+  },
+  "titleFont": null,
+  "bodyFont": null,
+  "pill": "Default",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
+  ],
+  "card": "Rounded",
+  "deco": "None",
   "preview": [
    "#6750A4",
    "#7D5260"
-  ]
- },
- {
-  "id": "bleu",
-  "name": "Bleu",
-  "emoji": "🔵",
-  "rarity": null,
-  "seed": 1,
-  "preview": [
-   "#3355CC",
-   "#7A5279"
-  ]
- },
- {
-  "id": "violet",
-  "name": "Violet",
-  "emoji": "🟣",
-  "rarity": null,
-  "seed": 2,
-  "preview": [
-   "#6B4EBF",
-   "#984061"
-  ]
- },
- {
-  "id": "vert",
-  "name": "Vert",
-  "emoji": "🟢",
-  "rarity": null,
-  "seed": 3,
-  "preview": [
-   "#2E7D4F",
-   "#3B6470"
-  ]
- },
- {
-  "id": "orange",
-  "name": "Orange",
-  "emoji": "🟠",
-  "rarity": null,
-  "seed": 4,
-  "preview": [
-   "#B3541E",
-   "#6D5E0F"
-  ]
- },
- {
-  "id": "rose",
-  "name": "Rose",
-  "emoji": "🌸",
-  "rarity": null,
-  "seed": 5,
-  "preview": [
-   "#B0306A",
-   "#7C5635"
-  ]
- },
- {
-  "id": "copie",
-  "name": "Copie corrigée",
-  "emoji": "📝",
-  "rarity": "COMMUN",
-  "desc": "Ta copie double, corrigée au stylo rouge",
-  "shop": null,
-  "nsfw": false,
-  "force": "light",
-  "deco": "Paper",
-  "font": "PATRICK",
-  "goofy": false,
-  "light": {
-   "bg": "#FDFBF3",
-   "surface": "#FFFFFF",
-   "primary": "#D32F2F",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#1E4FD6",
-   "onSurface": "#1A2A6C",
-   "onVariant": "#5464A0",
-   "container": "#FFFFFF",
-   "outline": "#9FB3E6",
-   "primaryContainer": "#FFE5E5"
-  },
-  "dark": null,
-  "preview": [
-   "#FDFBF3",
-   "#D32F2F"
   ],
-  "moyenne": "Note finale",
-  "appTitle": "Copie double"
- },
- {
-  "id": "terminal",
-  "name": "Terminal hacker",
-  "emoji": "💻",
-  "rarity": "COMMUN",
-  "desc": "root@scodoc:~$ cat moyenne.txt",
-  "shop": null,
-  "nsfw": false,
-  "force": "dark",
-  "deco": "Matrix",
-  "font": "VT323",
-  "goofy": false,
-  "light": null,
-  "dark": {
-   "bg": "#000000",
-   "surface": "#050A05",
-   "primary": "#33FF66",
-   "onPrimary": "#000000",
-   "tertiary": "#00CC44",
-   "onSurface": "#33FF66",
-   "onVariant": "#1FAA44",
-   "container": "#0A140A",
-   "outline": "#1F7A3A"
+  "vocab": {
+   "appTitle": "Blagnion",
+   "tabs": [
+    "Accueil",
+    "Notes",
+    "Nouveautés",
+    "Absences"
+   ],
+   "edtTab": "EDT",
+   "moyenne": "Moyenne générale",
+   "rang": "Rang",
+   "newBadge": "NOUVEAU",
+   "emptyNews": "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.",
+   "offline": "Pas de connexion au serveur",
+   "comment": null,
+   "notifTitle": "Nouvelle note · {code}",
+   "notifText": "{desc} : {v}/20"
   },
-  "preview": [
-   "#000000",
-   "#33FF66"
-  ],
-  "moyenne": "> cat moyenne.txt",
-  "appTitle": "root@scodoc:~$"
- },
- {
-  "id": "journal",
-  "name": "Journal",
-  "emoji": "📰",
-  "rarity": "COMMUN",
-  "desc": "Tes notes font la une",
-  "shop": null,
-  "nsfw": false,
-  "force": "light",
-  "deco": "None",
-  "font": "OLD_STANDARD",
-  "goofy": false,
-  "light": {
-   "bg": "#F2EEE3",
-   "surface": "#FAF7EF",
-   "primary": "#111111",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#8B0000",
-   "onSurface": "#111111",
-   "onVariant": "#4A4A4A",
-   "container": "#FAF7EF",
-   "outline": "#111111",
-   "primaryContainer": "#E5DFD0"
+  "screens": {
+   "loginTitle": "Blagnion",
+   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "lockTitle": "Blagnion est verrouillé"
   },
-  "dark": null,
-  "preview": [
-   "#F2EEE3",
-   "#111111"
-  ],
-  "moyenne": "EXCLUSIF — Moyenne générale",
-  "appTitle": "Le Petit Scodocien"
- },
- {
-  "id": "sport",
-  "name": "Commentateur sportif",
-  "emoji": "📣",
-  "rarity": "COMMUN",
-  "desc": "ET C'EST UN 15 !!!",
-  "shop": null,
-  "nsfw": false,
-  "force": "dark",
-  "deco": "None",
-  "font": null,
-  "goofy": true,
-  "light": null,
-  "dark": {
-   "bg": "#0B1F0E",
-   "surface": "#12301A",
-   "primary": "#00E676",
-   "onPrimary": "#00210B",
-   "tertiary": "#FFEA00",
-   "onSurface": "#FFFFFF",
-   "onVariant": "#B9E8C4",
-   "container": "#173D21",
-   "outline": "#2E7D45"
-  },
-  "preview": [
-   "#0B1F0E",
-   "#FFEA00"
-  ],
-  "moyenne": "SCORE FINAL",
-  "appTitle": "LIGUE DES NOTES"
- },
- {
-  "id": "mamie",
-  "name": "Mamie",
-  "emoji": "👵",
-  "rarity": "COMMUN",
-  "desc": "Tu veux une part de gâteau ?",
-  "shop": null,
-  "nsfw": false,
-  "force": "light",
-  "deco": "Doily",
-  "font": "FontFamily",
-  "goofy": true,
-  "light": {
-   "bg": "#FFF6EA",
-   "surface": "#FFFDF7",
-   "primary": "#9C4F7A",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#6D8B4F",
-   "onSurface": "#4A3B33",
-   "onVariant": "#7D6A5E",
-   "container": "#FFF2F6",
-   "outline": "#D9B8C8",
-   "primaryContainer": "#FFE1EE"
-  },
-  "dark": null,
-  "preview": [
-   "#FFF6EA",
-   "#9C4F7A"
-  ],
-  "moyenne": "Ta moyenne, mon poussin",
-  "appTitle": "Chez Mamie"
- },
- {
-  "id": "synthwave",
-  "name": "Synthwave",
-  "emoji": "🌆",
-  "rarity": "RARE",
-  "desc": "Néons, soleil rayé et grille rétro",
-  "shop": null,
-  "nsfw": false,
-  "force": "dark",
-  "deco": "Synth",
-  "font": null,
-  "goofy": false,
-  "light": null,
-  "dark": {
-   "bg": "#14002B",
-   "surface": "#1E0040",
-   "primary": "#FF2BD6",
-   "onPrimary": "#14002B",
-   "tertiary": "#00E5FF",
-   "onSurface": "#F8E6FF",
-   "onVariant": "#B59CFF",
-   "container": "#240048",
-   "outline": "#FF2BD6",
-   "secondary": "#FFB86C"
-  },
-  "preview": [
-   "#14002B",
-   "#FF2BD6",
-   "#00E5FF"
-  ],
-  "moyenne": "MOYENNE // OUTRUN",
-  "appTitle": "SCODOC 2084"
- },
- {
-  "id": "noir",
-  "name": "Film noir",
-  "emoji": "🕵️",
-  "rarity": "RARE",
-  "desc": "Il pleuvait sur la ville…",
-  "shop": null,
-  "nsfw": false,
-  "force": "dark",
-  "deco": "Grain",
-  "font": "TYPEWRITER",
-  "goofy": false,
-  "light": null,
-  "dark": {
-   "bg": "#0D0D0D",
-   "surface": "#171717",
-   "primary": "#E8E8E8",
-   "onPrimary": "#0D0D0D",
-   "tertiary": "#8C8C8C",
-   "onSurface": "#EDEDED",
-   "onVariant": "#A8A8A8",
-   "container": "#1C1C1C",
-   "outline": "#5C5C5C"
-  },
-  "preview": [
-   "#0D0D0D",
-   "#E8E8E8"
-  ],
-  "moyenne": "Le verdict",
-  "appTitle": "Affaire n°20"
- },
- {
-  "id": "trader",
-  "name": "Trader",
-  "emoji": "📈",
-  "rarity": "RARE",
-  "desc": "Tes notes cotées en bourse",
-  "shop": null,
-  "nsfw": false,
-  "force": "dark",
-  "deco": "None",
-  "font": "FontFamily",
-  "goofy": true,
-  "light": null,
-  "dark": {
-   "bg": "#0B0E11",
-   "surface": "#151A21",
-   "primary": "#00C087",
-   "onPrimary": "#00140D",
-   "tertiary": "#F6465D",
-   "onSurface": "#EAECEF",
-   "onVariant": "#848E9C",
-   "container": "#1B2129",
-   "outline": "#2B3139",
-   "secondary": "#F0B90B"
-  },
-  "preview": [
-   "#0B0E11",
-   "#00C087",
-   "#F6465D"
-  ],
-  "moyenne": "Valeur du portefeuille",
-  "appTitle": "SCODOC EXCHANGE"
- },
- {
-  "id": "meteo",
-  "name": "Météo des notes",
-  "emoji": "🌦️",
-  "rarity": "RARE",
-  "desc": "Risque de rattrapage : 70 %",
-  "shop": null,
-  "nsfw": false,
-  "force": null,
-  "deco": "Clouds",
-  "font": null,
-  "goofy": true,
-  "light": {
-   "bg": "#DDEFFC",
-   "surface": "#FFFFFF",
-   "primary": "#1E88E5",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#FFB300",
-   "onSurface": "#0D2C4A",
-   "onVariant": "#4A6B8A",
-   "container": "#F2F8FE",
-   "outline": "#9CC4E8",
-   "primaryContainer": "#CFE6FB"
-  },
-  "dark": {
-   "bg": "#0A1A2B",
-   "surface": "#12263D",
-   "primary": "#64B5F6",
-   "onPrimary": "#002A4A",
-   "tertiary": "#FFCA28",
-   "onSurface": "#E3F2FD",
-   "onVariant": "#9FC3E6",
-   "container": "#173050",
-   "outline": "#2E5680"
-  },
-  "preview": [
-   "#64B5F6",
-   "#FFB300"
-  ],
-  "moyenne": "Température moyenne",
-  "appTitle": "Météo des notes"
- },
- {
-  "id": "linkedin",
-  "name": "LinkedIn-core",
-  "emoji": "💼",
-  "rarity": "RARE",
-  "desc": "Ravi d'annoncer mon 12/20 🙏",
-  "shop": null,
-  "nsfw": false,
-  "force": null,
-  "deco": "None",
-  "font": null,
-  "goofy": true,
-  "light": {
-   "bg": "#F3F2EF",
-   "surface": "#FFFFFF",
-   "primary": "#0A66C2",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#057642",
-   "onSurface": "#191919",
-   "onVariant": "#666666",
-   "container": "#FFFFFF",
-   "outline": "#D6D6D6",
-   "primaryContainer": "#DCEBFA"
-  },
-  "dark": {
-   "bg": "#000000",
-   "surface": "#1B1F23",
-   "primary": "#70B5F9",
-   "onPrimary": "#00213D",
-   "tertiary": "#6EC68A",
-   "onSurface": "#E9E9E9",
-   "onVariant": "#A8A8A8",
-   "container": "#1B1F23",
-   "outline": "#38434F"
-  },
-  "preview": [
-   "#0A66C2",
-   "#F3F2EF"
-  ],
-  "moyenne": "Ma moyenne (#OpenToWork)",
-  "appTitle": "ScoDoc Premium"
- },
- {
-  "id": "genz",
-  "name": "Gen Z",
-  "emoji": "💅",
-  "rarity": "RARE",
-  "desc": "no cap c'est fire 🔥",
-  "shop": null,
-  "nsfw": false,
-  "force": null,
-  "deco": "None",
-  "font": null,
-  "goofy": true,
-  "light": {
-   "bg": "#F6F1FF",
-   "surface": "#FFFFFF",
-   "primary": "#7B2FF7",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#00C2A8",
-   "onSurface": "#1E0B3D",
-   "onVariant": "#6A5A8A",
-   "container": "#FFFFFF",
-   "outline": "#D9C8FF",
-   "primaryContainer": "#EBDDFF"
-  },
-  "dark": {
-   "bg": "#120526",
-   "surface": "#1D0B3A",
-   "primary": "#C39BFF",
-   "onPrimary": "#2A0060",
-   "tertiary": "#4DF0D6",
-   "onSurface": "#F2EAFF",
-   "onVariant": "#B9A8DA",
-   "container": "#261249",
-   "outline": "#4B2F80"
-  },
-  "preview": [
-   "#7B2FF7",
-   "#00C2A8"
-  ],
-  "moyenne": "ta moyenne fr fr",
-  "appTitle": "scodoc (real)"
- },
- {
-  "id": "philo",
-  "name": "Philosophe",
-  "emoji": "🏛️",
-  "rarity": "EPIQUE",
-  "desc": "La note existe-t-elle sans le correcteur ?",
-  "shop": null,
-  "nsfw": false,
-  "force": "light",
-  "deco": "None",
-  "font": "FontFamily",
-  "goofy": true,
-  "light": {
-   "bg": "#F3EDE2",
-   "surface": "#FBF7EF",
-   "primary": "#5D4037",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#6A1B9A",
-   "onSurface": "#2E241F",
-   "onVariant": "#6D5D52",
-   "container": "#FBF7EF",
-   "outline": "#BCAA94",
-   "primaryContainer": "#EADFCF"
-  },
-  "dark": null,
-  "preview": [
-   "#F3EDE2",
-   "#5D4037"
-  ],
-  "moyenne": "La moyenne existe-t-elle ?",
-  "appTitle": "Critique de la note pure"
+  "transition": "Slide",
+  "moyAnim": "CountUp"
  },
  {
   "id": "kawaii",
   "name": "Kawaii",
   "emoji": "🎀",
-  "rarity": "EPIQUE",
-  "desc": "UwU senpai ✨",
-  "shop": null,
-  "nsfw": false,
-  "force": null,
-  "deco": "Kawaii",
-  "font": "FontFamily",
   "goofy": true,
-  "light": {
-   "bg": "#FFF5FB",
-   "surface": "#FFFFFF",
-   "primary": "#FF2E93",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#9B5DE5",
-   "onSurface": "#4A1030",
-   "onVariant": "#8A3A66",
-   "outline": "#F5BFDD"
+  "desc": "UwU senpai ✨",
+  "force": null,
+  "colors": {
+   "light": {
+    "bg": "#00000000",
+    "surface": "#FFF5FBB8",
+    "primary": "#FF2E93",
+    "onPrimary": "#FFFFFF",
+    "tertiary": "#00B7F0",
+    "secondary": "#9B5DE5",
+    "onSurface": "#4A1030",
+    "onVariant": "#8A3A66",
+    "container": "#FFE6F3D9",
+    "primaryContainer": "#FFD6EC",
+    "outline": "#8A3A66",
+    "paper": "#FFE0F0"
+   },
+   "dark": {
+    "bg": "#00000000",
+    "surface": "#34102AB8",
+    "primary": "#FF8CC6",
+    "onPrimary": "#3D0024",
+    "tertiary": "#7FE7FF",
+    "secondary": "#C9A3FF",
+    "onSurface": "#FFE3F2",
+    "onVariant": "#F5BFDD",
+    "container": "#3C1232D9",
+    "primaryContainer": "#6B1E4C",
+    "outline": "#F5BFDD",
+    "paper": "#2A0A20"
+   }
   },
-  "dark": {
-   "bg": "#2A0A20",
-   "surface": "#34102A",
-   "primary": "#FF8CC6",
-   "onPrimary": "#3D0024",
-   "tertiary": "#C9A3FF",
-   "onSurface": "#FFE3F2",
-   "onVariant": "#F5BFDD",
-   "outline": "#6B1E4C"
-  },
+  "titleFont": "cursive",
+  "bodyFont": "cursive",
+  "pill": "Emoji",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
+  ],
+  "card": "Pillow",
+  "deco": "Kawaii",
   "preview": [
    "#FF2E93",
    "#9B5DE5",
    "#00B7F0"
   ],
-  "moyenne": "Ta moyenne-chan ✨ (◕‿◕✿)",
-  "appTitle": "ScoDoc-chan UwU"
+  "vocab": {
+   "appTitle": "Blagnion-chan UwU",
+   "tabs": [
+    "Accueil~",
+    "Nowotes",
+    "Kyaa~",
+    "Absences (｡•́︿•̀｡)"
+   ],
+   "edtTab": "Mon planning",
+   "moyenne": "Ta moyenne-chan ✨ (◕‿◕✿)",
+   "rang": "Rang UwU",
+   "newBadge": "NYAA NEW ✨",
+   "emptyNews": "Pas encore de nowote senpai (・ω・)",
+   "offline": "Nyaa… pas de réseau (╥﹏╥)",
+   "comment": {
+    "none": "Nani?! Pas de moyenne (・_・;)",
+    "high": "SUGOI SENPAI!!! 💖💖💖",
+    "ok": "Ganbatte ne~ (ง •̀_•́)ง",
+    "low": "Nyaa… c'est la cata (╥﹏╥)"
+   },
+   "notifTitle": "Kyaaa~ nouvelle nowote en {code} ✨",
+   "notifText": "{desc} : {v}/20 UwU"
+  },
+  "screens": {
+   "loginTitle": "Blagnion-chan UwU",
+   "loginSubtitle": "Connecte-toi senpai~ (◕‿◕✿)",
+   "lockTitle": "C'est verrouillé… baka !"
+  },
+  "transition": "Slide",
+  "moyAnim": "CountUp"
  },
  {
   "id": "casino",
   "name": "Casino royal",
   "emoji": "🎰",
-  "rarity": "EPIQUE",
-  "desc": "Faites vos jeux",
-  "shop": null,
-  "nsfw": false,
-  "force": "dark",
-  "deco": "Casino",
-  "font": "FontFamily",
   "goofy": false,
-  "light": null,
-  "dark": {
-   "bg": "#0C3B22",
-   "surface": "#14110D",
-   "primary": "#FFC94A",
-   "onPrimary": "#2A1A00",
-   "tertiary": "#D32F2F",
-   "onSurface": "#FFF4D6",
-   "onVariant": "#E0C98A",
-   "container": "#1A1510",
-   "outline": "#C9A13B",
-   "secondary": "#D32F2F"
+  "desc": "Faites vos jeux",
+  "force": "dark",
+  "colors": {
+   "light": null,
+   "dark": {
+    "bg": "#0C3B22",
+    "surface": "#14110D",
+    "primary": "#FFC94A",
+    "onPrimary": "#2A1A00",
+    "tertiary": "#D32F2F",
+    "onSurface": "#FFF4D6",
+    "onVariant": "#E0C98A",
+    "container": "#1A1510F0",
+    "outline": "#C9A13B",
+    "secondary": "#D32F2F",
+    "primaryContainer": "#1A1510F0"
+   }
   },
+  "titleFont": "limelight",
+  "bodyFont": "serif",
+  "pill": "Chip",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
+  ],
+  "card": "Ticket",
+  "deco": "Casino",
   "preview": [
    "#0C3B22",
    "#FFC94A",
    "#D32F2F"
   ],
-  "moyenne": "Vos gains",
-  "appTitle": "CASINO ROYAL"
+  "vocab": {
+   "appTitle": "CASINO ROYAL",
+   "tabs": [
+    "Le Hall",
+    "Les Tables",
+    "Jackpots",
+    "Dettes"
+   ],
+   "edtTab": "Planning",
+   "moyenne": "Vos gains",
+   "rang": "Classement des high rollers",
+   "newBadge": "JACKPOT",
+   "emptyNews": "Aucun gain pour l'instant. La maison vous observe.",
+   "offline": "Le casino est fermé : pas de réseau",
+   "comment": {
+    "none": "Les jeux sont faits, rien ne va plus",
+    "high": "🎰 JACKPOT ! La maison perd.",
+    "ok": "🃏 Vous repartez avec votre mise.",
+    "low": "💸 La maison gagne toujours."
+   },
+   "notifTitle": "🎰 JACKPOT en {code} !",
+   "notifText": "{desc} : {v}/20 — faites vos jeux"
+  },
+  "screens": {
+   "loginTitle": "CASINO ROYAL",
+   "loginSubtitle": "Présentez votre carte de membre",
+   "lockTitle": "🔒 Coffre-fort verrouillé"
+  },
+  "transition": "Vertical",
+  "moyAnim": "Slot"
  },
  {
-  "id": "glitch",
-  "name": "Glitch",
-  "emoji": "👾",
-  "rarity": "EPIQUE",
-  "desc": "L'appli a l'air de bugger. Ou pas.",
-  "shop": null,
-  "nsfw": false,
+  "id": "noiror",
+  "name": "Noir & or",
+  "emoji": "🖤",
+  "goofy": false,
+  "desc": "Marbre noir, Art déco et poussière d'or qui suit ton doigt",
   "force": "dark",
-  "deco": "Glitch",
-  "font": "FontFamily",
-  "goofy": true,
-  "light": null,
-  "dark": {
-   "bg": "#07070B",
-   "surface": "#101018",
-   "primary": "#FF2BD6",
-   "onPrimary": "#07070B",
-   "tertiary": "#00F0FF",
-   "onSurface": "#F2F2F7",
-   "onVariant": "#9EA3B5",
-   "container": "#141420",
-   "outline": "#00F0FF",
-   "secondary": "#00F0FF"
+  "colors": {
+   "light": null,
+   "dark": {
+    "bg": "#0A0A0A",
+    "surface": "#121212E6",
+    "primary": "#D4AF37",
+    "onPrimary": "#1A1300",
+    "tertiary": "#F5E6B3",
+    "onSurface": "#F5F0E1",
+    "onVariant": "#BFAF7F",
+    "container": "#171717E6",
+    "outline": "#D4AF37",
+    "secondary": "#B8860B",
+    "primaryContainer": "#171717E6"
+   }
   },
-  "preview": [
-   "#07070B",
-   "#FF2BD6",
-   "#00F0FF"
+  "titleFont": "limelight",
+  "bodyFont": "serif",
+  "pill": "Gold",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
   ],
-  "moyenne": "M0YENNE_GÉNÉRALE.dat",
-  "appTitle": "ScoD̷oc P̸rime"
+  "card": "Ticket",
+  "deco": "Marble",
+  "preview": [
+   "#0A0A0A",
+   "#D4AF37"
+  ],
+  "vocab": {
+   "appTitle": "Blagnion Privé",
+   "tabs": [
+    "Salon",
+    "Collection",
+    "Courrier",
+    "Absences"
+   ],
+   "edtTab": "Agenda",
+   "moyenne": "Cote de la moyenne",
+   "rang": "Rang du cercle",
+   "newBadge": "EXCLUSIF",
+   "emptyNews": "Aucune correspondance, Monsieur ou Madame.",
+   "offline": "Le majordome n'a pas pu joindre le serveur",
+   "comment": {
+    "none": "Le dossier est en cours d'expertise.",
+    "high": "Une performance digne des grandes maisons.",
+    "ok": "Respectable. Le cercle approuve.",
+    "low": "Une petite baisse de valeur. Rien d'irréversible."
+   },
+   "notifTitle": "Nouvelle note · {code}",
+   "notifText": "{desc} : {v}/20"
+  },
+  "screens": {
+   "loginTitle": "Blagnion",
+   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "lockTitle": "Blagnion est verrouillé"
+  },
+  "transition": "Curtain",
+  "moyAnim": "CountUp"
+ },
+ {
+  "id": "aquarium",
+  "name": "Aquarium",
+  "emoji": "🐠",
+  "goofy": false,
+  "desc": "Des poissons qui fuient ton doigt · tape pour les nourrir",
+  "force": "dark",
+  "colors": {
+   "light": null,
+   "dark": {
+    "bg": "#012A4A",
+    "surface": "#013A63CC",
+    "primary": "#7FDBFF",
+    "onPrimary": "#00243D",
+    "tertiary": "#FF9F5A",
+    "onSurface": "#E8F8FF",
+    "onVariant": "#A6D8F0",
+    "container": "#01497CCC",
+    "outline": "#2A7FB0",
+    "secondary": "#FFD166",
+    "primaryContainer": "#01497CCC"
+   }
+  },
+  "titleFont": null,
+  "bodyFont": null,
+  "pill": "Bubble",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
+  ],
+  "card": "Pillow",
+  "deco": "Aquarium",
+  "preview": [
+   "#012A4A",
+   "#7FDBFF",
+   "#FF9F5A"
+  ],
+  "vocab": {
+   "appTitle": "Blagnion Aquarium",
+   "tabs": [
+    "Récif",
+    "Bancs",
+    "Bulles",
+    "Abysses"
+   ],
+   "edtTab": "Marées",
+   "moyenne": "Profondeur moyenne",
+   "rang": "Taille du poisson",
+   "newBadge": "BLOUP",
+   "emptyNews": "Rien ne mord pour l'instant 🎣",
+   "offline": "Le filtre de l'aquarium est débranché",
+   "comment": {
+    "none": "Bloup ?",
+    "high": "Gros poisson ! 🐋",
+    "ok": "Ça nage tranquillement 🐟",
+    "low": "On touche le fond… 🦀"
+   },
+   "notifTitle": "🫧 Une bulle remonte : {code}",
+   "notifText": "{desc} : {v}/20"
+  },
+  "screens": {
+   "loginTitle": "Blagnion",
+   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "lockTitle": "Blagnion est verrouillé"
+  },
+  "transition": "Bubble",
+  "moyAnim": "CountUp"
+ },
+ {
+  "id": "cosmos",
+  "name": "Cosmos",
+  "emoji": "🪐",
+  "goofy": false,
+  "desc": "Tes UE en orbite autour de ta moyenne · ton doigt courbe l'espace, un tap = supernova",
+  "force": "dark",
+  "colors": {
+   "light": null,
+   "dark": {
+    "bg": "#02030A",
+    "surface": "#0C1022CC",
+    "primary": "#9DB4FF",
+    "onPrimary": "#07103A",
+    "tertiary": "#FFB86B",
+    "onSurface": "#EEF1FF",
+    "onVariant": "#9AA3C7",
+    "container": "#131A36CC",
+    "outline": "#39426B",
+    "secondary": "#FF7EB6",
+    "primaryContainer": "#131A36CC"
+   }
+  },
+  "titleFont": "audiowide",
+  "bodyFont": null,
+  "pill": "Emoji",
+  "pillEmojis": [
+   "🌟",
+   "🪐",
+   "☄️"
+  ],
+  "card": "Neon",
+  "deco": "Cosmos",
+  "preview": [
+   "#02030A",
+   "#9DB4FF",
+   "#FFB86B"
+  ],
+  "vocab": {
+   "appTitle": "Station Blagnion",
+   "tabs": [
+    "Orbite",
+    "Planètes",
+    "Signaux",
+    "Trous noirs"
+   ],
+   "edtTab": "Orbites",
+   "moyenne": "Masse de la moyenne",
+   "rang": "Position dans la galaxie",
+   "newBadge": "SIGNAL",
+   "emptyNews": "Silence radio dans la galaxie.",
+   "offline": "Perte de contact avec la Terre",
+   "comment": {
+    "none": "Houston, on a un problème.",
+    "high": "Vitesse de libération atteinte 🚀",
+    "ok": "Orbite stable autour de la validation.",
+    "low": "Attiré par le trou noir du rattrapage…"
+   },
+   "notifTitle": "📡 Signal reçu de {code}",
+   "notifText": "{desc} : {v}/20 (transmission terminée)"
+  },
+  "screens": {
+   "loginTitle": "Station Blagnion",
+   "loginSubtitle": "Séquence d'amarrage",
+   "lockTitle": "Sas verrouillé"
+  },
+  "transition": "Warp",
+  "moyAnim": "CountUp"
  },
  {
   "id": "arcenciel",
   "name": "Arc-en-ciel",
   "emoji": "🌈",
-  "rarity": "SECRET",
-  "desc": "Toutes les couleurs à la fois, tout le temps",
-  "shop": null,
-  "nsfw": false,
-  "force": "dark",
-  "deco": "Rainbow",
-  "font": null,
   "goofy": false,
-  "light": null,
-  "dark": {
-   "bg": "#0B0B12",
-   "surface": "#15151F",
-   "primary": "#FFFFFF",
-   "onPrimary": "#0B0B12",
-   "tertiary": "#FF4FD8",
-   "onSurface": "#FFFFFF",
-   "onVariant": "#D6D6E6",
-   "container": "#1C1C28",
-   "outline": "#FFFFFF",
-   "secondary": "#4FD8FF"
+  "desc": "Toutes les couleurs à la fois, tout le temps",
+  "force": "dark",
+  "colors": {
+   "light": null,
+   "dark": {
+    "bg": "#0B0B12",
+    "surface": "#15151FCC",
+    "primary": "#FFFFFF",
+    "onPrimary": "#0B0B12",
+    "tertiary": "#FF4FD8",
+    "onSurface": "#FFFFFF",
+    "onVariant": "#D6D6E6",
+    "container": "#1C1C28CC",
+    "outline": "#FFFFFF",
+    "secondary": "#4FD8FF",
+    "primaryContainer": "#1C1C28CC"
+   }
   },
+  "titleFont": null,
+  "bodyFont": null,
+  "pill": "Holo",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
+  ],
+  "card": "Neon",
+  "deco": "Rainbow",
   "preview": [
    "#FF4F4F",
    "#FFD84F",
@@ -618,70 +455,235 @@ export const THEMES = [
    "#4FB4FF",
    "#D84FFF"
   ],
-  "moyenne": null,
-  "appTitle": "✦ ScoDoc Prime ✦"
+  "vocab": {
+   "appTitle": "✦ Blagnion ✦",
+   "tabs": [
+    "Accueil",
+    "Notes",
+    "Nouveautés",
+    "Absences"
+   ],
+   "edtTab": "EDT",
+   "moyenne": "Moyenne générale",
+   "rang": "Rang",
+   "newBadge": "✦ NEW ✦",
+   "emptyNews": "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.",
+   "offline": "Pas de connexion au serveur",
+   "comment": {
+    "none": "Le prisme attend la lumière.",
+    "high": "Toutes les couleurs te sourient ✦",
+    "ok": "Un arc-en-ciel après la pluie.",
+    "low": "Même les nuages ont des couleurs."
+   },
+   "notifTitle": "Nouvelle note · {code}",
+   "notifText": "{desc} : {v}/20"
+  },
+  "screens": {
+   "loginTitle": "Blagnion",
+   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "lockTitle": "Blagnion est verrouillé"
+  },
+  "transition": "Glitch",
+  "moyAnim": "CountUp"
  },
  {
   "id": "neant",
   "name": "Le Néant",
   "emoji": "🕳️",
-  "rarity": "SECRET",
-  "desc": "Rien. Absolument rien. Ou presque.",
-  "shop": null,
-  "nsfw": false,
-  "force": "dark",
-  "deco": "Void",
-  "font": "FontFamily",
   "goofy": false,
-  "light": null,
-  "dark": {
-   "bg": "#000000",
-   "surface": "#000000",
-   "primary": "#FFFFFF",
-   "onPrimary": "#000000",
-   "tertiary": "#6E6E6E",
-   "onSurface": "#E6E6E6",
-   "onVariant": "#7A7A7A",
-   "container": "#050505",
-   "outline": "#2A2A2A"
+  "desc": "Rien. Absolument rien. Ou presque.",
+  "force": "dark",
+  "colors": {
+   "light": null,
+   "dark": {
+    "bg": "#000000",
+    "surface": "#000000",
+    "primary": "#FFFFFF",
+    "onPrimary": "#000000",
+    "tertiary": "#6E6E6E",
+    "onSurface": "#E6E6E6",
+    "onVariant": "#7A7A7A",
+    "container": "#050505",
+    "outline": "#2A2A2A",
+    "secondary": "#6E6E6E",
+    "primaryContainer": "#050505"
+   }
   },
+  "titleFont": "serif",
+  "bodyFont": "serif",
+  "pill": "Mono",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
+  ],
+  "card": "Paper",
+  "deco": "Void",
   "preview": [
    "#000000",
    "#1A1A1A"
   ],
-  "moyenne": "moyenne",
-  "appTitle": "·"
+  "vocab": {
+   "appTitle": "Blagnion",
+   "tabs": [
+    "Accueil",
+    "Notes",
+    "Nouveautés",
+    "Absences"
+   ],
+   "edtTab": "EDT",
+   "moyenne": "moyenne",
+   "rang": "rang",
+   "newBadge": "NOUVEAU",
+   "emptyNews": "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.",
+   "offline": "Le néant ne répond pas.",
+   "comment": "Tout finit par disparaître. Même les rattrapages.",
+   "notifTitle": "Nouvelle note · {code}",
+   "notifText": "{desc} : {v}/20"
+  },
+  "screens": {
+   "loginTitle": "Blagnion",
+   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "lockTitle": "Blagnion est verrouillé"
+  },
+  "transition": "Zoom",
+  "moyAnim": "CountUp"
  },
  {
   "id": "divin",
   "name": "Divin",
   "emoji": "👼",
-  "rarity": "SECRET",
-  "desc": "Les correcteurs t'ont béni",
-  "shop": null,
-  "nsfw": false,
-  "force": "light",
-  "deco": "Divine",
-  "font": "FontFamily",
   "goofy": false,
-  "light": {
-   "bg": "#FFFDF5",
-   "surface": "#FFFFFF",
-   "primary": "#C9A227",
-   "onPrimary": "#FFFFFF",
-   "tertiary": "#E8C766",
-   "onSurface": "#3A3020",
-   "onVariant": "#8A7A50",
-   "container": "#FFFBEA",
-   "outline": "#E8C766",
-   "primaryContainer": "#FFF3CC"
+  "desc": "Les correcteurs t'ont béni",
+  "force": "light",
+  "colors": {
+   "light": {
+    "bg": "#FFFDF5",
+    "surface": "#FFFFFFE6",
+    "primary": "#C9A227",
+    "onPrimary": "#FFFFFF",
+    "tertiary": "#E8C766",
+    "onSurface": "#3A3020",
+    "onVariant": "#8A7A50",
+    "container": "#FFFBEAE6",
+    "outline": "#E8C766",
+    "primaryContainer": "#FFF3CC",
+    "secondary": "#E8C766"
+   },
+   "dark": null
   },
-  "dark": null,
+  "titleFont": "limelight",
+  "bodyFont": "serif",
+  "pill": "Gold",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
+  ],
+  "card": "Ticket",
+  "deco": "Divine",
   "preview": [
    "#FFFDF5",
    "#C9A227"
   ],
-  "moyenne": "Moyenne bénie",
-  "appTitle": "ScoDoc Céleste"
+  "vocab": {
+   "appTitle": "Blagnion Céleste",
+   "tabs": [
+    "Paradis",
+    "Tables de la loi",
+    "Révélations",
+    "Péchés"
+   ],
+   "edtTab": "Calendrier",
+   "moyenne": "Moyenne bénie",
+   "rang": "Place au paradis",
+   "newBadge": "RÉVÉLATION",
+   "emptyNews": "Les cieux sont silencieux.",
+   "offline": "Même le ciel n'a pas de réseau ici",
+   "comment": {
+    "none": "Les voies des correcteurs sont impénétrables.",
+    "high": "Alléluia ! Une note divine. 👼",
+    "ok": "Tu es dans la grâce. Amen.",
+    "low": "Repens-toi, et révise."
+   },
+   "notifTitle": "Nouvelle note · {code}",
+   "notifText": "{desc} : {v}/20"
+  },
+  "screens": {
+   "loginTitle": "Les portes du ciel",
+   "loginSubtitle": "Saint Pierre vérifie ton identité",
+   "lockTitle": "Le paradis est fermé pour l'instant"
+  },
+  "transition": "Zoom",
+  "moyAnim": "CountUp"
+ },
+ {
+  "id": "bureau98",
+  "name": "Bureau 98",
+  "emoji": "🖥️",
+  "goofy": false,
+  "desc": "Voulez-vous vraiment afficher vos notes ?",
+  "force": "light",
+  "colors": {
+   "light": {
+    "bg": "#008080",
+    "surface": "#C0C0C0",
+    "primary": "#000080",
+    "onPrimary": "#FFFFFF",
+    "tertiary": "#1084D0",
+    "onSurface": "#000000",
+    "onVariant": "#333333",
+    "container": "#C0C0C0",
+    "outline": "#808080",
+    "primaryContainer": "#DFDFDF",
+    "secondary": "#1084D0"
+   },
+   "dark": null
+  },
+  "titleFont": null,
+  "bodyFont": null,
+  "pill": "Bevel",
+  "pillEmojis": [
+   "✨",
+   "💖",
+   "💀"
+  ],
+  "card": "Strong",
+  "deco": "None",
+  "preview": [
+   "#008080",
+   "#000080",
+   "#C0C0C0"
+  ],
+  "vocab": {
+   "appTitle": "Blagnion.exe",
+   "tabs": [
+    "Poste de travail",
+    "Mes documents",
+    "Messagerie",
+    "Corbeille"
+   ],
+   "edtTab": "Calendrier.exe",
+   "moyenne": "Propriétés de la moyenne",
+   "rang": "Rang (lecture seule)",
+   "newBadge": "NOUVEAU.TXT",
+   "emptyNews": "Aucun nouvel élément. Cliquez sur OK pour continuer.",
+   "offline": "Le réseau est introuvable. Réessayer / Annuler / Ignorer",
+   "comment": {
+    "none": "Une erreur inattendue s'est produite.",
+    "high": "L'opération s'est terminée avec succès. ✔",
+    "ok": "Installation terminée. Redémarrage conseillé.",
+    "low": "Ce programme va être fermé car il a effectué une opération non conforme."
+   },
+   "notifTitle": "📨 Nouveau message : {code}",
+   "notifText": "{desc}.doc — {v}/20 (1 pièce jointe)"
+  },
+  "screens": {
+   "loginTitle": "Bienvenue",
+   "loginSubtitle": "Tapez votre nom d'utilisateur et mot de passe",
+   "lockTitle": "Ordinateur verrouillé. Appuyez sur Ctrl+Alt+Suppr."
+  },
+  "transition": "Vertical",
+  "moyAnim": "CountUp"
  }
 ];

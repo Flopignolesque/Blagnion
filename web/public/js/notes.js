@@ -91,8 +91,8 @@ function hero(r) {
     { class: "hero" },
     el("p", { class: "who" }, r.nom ? el("strong", { text: r.nom }) : null, r.titreSemestre ? el("span", { text: r.titreSemestre }) : null),
     el(
-      "button",
-      { class: "avg", type: "button", "aria-label": "Moyenne générale " + fmt(moy) + " sur 20", on: { click: (ev) => actions.tapAverage && actions.tapAverage(ev) } },
+      "p",
+      { class: "avg", "aria-label": "Moyenne générale " + fmt(moy) + " sur 20" },
       el("span", { class: "avg-n", text: fmt(moy) }),
       el("span", { class: "avg-d", text: "/20" }),
     ),

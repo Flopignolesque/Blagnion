@@ -493,7 +493,7 @@ h2.sub { font-size: 1rem; margin-top: 18px; }
 }
 
 /* ---------------------------------------------------------------------------
-   Étape 4 — thèmes : mode forcé, polices, décors (versions simples), gacha, collection
+   Thèmes : mode forcé, polices, décors (versions simples)
    --------------------------------------------------------------------------- */
 
 html.mode-dark {
@@ -548,32 +548,35 @@ html.deco-footprints body::before { background: radial-gradient(ellipse 5px 8px,
 @keyframes deco-glitch { 50% { transform: translateX(2px); } }
 @media (prefers-reduced-motion: reduce) { html[class*="deco-"] body::before { animation: none; } }
 
-/* Gacha */
-.avg.tapped { animation: avg-pop 0.18s ease-out; }
-@keyframes avg-pop { 50% { transform: scale(0.96); } }
-.fire { display: block; margin-top: 6px; font-weight: 800; font-size: 0.95rem; color: var(--hero-ink); }
-.fire:empty { display: none; }
-.win-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,0.55); }
-.win-card { width: min(360px, 100%); padding: 22px; border-radius: var(--radius-l); background: var(--surface); color: var(--ink); text-align: center; border: 3px solid var(--r); box-shadow: 0 0 40px color-mix(in srgb, var(--r) 60%, transparent); animation: win-in 0.35s cubic-bezier(.2,1.4,.4,1); }
-.win-card h2 { margin: 4px 0 6px; overflow-wrap: anywhere; }
-.win-rarity { margin: 0; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--r); }
-.win-emoji { font-size: 3.4rem; margin: 8px 0 0; }
-@keyframes win-in { from { transform: scale(0.6); opacity: 0; } }
-.actions-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-
-/* Collection */
-.gacha-card .big { font-family: var(--display); font-size: 2.6rem; font-weight: 800; margin: 0; }
-.swatch { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 1.3rem; background: linear-gradient(135deg, var(--a), var(--b) 60%, var(--c)); }
-.swatch.unknown { background: var(--line); color: var(--ink-2); font-weight: 800; }
-.theme-row { display: flex; align-items: center; gap: 12px; }
-.theme-row .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.theme-row.locked .swatch:not(.unknown) { filter: grayscale(0.8); opacity: 0.6; }
-.rar { color: var(--r); font-weight: 700; }
-.tag.ok { font-size: 0.8rem; font-weight: 700; color: var(--accent); }
-.nsfw-toggle { margin: 24px 0 8px; opacity: 0.8; }
+/* Thèmes */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; margin-top: 12px; }
+.theme-cell {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 6px 10px;
+  border-radius: 16px; border: 1.5px solid var(--line); background: var(--container, var(--surface)); color: var(--ink);
+  font: inherit; cursor: pointer; text-align: center; min-width: 0;
+}
+.theme-cell[aria-current="true"] { border: 3px solid var(--accent); padding: 4.5px 4.5px 8.5px; }
+.theme-preview {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 12px; font-size: 2rem;
+  background: linear-gradient(135deg, var(--a), var(--b) 60%, var(--c));
+}
+.theme-preview.small { width: 44px; height: 44px; font-size: 1.2rem; flex: none; }
+.theme-check {
+  position: absolute; top: 10px; left: 10px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent); font-size: 0.8rem; font-weight: 900;
+}
+.theme-name { font-weight: 700; font-size: 0.85rem; min-height: 2.4em; display: flex; align-items: center; overflow-wrap: anywhere; }
+.theme-cell .meta { font-size: 0.72rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.appearance { display: flex; flex-direction: column; gap: 12px; }
+.choice-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.seg { display: flex; border: 1.5px solid var(--line); border-radius: 999px; overflow: hidden; }
+.seg-btn { font: inherit; font-size: 0.85rem; font-weight: 600; border: 0; padding: 8px 12px; background: transparent; color: var(--ink); cursor: pointer; }
+.seg-btn[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+.theme-open { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit; border: 0; background: transparent; padding: 0; cursor: pointer; }
+.theme-open .row-main { flex: 1; display: flex; flex-direction: column; }
+.theme-open .chev { font-size: 1.4rem; color: var(--ink-2); }
 .tab { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 400px) { .tab { font-size: 0.72rem; padding-left: 2px; padding-right: 2px; } }
-.gacha-card .abs-stats dd { font-size: 1.15rem; white-space: nowrap; }
 
 /* Le titre prend la place restante ; la note reste toujours sur une ligne (ex. « 15,5 » jamais coupé). */
 .row > .row-main { flex: 1 1 auto; }

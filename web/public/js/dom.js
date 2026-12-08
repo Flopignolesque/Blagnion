@@ -9,7 +9,7 @@ const ATTRS = new Set([
   "id", "class", "type", "name", "value", "placeholder", "autocomplete", "inputmode", "enterkeyhint", "for",
   "role", "tabindex", "title", "min", "max", "step", "minlength", "maxlength", "spellcheck", "autocapitalize",
   "aria-label", "aria-live", "aria-expanded", "aria-controls", "aria-hidden", "aria-current", "aria-describedby",
-  "aria-invalid", "aria-busy", "aria-selected", "data-tab", "data-k", "rows", "accept",
+  "aria-invalid", "aria-busy", "aria-selected", "aria-checked", "data-tab", "data-k", "rows", "accept",
   // SVG
   "viewBox", "d", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "width", "height", "points",
   "fill", "stroke", "stroke-width", "stroke-linecap", "preserveAspectRatio", "text-anchor", "focusable",
