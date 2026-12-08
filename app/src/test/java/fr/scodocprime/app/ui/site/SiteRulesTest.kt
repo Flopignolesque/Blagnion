@@ -80,4 +80,34 @@ class SiteRulesTest {
         assertEquals(SiteRules.Moodle.GoTo(t), SiteRules.moodleNext("/my/", loggedIn = true, pending = t, tried = true))
         assertEquals(SiteRules.Moodle.Stay, SiteRules.moodleNext("/my/", loggedIn = true, pending = null, tried = true))
     }
+
+    /** Relit la chaîne JS entre apostrophes qui suit [prefix] dans [js]. */
+    private fun literalAfter(js: String, prefix: String): String {
+        var i = js.indexOf(prefix) + prefix.length
+        check(js[i] == '\'')
+        val out = StringBuilder()
+        while (js[++i] != '\'') {
+            if (js[i] != '\\') { out.append(js[i]); continue }
+            when (val c = js[++i]) {
+                'n' -> out.append('\n')
+                'x' -> { out.append(js.substring(i + 1, i + 3).toInt(16).toChar()); i += 2 }
+                else -> out.append(c)
+            }
+        }
+        return out.toString()
+    }
+
+    @Test fun styleScriptCarriesTheCssIntact() {
+        val css = "a::after{content:'x\\y'}\n</style><script>"
+        val js = SiteRules.styleJs("fix", css)
+        assertEquals(css, literalAfter(js, "s.textContent="))
+        assertEquals("fix", literalAfter(js, "s.id="))
+        assertFalse("</" in js)
+    }
+
+    @Test fun irisCssHidesOnlyClosedSideDrawers() {
+        val rules = SiteRules.IRIS_CSS.split('}').filter { it.isNotBlank() }
+        val hide = rules.single { "display:none" in it }
+        assertTrue(hide.substringBefore('{').split(',').all { it.startsWith(".drawer.drawer-") && it.endsWith(":not(.show)") })
+    }
 }

@@ -197,7 +197,12 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 state.blank = false
                             }
 
+                            override fun onPageCommitVisible(view: WebView, url: String?) {
+                                irisFix(view, url)
+                            }
+
                             override fun onPageFinished(view: WebView, url: String?) {
+                                irisFix(view, url)
                                 CookieManager.getInstance().flush()
                                 if (url != null && state.startUrl == MAIL_URL && host(url) == host(MAIL_URL)) view.postDelayed({
                                     if (host(view.url) == host(MAIL_URL)) view.evaluateJavascript(BLANK_JS) { if (it == "\"blank\"") state.blank = true }
@@ -377,6 +382,13 @@ private fun BlankFallback(state: SiteState) {
             TextButton(onClick = { state.blank = false; state.web?.reload() }) { Text("Réessayer") }
         }
     }
+}
+
+/** Iris : page qui remonte en haut en défilant (voir [SiteRules.IRIS_CSS]). Sans effet ailleurs. */
+private val IRIS_FIX_JS = SiteRules.styleJs("scodoc-iris-fix", SiteRules.IRIS_CSS)
+
+private fun irisFix(view: WebView, url: String?) {
+    if (url != null && host(url) == host(IRIS_URL)) view.evaluateJavascript(IRIS_FIX_JS, null)
 }
 
 /** Iris montre la catégorie « connecté anonymement » : la page d'accueil Moodle porte alors la classe notloggedin. */

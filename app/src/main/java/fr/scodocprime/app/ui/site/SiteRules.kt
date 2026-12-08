@@ -54,4 +54,26 @@ object SiteRules {
         !tried -> Moodle.Login
         else -> Moodle.Stay
     }
+
+    /**
+     * Correctif d'Iris sur téléphone (bug du site, aussi dans Chrome) : en défilant, la page remonte en haut, sans fin.
+     * 1. Un nom de section sans espace (« TD_DecouverteArchitectureReseau… ») ou un badge élargit la page :
+     *    Chrome agrandit alors la zone de mise en page (807 px pour 412 à l'écran) et l'écran n'en montre qu'un morceau.
+     * 2. En défilant, Moodle surligne la section en cours dans l'index du cours (tiroir fermé, en position fixe)
+     *    avec scrollIntoView : Chrome ramène alors le morceau visible jusqu'à cet élément, en haut de la zone.
+     * Dézoomer au maximum cachait le bug (le morceau visible devient la zone entière).
+     * Ici : tiroirs fermés retirés de la page (scrollIntoView n'y fait plus rien) et titres coupables d'aller à la ligne.
+     * Le tiroir des messages (sans classe drawer-left/right) n'est pas touché.
+     */
+    const val IRIS_CSS =
+        ".drawer.drawer-left:not(.show),.drawer.drawer-right:not(.show){display:none!important}" +
+            "h1,h2,h3,h4,h5,h6,.sectionname,.activityname,.instancename,.breadcrumb-item{overflow-wrap:anywhere}" +
+            ".course-section-header{flex-wrap:wrap}"
+
+    /** Script qui ajoute la feuille [css] (identifiant [id]) une seule fois à la page. */
+    fun styleJs(id: String, css: String): String {
+        fun q(s: String) = "'" + s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n").replace("<", "\\x3c") + "'"
+        return "(function(){if(document.getElementById(${q(id)}))return;var s=document.createElement('style');" +
+            "s.id=${q(id)};s.textContent=${q(css)};(document.head||document.documentElement).appendChild(s)})()"
+    }
 }
