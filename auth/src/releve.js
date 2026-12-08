@@ -83,6 +83,7 @@ function ue(code, o) {
     moyenne: noteVal(m),
     rang: obj(m) ? fraction(m, "rang", "total") : null,
     ects: fraction(obj(o.ECTS), "acquis", "total"),
+    ectsTotal: obj(o.ECTS) ? toD(s(o.ECTS, "total")) : null,
     bonus: s(o, "bonus"),
     malus: s(o, "malus"),
     modules,
@@ -141,6 +142,17 @@ function repartition(e) {
   return null;
 }
 
+// Poids de l'évaluation dans chaque UE (ScoDoc BUT) ; null si le relevé n'en donne pas.
+function poidsOf(p) {
+  if (!obj(p)) return null;
+  const out = {};
+  for (const k of Object.keys(p).slice(0, 30)) {
+    const v = toD(str(p[k]));
+    if (v != null) out[str(k)] = v;
+  }
+  return out;
+}
+
 function modules(o, sae) {
   const out = [];
   if (!obj(o)) return out;
@@ -157,7 +169,9 @@ function modules(o, sae) {
         id,
         desc: s(e, "description") ?? `Évaluation ${i + 1}`,
         date: s(e, "date"),
-        coef: s(e, "coef"),
+        coef: toD(s(e, "coef")),
+        type: [1, 2, 3].includes(Number(e.evaluation_type)) ? Number(e.evaluation_type) : 0,
+        poids: poidsOf(e.poids),
         note: noteVal(e.note),
         repartition: repartition(e),
       });

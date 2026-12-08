@@ -1,0 +1,179 @@
+{
+  "semestre": {
+    "notes": {
+      "value": "10.20"
+    }
+  },
+  "ues": {
+    "UE1.1": {
+      "titre": "Réaliser",
+      "moyenne": {
+        "value": "12.40"
+      },
+      "ECTS": {
+        "acquis": 6,
+        "total": 6
+      },
+      "bonus": "00.00",
+      "malus": "00.00",
+      "ressources": {
+        "R1.01": {
+          "id": 10,
+          "coef": 3,
+          "moyenne": "16.00"
+        }
+      },
+      "saes": {
+        "SAE1.01": {
+          "id": 20,
+          "coef": 2,
+          "moyenne": "07.00"
+        }
+      }
+    },
+    "UE1.2": {
+      "titre": "Optimiser",
+      "moyenne": {
+        "value": "08.00"
+      },
+      "ECTS": {
+        "acquis": 0,
+        "total": 6
+      },
+      "bonus": "00.00",
+      "malus": "00.00",
+      "ressources": {
+        "R1.01": {
+          "id": 10,
+          "coef": 1,
+          "moyenne": "12.00"
+        }
+      },
+      "saes": {
+        "SAE1.01": {
+          "id": 20,
+          "coef": 4,
+          "moyenne": "07.00"
+        }
+      }
+    }
+  },
+  "ressources": {
+    "R1.01": {
+      "id": 10,
+      "titre": "Initiation au développement",
+      "evaluations": [
+        {
+          "id": 1,
+          "description": "QCM",
+          "coef": "01.00",
+          "evaluation_type": 0,
+          "poids": {
+            "UE1.1": 1.0,
+            "UE1.2": 0.0
+          },
+          "note": {
+            "value": "16.00"
+          }
+        },
+        {
+          "id": 2,
+          "description": "Projet",
+          "coef": "02.00",
+          "evaluation_type": 0,
+          "poids": {
+            "UE1.1": 0.0,
+            "UE1.2": 1.0
+          },
+          "note": {
+            "value": "08.00"
+          }
+        },
+        {
+          "id": 3,
+          "description": "DS final",
+          "coef": "01.00",
+          "evaluation_type": 0,
+          "poids": {
+            "UE1.1": 1.0,
+            "UE1.2": 1.0
+          },
+          "note": {
+            "value": "~"
+          }
+        },
+        {
+          "id": 4,
+          "description": "Rattrapage",
+          "coef": null,
+          "evaluation_type": 1,
+          "poids": {
+            "UE1.1": 1.0,
+            "UE1.2": 1.0
+          },
+          "note": {
+            "value": "12.00"
+          }
+        },
+        {
+          "id": 5,
+          "description": "Rattrapage 2",
+          "coef": null,
+          "evaluation_type": 1,
+          "poids": {
+            "UE1.1": 1.0,
+            "UE1.2": 1.0
+          },
+          "note": {
+            "value": "~"
+          }
+        },
+        {
+          "id": 6,
+          "description": "Ne compte nulle part",
+          "coef": "01.00",
+          "evaluation_type": 0,
+          "poids": {
+            "UE1.1": 0.0,
+            "UE1.2": 0.0
+          },
+          "note": {
+            "value": "~"
+          }
+        }
+      ]
+    }
+  },
+  "saes": {
+    "SAE1.01": {
+      "id": 20,
+      "titre": "Implémentation",
+      "evaluations": [
+        {
+          "id": 7,
+          "description": "Rendu",
+          "coef": "01.00",
+          "poids": {
+            "UE1.1": 1.0,
+            "UE1.2": 1.0
+          },
+          "note": {
+            "value": "14.00"
+          }
+        },
+        {
+          "id": 8,
+          "description": "Soutenance",
+          "coef": "01.00",
+          "poids": {
+            "UE1.1": 1.0,
+            "UE1.2": 1.0
+          },
+          "note": {
+            "value": "ABS"
+          }
+        }
+      ]
+    }
+  }
+}
