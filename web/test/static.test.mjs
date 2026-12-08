@@ -41,6 +41,6 @@ export default function ({ ok, section, ROOT }) {
   }
   ok(/workers_dev = false/.test(fs.readFileSync(path.join(ROOT, "auth/wrangler.toml"), "utf8")), "auth : aucune adresse publique (workers_dev = false)");
 
-  const pkgs = ["web", "server"].map((d) => JSON.parse(fs.readFileSync(path.join(ROOT, d, "package.json"), "utf8")));
+  const pkgs = ["web"].map((d) => JSON.parse(fs.readFileSync(path.join(ROOT, d, "package.json"), "utf8")));
   ok(pkgs.every((p) => !p.dependencies || !Object.keys(p.dependencies).length), "zéro dépendance npm à l'exécution");
 }

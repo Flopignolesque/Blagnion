@@ -15,7 +15,6 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(HERE, "..");
 const ROOT = path.resolve(WEB, "..");
 const AUTH = path.join(ROOT, "auth");
-const SERVER = path.join(ROOT, "server");
 const PERSIST = path.join(WEB, ".wrangler-test");
 const PORT = Number(process.env.PORT || 8790);
 const BASE = `http://localhost:${PORT}`;
@@ -176,12 +175,12 @@ async function main() {
   let proc;
   const logs = [];
   try {
-    wrangler(["d1", "migrations", "apply", "scodocprime", "--local", "--persist-to", PERSIST], SERVER);
+    wrangler(["d1", "migrations", "apply", "scodocprime", "--local", "--persist-to", PERSIST], WEB);
     wrangler(["d1", "migrations", "apply", "scodocprime-auth", "--local", "--persist-to", PERSIST], AUTH);
 
     proc = spawn(
       path.join(WEB, "node_modules/.bin/wrangler"),
-      ["dev", "-c", "wrangler.toml", "-c", "../auth/wrangler.toml", "-c", "../server/wrangler.toml", "--test-scheduled", "--port", String(PORT), "--ip", "127.0.0.1", "--persist-to", PERSIST, "--log-level", "log"],
+      ["dev", "-c", "wrangler.toml", "-c", "../auth/wrangler.toml", "--test-scheduled", "--port", String(PORT), "--ip", "127.0.0.1", "--persist-to", PERSIST, "--log-level", "log"],
       { cwd: WEB, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false", NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"] },
     );
     proc.stdout.on("data", (d) => logs.push(d.toString()));
