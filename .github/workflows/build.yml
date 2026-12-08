@@ -21,6 +21,9 @@ jobs:
         working-directory: web
         run: |
           npm ci --no-audit --no-fund
+          # Navigateur pour les tests de bout en bout (hors package.json : seulement en CI)
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
           npm test
       - name: Thèmes du site à jour avec l'appli
         run: |
