@@ -61,6 +61,7 @@ class ScodocClient(
     private fun getData(q: String, extra: String = ""): Any {
         val url = "$base/services/data.php?q=${enc(q)}$extra"
         var attempts = 0
+        var sessionReset = false
         while (true) {
             val r = request(url)
             val parsed = parseJson(r.body)
@@ -72,6 +73,13 @@ class ScodocClient(
             }
             if (parsed is JSONObject && (parsed.has("erreur") || parsed.has("error"))) {
                 val msg = parsed.optString("erreur", parsed.optString("error", "Erreur"))
+                if (msg.contains("Problème de compte", true) && !sessionReset) {
+                    sessionReset = true
+                    http.clearSession("$base/")
+                    val page = request("$base/services/doAuth.php?href=" + enc("$base/"))
+                    if (CasLogin.findForm(page.body, page.url) != null) login(page)
+                    continue
+                }
                 if (msg.contains("auth", true) || msg.contains("connect", true)) {
                     if (attempts++ >= 2) throw AuthRequiredException()
                     val page = request("$base/services/doAuth.php?href=" + enc("$base/"))
