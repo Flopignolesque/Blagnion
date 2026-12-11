@@ -115,7 +115,7 @@ export async function sendPush(env, sub, msg, subject, now = Date.now()) {
   const payload = JSON.stringify({
     title: String(msg.title || "Blagnion").slice(0, 80),
     body: String(msg.body || "").slice(0, 180),
-    url: /^\/[a-z0-9/#-]*$/i.test(msg.url || "") ? msg.url : "/",
+    url: /^\/(?!\/)[a-z0-9/#-]*$/i.test(msg.url || "") ? msg.url : "/",
     tag: String(msg.tag || "sp").slice(0, 32),
   });
   try {

@@ -319,7 +319,13 @@ fun SettingsScreen(vm: MainViewModel) {
                             headlineContent = { Text("Adresse ScoDoc") },
                             supportingContent = { Text(vm.baseUrl) },
                             leadingContent = { Icon(Icons.Default.Edit, null) },
-                            modifier = Modifier.clickable { showUrlDialog = true },
+                            modifier = Modifier.clickable {
+                                if (vm.hasCreds || vm.lockEnabled) {
+                                    authThen("Modifier l'adresse ScoDoc") { showUrlDialog = true }
+                                } else {
+                                    showUrlDialog = true
+                                }
+                            },
                             colors = transparent(),
                         )
                         ListItem(

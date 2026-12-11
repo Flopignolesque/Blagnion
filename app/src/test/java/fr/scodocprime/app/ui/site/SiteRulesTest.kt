@@ -44,12 +44,20 @@ class SiteRulesTest {
     }
 
     @Test
-    fun redirectsAndSubframesNeverLeaveTheTab() {
-        assertFalse(SiteRules.openExternally("sp.evil.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = true, isMainFrame = true))
-        assertFalse(SiteRules.openExternally("ads.evil.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = false))
-        assertFalse(SiteRules.openExternally("x.fr", "mail.univ-tlse2.fr", cas, hasGesture = false, isRedirect = false, isMainFrame = true))
-        assertTrue(SiteRules.openExternally("x.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = true))
-        assertFalse(SiteRules.openExternally("cas.univ-tlse2.fr", "mail.univ-tlse2.fr", cas, hasGesture = true, isRedirect = false, isMainFrame = true))
+    fun outsidePagesLeaveTheTabEvenAfterARedirect() {
+        assertTrue(SiteRules.openExternally("sp.evil.fr", "mail.univ-tlse2.fr", cas, isMainFrame = true))
+        assertTrue(SiteRules.openExternally("x.fr", "mail.univ-tlse2.fr", cas, isMainFrame = true))
+        assertFalse(SiteRules.openExternally("ads.evil.fr", "mail.univ-tlse2.fr", cas, isMainFrame = false))
+        assertFalse(SiteRules.openExternally("cas.univ-tlse2.fr", "mail.univ-tlse2.fr", cas, isMainFrame = true))
+        assertFalse(SiteRules.openExternally("authc.univ-toulouse.fr", "iris.univ-tlse2.fr", emptySet(), isMainFrame = true))
+    }
+
+    @Test
+    fun fillIsOnlyOfferedOnUniversitySites() {
+        assertTrue(SiteRules.mayOfferFill("idp.univ-tlse2.fr", emptySet()))
+        assertFalse(SiteRules.mayOfferFill("idp.univ-tlse2.fr", setOf("idp.univ-tlse2.fr")))
+        assertFalse(SiteRules.mayOfferFill("univ-tlse2.fr.evil.com", emptySet()))
+        assertFalse(SiteRules.mayOfferFill("login-ent.com", emptySet()))
     }
 
     @Test fun insecureRedirectToUniversityIsUpgradedToHttps() {

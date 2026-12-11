@@ -175,7 +175,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                     view.loadUrl(it)
                                     return true
                                 }
-                                if (SiteRules.openExternally(h, host(state.startUrl), trusted(), request.hasGesture(), request.isRedirect, request.isForMainFrame)) {
+                                if (SiteRules.openExternally(h, host(state.startUrl), trusted(), request.isForMainFrame)) {
                                     runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, u)) }
                                     return true
                                 }
@@ -207,7 +207,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                     if (state.autoSubmitted && h in trusted()) vm.prefs.credsRejected = true
                                     when {
                                         h in trusted() -> fill(view)
-                                        h !in state.declined -> state.askFill = h
+                                        SiteRules.mayOfferFill(h, state.declined) -> state.askFill = h
                                     }
                                 }
                             }
