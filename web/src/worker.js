@@ -2,6 +2,7 @@ import FILES from "./assets.gen.js";
 import { checkSubscription, sendPush, vapidPublicKey } from "./push.js";
 import { checkPrefs, isDue, notesMessage } from "./notifs.js";
 import { crousMenu, edtFetch, edtTarget } from "./upstream.js";
+import { ipBucket } from "./ip.js";
 
 const COOKIE = "__Host-sid";
 const SESSION_TTL = 30 * 24 * 3600 * 1000;
@@ -102,12 +103,13 @@ const clearCookie = () => `${COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict
 async function rateLimit(env, key, now, limit, windowMs) {
   const bucket = Math.floor(now / windowMs);
   const row = await env.DB.prepare(
-    "INSERT INTO ratelimit(key, minute, count) VALUES(?, ?, 1) ON CONFLICT(key, minute) DO UPDATE SET count = count + 1 RETURNING count",
-  ).bind(key, bucket).first();
+    "INSERT INTO ratelimit(key, minute, count, exp) VALUES(?, ?, 1, ?) ON CONFLICT(key, minute) DO UPDATE SET count = count + 1 RETURNING count",
+  ).bind(key, bucket, (bucket + 2) * windowMs).first();
   if (row && row.count > limit) throw new HttpError(429, "Trop de requêtes, réessaie plus tard");
 }
 
 const clientIp = (req) => req.headers.get("cf-connecting-ip") || "local";
+const clientNet = (req) => ipBucket(clientIp(req));
 
 async function loadSession(env, req, now) {
   const sid = readCookie(req);
@@ -116,6 +118,7 @@ async function loadSession(env, req, now) {
   const s = await env.DB.prepare("SELECT * FROM web_sessions WHERE id_hash = ?").bind(hash).first();
   if (!s) return null;
   if (now - s.last_seen > SESSION_TTL) {
+    await forgetDevice(env, s);
     await env.DB.prepare("DELETE FROM web_sessions WHERE id_hash = ?").bind(hash).run();
     return null;
   }
@@ -128,7 +131,7 @@ async function loadSession(env, req, now) {
 }
 
 async function createSession(env, req, now) {
-  await rateLimit(env, "ws:" + (await hmac(env, "ip", clientIp(req))), now, 30, 3600 * 1000);
+  await rateLimit(env, "ws:" + (await hmac(env, "ip", clientNet(req))), now, 30, 3600 * 1000);
   const sid = randomId(32);
   const s = { id_hash: await sha256(sid), pub_id: randomId(18), csrf: randomId(32), user_id: null, created: now, last_seen: now };
   await env.DB.prepare("INSERT INTO web_sessions(id_hash, pub_id, csrf, user_id, created, last_seen) VALUES(?, ?, ?, ?, ?, ?)")
@@ -162,7 +165,7 @@ async function toAuth(env, path, init, s, req) {
   const headers = new Headers({ "content-type": "application/json" });
   if (s) {
     headers.set("x-sp-pub", s.pub_id);
-    headers.set("x-sp-ip", clientIp(req));
+    headers.set("x-sp-ip", clientNet(req));
   }
   const r = await env.AUTH.fetch("https://auth.internal" + path, { ...init, headers });
   const body = await r.text();
@@ -182,6 +185,24 @@ async function parseJson(req) {
 async function forgetDevice(env, s) {
   await env.DB.prepare("DELETE FROM push_subs WHERE pub_id = ?").bind(s.pub_id).run();
   await env.AUTH.fetch("https://auth.internal/notify/forget", { method: "POST", headers: { "x-sp-pub": s.pub_id } }).catch(() => {});
+}
+
+const PURGE_BATCH = 200;
+
+async function purge(env, now, subject) {
+  const stale = (await env.DB.prepare("SELECT s.pub_id, p.notes_notify, p.endpoint, p.p256dh, p.auth, p.failures FROM web_sessions s LEFT JOIN push_subs p ON p.pub_id = s.pub_id WHERE s.last_seen < ? LIMIT ?")
+    .bind(now - SESSION_TTL, PURGE_BATCH).all()).results;
+  for (const row of stale) {
+    if (row.notes_notify && row.endpoint) {
+      await sendPush(env, row, { title: "Notifications de notes coupées", body: "Session expirée après 30 jours sans ouvrir Blagnion : identifiants effacés du serveur.", tag: "notes" }, subject, now).catch(() => {});
+    }
+    await forgetDevice(env, row);
+    await env.DB.prepare("DELETE FROM web_sessions WHERE pub_id = ?").bind(row.pub_id).run();
+  }
+  const orphans = (await env.DB.prepare("SELECT pub_id FROM push_subs WHERE failures >= 20 OR pub_id NOT IN (SELECT pub_id FROM web_sessions) LIMIT ?")
+    .bind(PURGE_BATCH).all()).results;
+  for (const row of orphans) await forgetDevice(env, row);
+  await env.DB.prepare("DELETE FROM ratelimit WHERE exp < ?").bind(now).run();
 }
 
 const DEFAULT_SITE = "https://scodocprime-web.florian-taesch-wolffer-gaming.workers.dev";
@@ -269,7 +290,7 @@ const MAX_NOTES_CHECKS_PER_RUN = 8;
 async function cron(env, now) {
   const subject = subjectOf(env);
   let sent = 0;
-  await env.DB.prepare("DELETE FROM push_subs WHERE failures >= 20 OR pub_id NOT IN (SELECT pub_id FROM web_sessions)").run();
+  await purge(env, now, subject);
 
   const candidates = (await env.DB.prepare(
     "SELECT * FROM push_subs WHERE notes_notify = 1 AND last_notes_check <= ? ORDER BY last_notes_check LIMIT 200",
@@ -346,7 +367,10 @@ async function api(req, env, now) {
   if (p.startsWith("/api/push/")) return pushRoutes(req, env, now, url, p);
 
   if ((p.startsWith("/api/edt/") || p === "/api/crous") && m === "GET") {
-    if (!(await loadSession(env, req, now))) throw new HttpError(401, "Session expirée");
+    const s = await loadSession(env, req, now);
+    if (!s) throw new HttpError(401, "Session expirée");
+    await rateLimit(env, "up:" + s.pub_id, now, 600, 3600 * 1000);
+    await rateLimit(env, "upn:" + (await hmac(env, "ip", clientNet(req))), now, 2000, 3600 * 1000);
     const deps = { fetch: (u, i) => fetch(u, i), cache: caches.default, now: Date.now };
     if (p === "/api/crous") return json(await crousMenu(deps));
     const target = edtTarget(p.slice("/api/edt/".length), url.search);
