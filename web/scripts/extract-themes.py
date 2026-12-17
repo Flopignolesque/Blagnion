@@ -88,6 +88,8 @@ DEFAULT = {
     "notifTitle": kt_str(s(r'notifTitle: .*?-> "([^"]*)"', vb)), "notifText": kt_str(s(r'notifText: .*?-> "([^"]*)"', vb)),
 }
 
+DEFAULT["tabs"] = ["Nouveautés" if t == "Notes récentes" else t for t in DEFAULT["tabs"]]
+
 
 def vocab(b):
     v = dict(DEFAULT)
