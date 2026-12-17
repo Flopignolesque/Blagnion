@@ -100,7 +100,7 @@ class EdtShotsTest {
         rule.runOnUiThread { vm.refreshEdt() }; waitFor("Échec du refresh"); shot("echec")
     }
 
-    @Test fun semaine() { Prefs(rule.activity).edtCompactWeek = true; start(Tab.Edt); waitFor("Mis à jour"); Thread.sleep(800); shot("semaine") }
+    @Test fun semaine() { Prefs(rule.activity).edtCompactWeek = true; start(Tab.Edt); repeat(6) { Thread.sleep(700); rule.waitForIdle(); println("tour $it") }; shot("semaine") }
 
     @Test fun examens() {
         Prefs(rule.activity).apply { edtGroup = GROUPE; cacheSemestres("[{\"formsemestre_id\":1,\"titre\":\"S1\"}]"); cacheReleve("1", RELEVE); selectedSem = "1" }
