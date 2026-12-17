@@ -244,7 +244,7 @@ fun UeDetailScreen(vm: MainViewModel, code: String) {
                         }
                     }
                 }
-                item { SimulatorButton("🧮 Simuler ${ue.code}", "Ce qu'il te faut sur les évals restantes pour valider") { vm.open(Route.Simulator(ue.code)) } }
+                item { SimulatorButton("Simuler ${ue.code}", "Ce qu'il te faut sur les évals restantes pour valider") { vm.open(Route.Simulator(ue.code)) } }
             }
         }
     }

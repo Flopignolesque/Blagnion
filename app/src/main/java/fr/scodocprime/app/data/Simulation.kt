@@ -26,6 +26,13 @@ object Sim {
         data class Impossible(val note: Double?) : Need
     }
 
+    private val typedNote = Regex("\\d{1,2}([.,]\\d{0,2})?")
+
+    fun isTyping(text: String): Boolean = text.isEmpty() || typedNote.matches(text)
+
+    fun parseNote(text: String): Double? =
+        text.trim().takeIf { typedNote.matches(it) }?.removeSuffix(",")?.removeSuffix(".").toD()?.takeIf { it in 0.0..20.0 }
+
     fun isAbsent(e: Evaluation): Boolean = e.note?.value?.trim().equals("ABS", true)
 
     fun realNote(e: Evaluation): Double? = when {
