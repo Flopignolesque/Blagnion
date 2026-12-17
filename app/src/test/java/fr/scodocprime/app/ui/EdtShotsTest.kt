@@ -87,7 +87,7 @@ class EdtShotsTest {
             val g = Class.forName("android.view.WindowManagerGlobal")
             val inst = g.getMethod("getInstance").invoke(null)
             val f = g.getDeclaredField("mViews").apply { isAccessible = true }
-            for (v in f.get(inst) as List<android.view.View>) { val l = IntArray(2); v.getLocationOnScreen(l); c.save(); c.translate(l[0].toFloat(), l[1].toFloat()); v.draw(c); c.restore() }
+            for (v in (f.get(inst) as List<android.view.View>).let { l -> l.drop(l.indexOf(rule.activity.window.decorView).coerceAtLeast(0)) }) { val l = IntArray(2); v.getLocationOnScreen(l); c.save(); c.translate(l[0].toFloat(), l[1].toFloat()); v.draw(c); c.restore() }
             val b = java.io.ByteArrayOutputStream()
             android.graphics.Bitmap.createScaledBitmap(o, 400, 800, true).compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, b)
             android.util.Base64.encodeToString(b.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, x -> println("@@$name $i $x") }
