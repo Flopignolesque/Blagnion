@@ -58,8 +58,13 @@ class EdtScreenTest {
         return vm
     }
 
-    private fun waitFor(text: String) = rule.waitUntil(15_000) {
-        rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(text: String) {
+        repeat(150) {
+            rule.waitForIdle()
+            if (rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("« $text » n'apparaît pas")
     }
 
     @Before fun prepare() {
