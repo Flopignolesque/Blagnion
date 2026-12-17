@@ -275,7 +275,7 @@ object Themes {
                 bg = 0xFFFBF7FF, surface = 0xFFFFFFFF, primary = 0xFF5B3FC4, onPrimary = 0xFFFFFFFF,
                 tertiary = 0xFFC2185B, onSurface = 0xFF2A2440, onVariant = 0xFF574F70,
                 container = 0xFFF6F0FF, outline = 0xFF8A82A6, secondary = 0xFF0B6FA8, primaryContainer = 0xFFF6F0FF,
-            ).copy(surface = Color(0x00FFFFFF), secondaryContainer = Color(0xFFE6DBFF), onSecondaryContainer = Color(0xFF2A2440)),
+            ).copy(surface = Color(0x00FFFFFF), surfaceContainerLow = Color(0xFFFBF7FF), secondaryContainer = Color(0xFFE6DBFF), onSecondaryContainer = Color(0xFF2A2440)),
             dark = darkS(
                 bg = 0xFF000000, surface = 0xFF000000, primary = 0xFFFFFFFF, onPrimary = 0xFF000000,
                 tertiary = 0xFFFF8AD8, onSurface = 0xFFFFFFFF, onVariant = 0xFFD2D2DE,

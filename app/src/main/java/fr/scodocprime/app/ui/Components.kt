@@ -93,7 +93,7 @@ fun AppCard(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val spec = LocalAppTheme.current
-    if (spec.card == CardKind.Glass && colors.containerColor == MaterialTheme.colorScheme.surfaceContainerHighest) {
+    if (spec.card == CardKind.Glass && MaterialTheme.colorScheme.run { colors.containerColor == surfaceContainerHighest || colors.containerColor == secondaryContainer }) {
         Card(
             modifier = modifier.then(legendCardModifier(spec.id)),
             colors = colors.copy(containerColor = androidx.compose.ui.graphics.Color.Transparent), border = border, content = content,

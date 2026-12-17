@@ -15,6 +15,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
@@ -33,22 +36,20 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.data.Releve
 import kotlin.math.PI
@@ -315,14 +316,20 @@ fun Modifier.rainbowPill(): Modifier = composed {
     track.drawBehind { drawRect(spectrumAt(place.value)) }
 }
 
-fun Modifier.rainbowInk(): Modifier = composed {
-    if (LocalAppTheme.current.id != "arcenciel" || rainbowIsLight()) return@composed Modifier
-    val (place, track) = rainbowPlace()
-    track.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        drawRect(lerp(Color.White, spectrumAt(place.value), 0.55f), blendMode = BlendMode.SrcIn)
+@Composable
+fun CodeLabel(code: String) {
+    val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+    if (LocalAppTheme.current.id != "arcenciel" || rainbowIsLight()) {
+        Text(code, style = style, color = MaterialTheme.colorScheme.primary)
+        return
     }
+    val (place, track) = rainbowPlace()
+    BasicText(code, track, style, color = { lerp(Color.White, spectrumAt(place.value), 0.55f) })
 }
+
+@Composable
+fun onCard(c: Color): Color =
+    if (LocalAppTheme.current.id == "arcenciel" && !rainbowIsLight()) lerp(c, Color.White, 0.55f) else c
 
 @Composable
 fun navBarColor(): Color = when {
@@ -363,7 +370,7 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
         val hue0 = t * 36f
         val band = 7.dp.toPx()
         val rIn = 80.dp.toPx()
-        val cx = minOf(w * 0.34f, 110.dp.toPx())
+        val cx = minOf(w * 0.34f, 118.dp.toPx())
         val cy = minOf(146.dp.toPx(), h * 0.62f)
         val center = Offset(cx, cy)
         val rMid = rIn + band * 3.5f
@@ -372,11 +379,6 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
         drawCircle(
             Brush.radialGradient(listOf(Color.White.copy(alpha = 0.06f * p), Color.Transparent), center = center, radius = haloR),
             haloR, center,
-        )
-        drawArc(
-            rbHsv(hue0 + 120f, 0.6f, 1f, 0.09f * p), 180f, 180f * p, false,
-            topLeft = Offset(cx - rMid, cy - rMid), size = Size(rMid * 2f, rMid * 2f),
-            style = Stroke(band * 7f + 14.dp.toPx(), cap = StrokeCap.Round),
         )
         for (k in 0 until 7) {
             val pk = (p * 1.35f - k * 0.05f).coerceIn(0f, 1f)

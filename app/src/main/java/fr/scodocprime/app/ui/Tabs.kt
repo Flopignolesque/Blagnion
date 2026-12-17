@@ -236,7 +236,7 @@ private fun RecentRow(code: String, desc: String, value: String?, meta: String?,
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.rainbowInk())
+                    CodeLabel(code)
                     if (isNew) {
                         Spacer(Modifier.width(8.dp))
                         NewBadge()
@@ -271,7 +271,7 @@ fun UeCard(ue: Ue, onClick: (() -> Unit)? = null) {
                 }
             }
             Row(Modifier.padding(end = 8.dp).align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-                Text(fmt(ue.moyenne?.value), fontSize = 26.sp, fontWeight = FontWeight.Black, color = noteColor(v))
+                Text(fmt(ue.moyenne?.value), fontSize = 26.sp, fontWeight = FontWeight.Black, color = onCard(noteColor(v)))
                 if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -362,7 +362,7 @@ private fun ModuleRow(m: Module, hasNew: Boolean, onClick: () -> Unit) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(m.code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.rainbowInk())
+                    CodeLabel(m.code)
                     if (m.sae) {
                         Spacer(Modifier.width(6.dp))
                         Text("SAÉ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
@@ -379,7 +379,7 @@ private fun ModuleRow(m: Module, hasNew: Boolean, onClick: () -> Unit) {
                 )
             }
             if (avg != null) {
-                Text(fmt(avg), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = noteColor(avg))
+                Text(fmt(avg), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = onCard(noteColor(avg)))
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -141,7 +141,7 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
 private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: String?) {
     val main = if (focus != null) sim.ue(focus) else sim.general
     val base = if (focus != null) real.ue(focus) else real.general
-    val color by animateColorAsState(noteColor(main), label = "simc")
+    val color by animateColorAsState(onCard(noteColor(main)), label = "simc")
     AppCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -277,8 +277,8 @@ private fun NeedRow(label: androidx.compose.ui.text.AnnotatedString, need: Sim.N
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = when (need) {
-                    Sim.Need.Safe -> Color(0xFF2E9E5B)
-                    is Sim.Need.Impossible -> Color(0xFFD64545)
+                    Sim.Need.Safe -> onCard(Color(0xFF2E9E5B))
+                    is Sim.Need.Impossible -> onCard(Color(0xFFD64545))
                     is Sim.Need.AtLeast -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
@@ -286,7 +286,7 @@ private fun NeedRow(label: androidx.compose.ui.text.AnnotatedString, need: Sim.N
         }
         if (need is Sim.Need.AtLeast) {
             Spacer(Modifier.width(8.dp))
-            Text(fmt(need.note), fontSize = 22.sp, fontWeight = FontWeight.Black, color = noteColor(need.note))
+            Text(fmt(need.note), fontSize = 22.sp, fontWeight = FontWeight.Black, color = onCard(noteColor(need.note)))
             TextButton(onClick = { onApply(need.note) }) { Text("Tester") }
         }
     }
@@ -313,7 +313,7 @@ private fun EvalSlider(
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Text(shownValue?.let { fmt(it) } ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Black,
-                    color = if (value != null) noteColor(value) else MaterialTheme.colorScheme.outline,
+                    color = if (value != null) onCard(noteColor(value)) else MaterialTheme.colorScheme.outline,
                     modifier = Modifier.padding(start = 8.dp))
                 if (value != null) {
                     IconButton(onClick = onClear) { Icon(Icons.Default.Clear, "Effacer") }

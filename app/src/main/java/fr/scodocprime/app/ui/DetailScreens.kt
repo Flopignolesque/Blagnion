@@ -106,7 +106,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
                         }
                         m.moyenneIndicative?.let { avg ->
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(fmt(avg), fontSize = 34.sp, fontWeight = FontWeight.Black, color = noteColor(avg))
+                                Text(fmt(avg), fontSize = 34.sp, fontWeight = FontWeight.Black, color = onCard(noteColor(avg)))
                                 Text("moy. indicative", style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
@@ -130,7 +130,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("coef ${um.coef?.let { fmt(it) } ?: "?"}", style = MaterialTheme.typography.labelMedium)
-                                um.moyenne?.let { Text(fmt(it), fontWeight = FontWeight.Bold, color = noteColor(it)) }
+                                um.moyenne?.let { Text(fmt(it), fontWeight = FontWeight.Bold, color = onCard(noteColor(it))) }
                             }
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -266,6 +266,6 @@ private fun ContributionRow(vm: MainViewModel, um: UeModule, totalCoef: Double, 
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(um.moyenne?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, fontSize = 18.sp,
-            color = um.moyenne?.let { noteColor(it) } ?: MaterialTheme.colorScheme.outline)
+            color = um.moyenne?.let { onCard(noteColor(it)) } ?: MaterialTheme.colorScheme.outline)
     }
 }
