@@ -59,16 +59,17 @@ android {
     }
 }
 
-val robolectricJar by configurations.creating { isTransitive = false }
+val robolectric14 by configurations.creating { isTransitive = false }
+val robolectric15 by configurations.creating { isTransitive = false }
 
 tasks.register<Copy>("robolectricSdk") {
-    from(robolectricJar)
+    from(robolectric14, robolectric15)
     into(layout.buildDirectory.dir("robolectric"))
 }
 
 dependencies {
-    robolectricJar("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
-    robolectricJar("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+    robolectric14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectric15("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.15.0")
