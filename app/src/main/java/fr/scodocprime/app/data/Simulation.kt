@@ -26,14 +26,15 @@ object Sim {
         data class Impossible(val note: Double?) : Need
     }
 
-    fun realNote(e: Evaluation): Double? = if (e.hasNote) e.note?.numeric else null
+    fun isAbsent(e: Evaluation): Boolean = e.note?.value?.trim().equals("ABS", true)
 
-    private fun noteOf(e: Evaluation, notes: Map<String, Double>): Double? {
-        notes[e.key]?.let { return it }
-        if (!e.hasNote) return null
-        e.note?.numeric?.let { return it }
-        return if (e.note?.value?.trim().equals("ABS", true)) 0.0 else null
+    fun realNote(e: Evaluation): Double? = when {
+        !e.hasNote -> null
+        isAbsent(e) -> 0.0
+        else -> e.note?.numeric
     }
+
+    private fun noteOf(e: Evaluation, notes: Map<String, Double>): Double? = notes[e.key] ?: realNote(e)
 
     private fun coefOf(e: Evaluation): Double = e.coef.toD() ?: 1.0
 

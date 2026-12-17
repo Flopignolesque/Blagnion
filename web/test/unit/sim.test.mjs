@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { releve as parse } from "../../../auth/src/releve.js";
-import { compute, pending, moduleOrder, solve } from "../../public/js/sim.js";
+import { compute, pending, moduleOrder, realNote, solve } from "../../public/js/sim.js";
 
 const raw = JSON.parse(fs.readFileSync(new URL("../fixtures/releve-sim.json", import.meta.url)));
 
@@ -41,6 +41,20 @@ test("une note simulée ajoute son effet par-dessus ScoDoc", () => {
 
 test("restantes : ni rattrapages ni évals sans poids", () => {
   assert.deepEqual(pending(releve()).map((p) => p.eval.key), ["R1.01|3"]);
+});
+
+test("ABS : vaut 0 et peut être simulée, pas EXC ni une note en attente", () => {
+  const r = releve();
+  const evals = r.modules.flatMap((m) => m.evals);
+  const abs = evals.find((e) => e.key === "SAE1.01|8");
+  assert.equal(realNote(abs), 0);
+  assert.equal(realNote(evals.find((e) => e.key === "SAE1.01|7")), 14);
+  assert.equal(realNote(evals.find((e) => e.key === "R1.01|3")), null);
+  assert.equal(realNote({ ...abs, note: { value: "EXC" } }), null);
+  near(12.4, compute(r, { [abs.key]: 0 }).ues["UE1.1"]);
+  const better = compute(r, { [abs.key]: 10 });
+  near(14.4, better.ues["UE1.1"]);
+  near(12, better.ues["UE1.2"]);
 });
 
 test("matières triées : ressources puis SAÉ, nombres comparés comme des nombres", () => {

@@ -22,12 +22,16 @@ const coefOf = (e) => (e.coef == null ? 1 : e.coef);
 const typeOf = (e) => e.type ?? NORMALE;
 const inTime = (e, until) => until == null || (e.date != null && String(e.date).slice(0, 10) <= until);
 
+export const isAbsent = (e) => String(e.note?.value ?? "").trim().toUpperCase() === "ABS";
+
+export function realNote(e) {
+  if (!hasNote(e)) return null;
+  return isAbsent(e) ? 0 : toD(e.note.value);
+}
+
 function noteOf(e, notes) {
   if (Object.prototype.hasOwnProperty.call(notes, e.key)) return notes[e.key];
-  if (!hasNote(e)) return null;
-  const n = toD(e.note.value);
-  if (n != null) return n;
-  return String(e.note.value).trim().toUpperCase() === "ABS" ? 0 : null;
+  return realNote(e);
 }
 
 export function naturalCompare(a, b) {
