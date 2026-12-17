@@ -26,6 +26,10 @@ import fr.scodocprime.app.data.ScodocClient
 import fr.scodocprime.app.data.Semestre
 import fr.scodocprime.app.data.Tracker
 import fr.scodocprime.app.data.Updates
+import fr.scodocprime.app.edt.FlopError
+import fr.scodocprime.app.edt.addWeeks
+import fr.scodocprime.app.edt.displayWeekFor
+import fr.scodocprime.app.ui.edt.EdtViewModel
 import fr.scodocprime.app.work.NotesWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,9 +37,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.LocalDate
 
 enum class Screen { Login, Main }
-enum class Tab { Home, Notes, News, Absences, Edt, Mail, Iris, More }
+enum class Tab { Home, Notes, News, Absences, Edt, Exams, Mail, Iris, More }
 enum class SortMode(val label: String) { Code("Code"), Moyenne("Moyenne"), Recent("Dernière note") }
 
 sealed interface Route {
@@ -149,6 +154,33 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var mailRefreshTick by mutableStateOf(0)
     var irisRefreshTick by mutableStateOf(0)
     var edtRefreshTick by mutableStateOf(0)
+    var edtRefreshFailed by mutableStateOf(false)
+
+    fun refreshEdt() {
+        EdtViewModel.sharedClient(app).clearMemory()
+        edtRefreshTick++
+    }
+
+    fun prefetchEdt() {
+        val dept = prefs.edtDept ?: return
+        val client = EdtViewModel.sharedClient(app)
+        val week = displayWeekFor(LocalDate.now())
+        viewModelScope.launch {
+            try {
+                client.groupIndex(dept)
+                client.tutors(dept)
+                client.courses(dept, week)
+                client.courses(dept, addWeeks(week, 1))
+            } catch (e: FlopError) {
+            }
+        }
+    }
+
+    suspend fun allReleves(): List<Releve> = withContext(Dispatchers.IO) {
+        (listOfNotNull(selected) + semestres.map { it.id }).distinct().mapNotNull { id ->
+            runCatching { prefs.cachedReleve(id)?.let { Parser.releve(JSONObject(it)) } }.getOrNull()
+        }
+    }
     var activeTheme by mutableStateOf(Themes.byId(prefs.activeTheme).id.also { if (it != prefs.activeTheme) prefs.activeTheme = it })
         private set
     var baseUrl by mutableStateOf(prefs.baseUrl)

@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -71,7 +72,6 @@ import fr.scodocprime.app.edt.dateOf
 import fr.scodocprime.app.edt.displayWeekFor
 import fr.scodocprime.app.edt.formatGap
 import fr.scodocprime.app.edt.formatLongDay
-import fr.scodocprime.app.edt.formatStamp
 import fr.scodocprime.app.edt.formatTime
 import fr.scodocprime.app.edt.formatWeekLabel
 import fr.scodocprime.app.edt.gapsBefore
@@ -150,12 +150,14 @@ fun TimetableView(
                 Text("Lister les prochains cours")
             }
         }
-        evm.data.offlineSince?.let {
-            Text(
-                "Hors ligne — données du ${formatStamp(it)}",
-                color = EdtPalette.muted(dark), fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+        evm.data.updatedAt?.let {
+            key(now) {
+                Text(
+                    "Mis à jour ${fr.scodocprime.app.ui.relTime(it)}",
+                    color = EdtPalette.muted(dark), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         if (!compact && !error) {
             DayStrip(evm.week, evm.days, evm.day, courses.map { it.day }.toSet(), today,
@@ -167,14 +169,15 @@ fun TimetableView(
             )
         }
         val weekMode = compact
+        PullBox(evm.pulling, onRefresh = { evm.pull() }) {
         Box(
             Modifier.fillMaxSize().swipe { d ->
                 if (weekMode || courses.isEmpty()) evm.goWeek(addWeeks(evm.week, d)) else evm.swipeDay(d)
             },
         ) {
-            val key = "${evm.week.year}-${evm.week.week}-${if (weekMode) "" else evm.day.code}-$loading-$error"
+            val shownKey = "${evm.week.year}-${evm.week.week}-${if (weekMode) "" else evm.day.code}-$loading-$error"
             AnimatedContent(
-                targetState = key,
+                targetState = shownKey,
                 transitionSpec = {
                     val d = evm.dir
                     if (d == 0) fadeIn() togetherWith fadeOut()
@@ -183,9 +186,9 @@ fun TimetableView(
                 label = "edt",
             ) { _ ->
                 when {
-                    error -> ErrorState { evm.retry() }
+                    error -> Pullable { ErrorState { evm.retry() } }
                     loading -> Skeletons()
-                    courses.isEmpty() -> EmptyWeek { evm.goWeek(addWeeks(evm.week, 1)) }
+                    courses.isEmpty() -> Pullable { EmptyWeek { evm.goWeek(addWeeks(evm.week, 1)) } }
                     weekMode -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         WeekGrid(evm.week, evm.days, courses, showGroups = false, now = now, onOpen = { open = it })
                         val m = menuFor(menu, today)
@@ -201,9 +204,11 @@ fun TimetableView(
                         onOpen = { open = it },
                         menu = menuFor(menu, dateOf(evm.week, evm.day)),
                         onMenu = onMenu,
+                        tutors = evm.meta.tutors,
                     )
                 }
             }
+        }
         }
     }
 
@@ -273,6 +278,9 @@ internal fun DayStrip(week: IsoWeek, days: List<DayRef>, selected: DayRef, busy:
 }
 
 @Composable
+private fun Pullable(content: @Composable () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { content() }
+
+@Composable
 internal fun StateBox(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(32.dp),
@@ -304,7 +312,7 @@ fun Skeletons() {
 }
 
 @Composable
-private fun DayView(date: LocalDate, courses: List<Course>, showGroups: Boolean, now: LocalDateTime, onOpen: (Course) -> Unit, menu: DayMenu?, onMenu: (LocalDate) -> Unit) {
+private fun DayView(date: LocalDate, courses: List<Course>, showGroups: Boolean, now: LocalDateTime, onOpen: (Course) -> Unit, menu: DayMenu?, onMenu: (LocalDate) -> Unit, tutors: Map<String, fr.scodocprime.app.edt.Tutor>) {
     val sorted = sortDay(courses)
     val gaps = gapsBefore(sorted)
     val dark = LocalEdtDark.current
@@ -326,7 +334,7 @@ private fun DayView(date: LocalDate, courses: List<Course>, showGroups: Boolean,
                     Text(formatTime(c.start), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     Text(formatTime(c.end), fontSize = 13.sp, color = EdtPalette.muted(dark))
                 }
-                CourseCard(c, showGroups, courseState(c, now), Modifier.weight(1f), onOpen = onOpen)
+                CourseCard(c, showGroups, courseState(c, now), Modifier.weight(1f), tutors = tutors, onOpen = onOpen)
             }
         }
         menu?.let { m -> MenuCard(m) { onMenu(m.date) } }
@@ -335,7 +343,7 @@ private fun DayView(date: LocalDate, courses: List<Course>, showGroups: Boolean,
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CourseCard(c: Course, showGroups: Boolean, state: CourseState?, modifier: Modifier = Modifier, compact: Boolean = false, showTime: Boolean = false, onOpen: (Course) -> Unit) {
+fun CourseCard(c: Course, showGroups: Boolean, state: CourseState?, modifier: Modifier = Modifier, compact: Boolean = false, showTime: Boolean = false, tutors: Map<String, fr.scodocprime.app.edt.Tutor> = emptyMap(), onOpen: (Course) -> Unit) {
     val dark = LocalEdtDark.current
     val col = if (isExam(c)) EdtPalette.exam(dark) else edtColors(c.moduleAbbrev)
     val bg = Color(col.bg)
@@ -354,8 +362,17 @@ fun CourseCard(c: Course, showGroups: Boolean, state: CourseState?, modifier: Mo
         Box(Modifier.width(if (compact) 3.dp else 5.dp).fillMaxHeight().background(accent))
         Column(Modifier.padding(if (compact) 4.dp else 10.dp).padding(start = if (compact) 2.dp else 6.dp)) {
             if (compact) {
-                Text(c.moduleAbbrev, color = accent, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(c.room ?: "Distanciel", color = fg, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val room = c.room ?: "Distanciel"
+                val who = c.tutors.joinToString(", ")
+                val tall = c.end - c.start >= 75
+                Text(c.moduleAbbrev, color = accent, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (tall || who.isEmpty()) room else "$room · $who",
+                    color = fg, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (tall && who.isNotEmpty()) {
+                    Text(who, color = fg.copy(alpha = 0.85f), fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 return@Column
             }
             Row {
@@ -368,10 +385,12 @@ fun CourseCard(c: Course, showGroups: Boolean, state: CourseState?, modifier: Mo
                     if (showTime) add("${formatTime(c.start)}–${formatTime(c.end)}")
                     add(courseTypeLabel(c.type))
                     add(c.room ?: "Distanciel")
-                    add(c.tutors.joinToString(", ").ifEmpty { "—" })
                     if (showGroups) add(c.groups.joinToString(", ") { it.name })
                 }
                 for (m in meta) Text(m, color = fg.copy(alpha = 0.85f), fontSize = 14.sp)
+            }
+            if (c.tutors.isNotEmpty()) {
+                Text(c.tutors.joinToString(", ") { fr.scodocprime.app.edt.tutorName(tutors[it], it) }, color = fg.copy(alpha = 0.85f), fontSize = 14.sp)
             }
         }
     }

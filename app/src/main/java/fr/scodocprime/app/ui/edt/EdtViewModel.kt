@@ -28,8 +28,10 @@ import fr.scodocprime.app.edt.defaultDay
 import fr.scodocprime.app.edt.displayWeekFor
 import fr.scodocprime.app.edt.filterCourses
 import fr.scodocprime.app.edt.weekDays
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 
@@ -37,7 +39,7 @@ enum class LoadStatus { Loading, Ready, Error }
 
 data class MetaState(val status: LoadStatus = LoadStatus.Loading, val index: GroupIndex? = null, val tutors: Map<String, Tutor> = emptyMap())
 
-data class WeekState(val status: LoadStatus = LoadStatus.Loading, val courses: List<Course> = emptyList(), val offlineSince: Long? = null)
+data class WeekState(val status: LoadStatus = LoadStatus.Loading, val courses: List<Course> = emptyList(), val updatedAt: Long? = null)
 
 class EdtViewModel(app: Application) : AndroidViewModel(app) {
     val client = sharedClient(app)
@@ -58,6 +60,9 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var dir by mutableIntStateOf(0)
+    var refreshFailed by mutableStateOf(false)
+    var pulling by mutableStateOf(false)
+        private set
 
     private var pendingDay: DayRef? = null
     private var weekJob: Job? = null
@@ -82,7 +87,8 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         val deptChanged = this.dept != dept
         this.dept = dept
         this.target = target
-        if (deptChanged || meta.status == LoadStatus.Error) loadMeta()
+        if (deptChanged) meta = MetaState()
+        if (meta.status != LoadStatus.Ready) loadMeta()
         goWeek(week ?: displayWeekFor(LocalDate.now()))
         loadMenu()
     }
@@ -95,15 +101,21 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadMeta() {
         val d = dept ?: return
-        meta = MetaState(LoadStatus.Loading)
+        val had = meta.status == LoadStatus.Ready
+        if (!had) meta = MetaState(LoadStatus.Loading)
         viewModelScope.launch {
-            meta = try {
+            if (!had) client.storedGroupIndex(d)?.let { index ->
+                val known = client.storedTutors(d).associateBy { it.username }
+                if (dept == d) meta = MetaState(LoadStatus.Ready, index, known)
+            }
+            val fresh = try {
                 val index = client.groupIndex(d)
                 val tutors = try { client.tutors(d) } catch (e: FlopError) { emptyList() }
                 MetaState(LoadStatus.Ready, index, tutors.associateBy { it.username })
             } catch (e: FlopError) {
-                MetaState(LoadStatus.Error)
+                if (meta.status == LoadStatus.Ready) null else MetaState(LoadStatus.Error)
             }
+            if (fresh != null && dept == d) meta = fresh
         }
     }
 
@@ -138,19 +150,29 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         val d = dept ?: return
         weekJob?.cancel()
         if (!silent) data = WeekState(LoadStatus.Loading)
+        var placed = silent
+        fun show(list: List<Course>, at: Long?) {
+            data = WeekState(LoadStatus.Ready, list, at)
+            if (placed) return
+            placed = true
+            val next = pendingDay
+            pendingDay = null
+            day = next?.takeIf { it in days } ?: defaultDay(w, days, LocalDate.now())
+        }
         weekJob = viewModelScope.launch {
+            if (!silent) client.storedCourses(d, w)?.let { show(it.value, it.at) }
             try {
                 val list = client.courses(d, w)
-                data = WeekState(LoadStatus.Ready, list, client.offlineSince(client.scheduledCoursesPath(d, w)))
-                loadedAt = System.currentTimeMillis()
-                if (!silent) {
-                    val next = pendingDay
-                    pendingDay = null
-                    day = next?.takeIf { it in days } ?: defaultDay(w, days, LocalDate.now())
-                }
+                val old = client.offlineSince(client.scheduledCoursesPath(d, w))
+                show(list, old ?: withContext(Dispatchers.IO) { client.fetchedAt(d, w) })
+                refreshFailed = old != null
+                if (old == null) loadedAt = System.currentTimeMillis()
             } catch (e: FlopError) {
-                if (!silent || data.status != LoadStatus.Ready) data = WeekState(LoadStatus.Error)
+                if (data.status != LoadStatus.Ready) data = WeekState(LoadStatus.Error)
+                refreshFailed = true
             }
+            pulling = false
+            if (!refreshFailed) try { client.courses(d, addWeeks(w, 1)) } catch (e: FlopError) { }
         }
     }
 
@@ -161,24 +183,42 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() {
         if (dept == null) return
+        client.clearMemory()
         loadMeta()
         load(week, silent = data.status == LoadStatus.Ready)
         if (prefs.edtShowMenu) loadMenu()
     }
 
+    fun pull() {
+        pulling = true
+        refresh()
+    }
+
     fun refreshOnResume() {
-        if (dept == null) return
+        if (dept == null || weekJob?.isActive == true) return
         if (meta.status == LoadStatus.Error) loadMeta()
         if (data.status == LoadStatus.Error) load(week, silent = false)
-        else if (System.currentTimeMillis() - loadedAt > FlopClient.CACHE_TTL_MS) load(week, silent = true)
+        else if (System.currentTimeMillis() - loadedAt > RESUME_MS) {
+            client.clearMemory()
+            load(week, silent = true)
+        }
         if (menu.isEmpty() && prefs.edtShowMenu) loadMenu()
     }
 
     companion object {
+        private const val RESUME_MS = 60_000L
+
         @Volatile private var shared: FlopClient? = null
 
         fun sharedClient(ctx: Context): FlopClient = shared ?: synchronized(this) {
-            shared ?: FlopClient(HttpFetcher, File(ctx.applicationContext.cacheDir, "edt")).also { shared = it }
+            shared ?: FlopClient(HttpFetcher, storage(ctx.applicationContext)).also { shared = it }
+        }
+
+        private fun storage(ctx: Context): File {
+            val dir = File(ctx.filesDir, "edt")
+            val old = File(ctx.cacheDir, "edt")
+            if (!dir.exists() && old.exists()) old.renameTo(dir)
+            return dir
         }
     }
 }

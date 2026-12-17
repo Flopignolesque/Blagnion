@@ -1,7 +1,7 @@
 package fr.scodocprime.app.data
 
 enum class NavItem(val id: String) {
-    Home("home"), Notes("notes"), Edt("edt"), Mail("mail"), Absences("absences"), Iris("iris"), News("news"), Settings("settings"),
+    Home("home"), Notes("notes"), Edt("edt"), Mail("mail"), Absences("absences"), Iris("iris"), News("news"), Settings("settings"), Exams("exams"),
 }
 
 sealed interface NavSlot {
@@ -42,7 +42,7 @@ data class NavLayout(val bar: List<NavItem>, val grid: List<NavItem>) {
 
         val DEFAULT = NavLayout(
             listOf(NavItem.Home, NavItem.Notes, NavItem.Edt, NavItem.Mail),
-            listOf(NavItem.Absences, NavItem.Iris, NavItem.News, NavItem.Settings),
+            listOf(NavItem.Absences, NavItem.Iris, NavItem.News, NavItem.Settings, NavItem.Exams),
         )
 
         fun parse(s: String?): NavLayout {

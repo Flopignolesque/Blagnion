@@ -56,8 +56,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -90,7 +93,14 @@ val NavItem.label: String
         NavItem.Iris -> "Iris"
         NavItem.News -> "Nouveautés"
         NavItem.Settings -> "Paramètres"
+        NavItem.Exams -> "Examens"
     }
+
+private val SchoolIcon: ImageVector by lazy {
+    ImageVector.Builder("Examens", 24.dp, 24.dp, 24f, 24f)
+        .addPath(addPathNodes("M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"), fill = SolidColor(Color.Black))
+        .build()
+}
 
 private val NavItem.icon: ImageVector
     get() = when (this) {
@@ -102,6 +112,7 @@ private val NavItem.icon: ImageVector
         NavItem.Iris -> Icons.Default.Create
         NavItem.News -> Icons.Default.Notifications
         NavItem.Settings -> Icons.Default.Settings
+        NavItem.Exams -> SchoolIcon
     }
 
 val NavItem.tab: Tab?
@@ -114,6 +125,7 @@ val NavItem.tab: Tab?
         NavItem.Iris -> Tab.Iris
         NavItem.News -> Tab.News
         NavItem.Settings -> null
+        NavItem.Exams -> Tab.Exams
     }
 
 class NavDragState {

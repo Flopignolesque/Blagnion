@@ -1,6 +1,8 @@
 package fr.scodocprime.app.edt
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import java.io.File
@@ -40,6 +42,8 @@ object HttpFetcher : Fetcher {
     }
 }
 
+data class Stored<T>(val at: Long, val value: T)
+
 class FlopClient(
     private val fetcher: Fetcher,
     private val offlineDir: File,
@@ -49,6 +53,8 @@ class FlopClient(
 
     private val memory = ConcurrentHashMap<String, Entry>()
     private val stale = ConcurrentHashMap<String, Long>()
+    private val fetched = ConcurrentHashMap<String, Long>()
+    private val locks = ConcurrentHashMap<String, Mutex>()
 
     fun clearMemory() {
         memory.clear()
@@ -56,6 +62,8 @@ class FlopClient(
     }
 
     fun offlineSince(path: String): Long? = stale[path]
+
+    fun fetchedAt(dept: String, week: IsoWeek): Long? = scheduledCoursesPath(dept, week).let { fetched[it] ?: readStored(it)?.first }
 
     private fun api(path: String, vararg params: Pair<String, Any>): String =
         "/$FLOP_LANG/api/$path?" + params.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v.toString(), "UTF-8")}" }
@@ -80,6 +88,7 @@ class FlopClient(
         text.substring(0, nl).toLong() to text.substring(nl + 1)
     }.getOrNull()
 
+    @Synchronized
     private fun writeStored(path: String, body: String) {
         runCatching {
             offlineDir.mkdirs()
@@ -95,29 +104,62 @@ class FlopClient(
     private fun requestWithCopy(url: String, path: String): String = try {
         fetcher.get(url).also { stale.remove(path) }
     } catch (e: FlopError) {
-        val copy = if (e.kind == FlopError.Kind.Network && persisted(path)) readStored(path) else null
+        val copy = if (persisted(path)) readStored(path) else null
         if (copy == null) throw e
         stale[path] = copy.first
         copy.second
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private suspend fun <T : Any> cached(path: String, url: String = FLOP_BASE + path, parse: (String) -> T): T = withContext(Dispatchers.IO) {
-        memory[url]?.let { if (clock() - it.at < CACHE_TTL_MS) return@withContext it.value as T }
-        val body = requestWithCopy(url, path)
-        val value = try { parse(body) } catch (e: JSONException) { throw FlopError(FlopError.Kind.Parse) } catch (e: RuntimeException) {
-            if (e is FlopError) throw e else throw FlopError(FlopError.Kind.Parse)
-        }
-        if (stale.containsKey(path)) {
-            memory.remove(url)
-        } else {
-            if (persisted(path)) writeStored(path, body)
-            memory[url] = Entry(clock(), value)
-        }
-        value
+    private fun <T> parseOrFail(body: String, parse: (String) -> T): T = try { parse(body) } catch (e: JSONException) {
+        throw FlopError(FlopError.Kind.Parse)
+    } catch (e: RuntimeException) {
+        if (e is FlopError) throw e else throw FlopError(FlopError.Kind.Parse)
     }
 
-    suspend fun constraints(dept: String): Map<String, Int> = cached(api("fetch/constraints/", "dept" to dept)) { parseConstraints(it) }
+    private suspend fun <T : Any> stored(path: String, parse: (String) -> T): Stored<T>? = withContext(Dispatchers.IO) {
+        val (at, body) = readStored(path) ?: return@withContext null
+        try { Stored(at, parseOrFail(body, parse)) } catch (e: FlopError) { null }
+    }
+
+    suspend fun storedCourses(dept: String, week: IsoWeek): Stored<List<Course>>? {
+        val durations = stored(constraintsPath(dept)) { parseConstraints(it) }?.value ?: emptyMap()
+        return stored(scheduledCoursesPath(dept, week)) { normalizeCourses(it, dept, week, durations) }
+    }
+
+    suspend fun storedGroupIndex(dept: String): GroupIndex? {
+        val transversal = stored(transversalPath(dept)) { it }?.value
+        return stored(treePath(dept)) { buildGroupIndex(it, transversal) }?.value
+    }
+
+    suspend fun storedTutors(dept: String): List<Tutor> = stored(tutorsPath(dept)) { parseTutors(it) }?.value ?: emptyList()
+
+    private fun constraintsPath(dept: String) = api("fetch/constraints/", "dept" to dept)
+    private fun treePath(dept: String) = api("groups/structural/tree/", "dept" to dept)
+    private fun transversalPath(dept: String) = api("groups/transversal/", "dept" to dept)
+    private fun tutorsPath(dept: String) = api("user/tutor/", "dept" to dept)
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T : Any> cached(path: String, url: String = FLOP_BASE + path, parse: (String) -> T): T = withContext(Dispatchers.IO) {
+        locks.getOrPut(url) { Mutex() }.withLock {
+            memory[url]?.let { if (clock() - it.at < CACHE_TTL_MS) return@withContext it.value as T }
+            val body = requestWithCopy(url, path)
+            val value = try { parseOrFail(body, parse) } catch (e: FlopError) {
+                val copy = (if (persisted(path) && !stale.containsKey(path)) readStored(path) else null) ?: throw e
+                stale[path] = copy.first
+                parseOrFail(copy.second, parse)
+            }
+            if (stale.containsKey(path)) {
+                memory.remove(url)
+            } else {
+                if (persisted(path)) writeStored(path, body)
+                memory[url] = Entry(clock(), value)
+                fetched[path] = clock()
+            }
+            value
+        }
+    }
+
+    suspend fun constraints(dept: String): Map<String, Int> = cached(constraintsPath(dept)) { parseConstraints(it) }
 
     suspend fun courses(dept: String, week: IsoWeek): List<Course> {
         val durations = try { constraints(dept) } catch (e: FlopError) { emptyMap() }
@@ -125,12 +167,12 @@ class FlopClient(
     }
 
     suspend fun groupIndex(dept: String): GroupIndex {
-        val tree = cached(api("groups/structural/tree/", "dept" to dept)) { it.also { s -> org.json.JSONArray(s) } }
-        val transversal = try { cached(api("groups/transversal/", "dept" to dept)) { it.also { s -> org.json.JSONArray(s) } } } catch (e: FlopError) { null }
+        val tree = cached(treePath(dept)) { it.also { s -> org.json.JSONArray(s) } }
+        val transversal = try { cached(transversalPath(dept)) { it.also { s -> org.json.JSONArray(s) } } } catch (e: FlopError) { null }
         return withContext(Dispatchers.Default) { buildGroupIndex(tree, transversal) }
     }
 
-    suspend fun tutors(dept: String): List<Tutor> = cached(api("user/tutor/", "dept" to dept)) { parseTutors(it) }
+    suspend fun tutors(dept: String): List<Tutor> = cached(tutorsPath(dept)) { parseTutors(it) }
 
     suspend fun modules(dept: String): List<ModuleInfo> =
         cached("/$FLOP_LANG/edt/${URLEncoder.encode(dept, "UTF-8")}/fetch_all_modules_with_desc") { parseModules(it) }

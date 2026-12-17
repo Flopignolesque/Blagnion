@@ -30,6 +30,7 @@ import fr.scodocprime.app.edt.Filter
 import fr.scodocprime.app.edt.FlopClient
 import fr.scodocprime.app.edt.FlopError
 import fr.scodocprime.app.edt.GroupIndex
+import fr.scodocprime.app.edt.GroupKey
 import fr.scodocprime.app.edt.IsoWeek
 import fr.scodocprime.app.edt.Target
 import fr.scodocprime.app.edt.Tutor
@@ -50,19 +51,24 @@ private sealed interface Loaded {
 }
 
 @Composable
-fun EdtLister(client: FlopClient, dept: String, target: Target, onWeek: () -> Unit, onTimetable: (Target, IsoWeek) -> Unit, onLister: (Target) -> Unit) {
+fun EdtLister(client: FlopClient, dept: String, target: Target, own: GroupKey?, onWeek: () -> Unit, onTimetable: (Target, IsoWeek) -> Unit, onLister: (Target) -> Unit) {
     val now = rememberNow()
     var weeks by remember { mutableIntStateOf(LISTER_WEEKS) }
     var attempt by remember { mutableIntStateOf(0) }
     val loaded = remember { mutableStateMapOf<String, Loaded>() }
     var tutors by remember { mutableStateOf<List<Tutor>>(emptyList()) }
     var index by remember { mutableStateOf<GroupIndex?>(null) }
+    var noIndex by remember { mutableStateOf(false) }
+    var wide by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Course?>(null) }
     val muted = EdtPalette.muted(LocalEdtDark.current)
 
     LaunchedEffect(dept) {
         tutors = try { client.tutors(dept) } catch (e: FlopError) { emptyList() }
-        if (target is Target.Group) index = try { client.groupIndex(dept) } catch (e: FlopError) { null }
+        if (target is Target.Group || own != null) {
+            index = try { client.groupIndex(dept) } catch (e: FlopError) { null }
+            noIndex = index == null
+        }
     }
     val start = isoWeekOf(now.toLocalDate())
     val depts = departmentsForTarget(target, dept, tutors)
@@ -78,7 +84,8 @@ fun EdtLister(client: FlopClient, dept: String, target: Target, onWeek: () -> Un
     }
 
     val results = jobs.map { loaded[it.third] }
-    val pending = results.any { it == null }
+    val mine = own != null && !wide && !noIndex
+    val pending = results.any { it == null } || (mine && index == null)
     val failed = results.any { it == Loaded.Failed }
     val all = results.filterIsInstance<Loaded.Ok>().flatMap { it.courses }
     val filter: Filter? = when (target) {
@@ -87,7 +94,13 @@ fun EdtLister(client: FlopClient, dept: String, target: Target, onWeek: () -> Un
         is Target.Room -> Filter.Room(target.id)
         is Target.Module -> Filter.Module(target.id)
     }
-    val list = if (filter != null) upcoming(filterCourses(all, filter), now) else emptyList()
+    val everyone = if (filter != null) upcoming(filterCourses(all, filter), now) else emptyList()
+    val ownIndex = index
+    val list = when {
+        !mine -> everyone
+        ownIndex == null -> emptyList()
+        else -> filterCourses(everyone, Filter.Group(own!!, ownIndex))
+    }
     val byDay = list.groupBy { formatLongDay(it.date) }
     val title = targetTitle(target, index, tutors.associateBy { it.username }, all)
 
@@ -100,9 +113,19 @@ fun EdtLister(client: FlopClient, dept: String, target: Target, onWeek: () -> Un
             Text(if (pending) "Chargement…" else "${list.size} cours sur les $weeks prochaines semaines", color = muted)
             Text(" · ", color = muted)
             Text(
-                "Voir la semaine", color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
+                "Voir", color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clickable(onClick = onWeek),
             )
+        }
+        if (own != null && !noIndex) {
+            Row {
+                Text(if (wide) "Toute la promo" else "Ton groupe : ${targetTitle(Target.Group(own), index, emptyMap(), emptyList())}", color = muted)
+                Text(" · ", color = muted)
+                Text(
+                    if (wide) "Seulement mon groupe" else "Toute la promo", color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
+                    modifier = Modifier.clickable { wide = !wide },
+                )
+            }
         }
         if (failed) {
             Text("Certaines semaines n'ont pas pu être chargées", fontWeight = FontWeight.Bold)
@@ -115,7 +138,7 @@ fun EdtLister(client: FlopClient, dept: String, target: Target, onWeek: () -> Un
         }
         for ((label, cs) in byDay) {
             Text(label, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
-            for (c in cs) CourseCard(c, showGroups = true, state = null, modifier = Modifier.fillMaxWidth(), showTime = true, onOpen = { open = it })
+            for (c in cs) CourseCard(c, showGroups = true, state = null, modifier = Modifier.fillMaxWidth(), showTime = true, tutors = tutors.associateBy { it.username }, onOpen = { open = it })
         }
         OutlinedButton(onClick = { weeks += LISTER_WEEKS }, enabled = !pending) { Text("Charger $LISTER_WEEKS semaines de plus") }
     }
