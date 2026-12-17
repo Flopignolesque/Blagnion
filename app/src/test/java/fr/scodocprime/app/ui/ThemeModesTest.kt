@@ -8,6 +8,13 @@ class ThemeModesTest {
         for (t in Themes.all) assertEquals((t.light == null) == (t.dark == null), t.hasModes, t.id)
     }
 
+    @Test fun neonOnlyForRainbow() {
+        for (t in Themes.all) {
+            assertEquals(t.id == "arcenciel", t.modes().any { it.first == MODE_NEON }, t.id)
+            assertEquals(if (t.id == "arcenciel") MODE_NEON else 2, t.shownMode(MODE_NEON), t.id)
+        }
+    }
+
     @Test fun spectrumGoesFromRedToViolet() {
         assertEquals(spectrumAt(0f), spectrumAt(-3f))
         assertEquals(spectrumAt(1f), spectrumAt(9f))

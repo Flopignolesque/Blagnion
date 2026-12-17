@@ -109,6 +109,7 @@ private val RB_PASTELS = listOf(
 @Composable
 fun RainbowDecor() {
     val light = rainbowIsLight()
+    val neon = LocalRainbowNeon.current
     val touch = LocalTouch.current
     val tilt = LocalTilt.current
     val time = rbClock()
@@ -121,6 +122,15 @@ fun RainbowDecor() {
             val o = Offset(x * w + drift * sin(t * 0.5f + i) + tilt.x * drift, y * size.height + drift * cos(t * 0.4f + i * 2f) + tilt.y * drift)
             val r = w * 0.62f
             drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.85f), c.copy(alpha = 0f)), center = o, radius = r), r, o)
+        }
+        if (neon) for (i in 0 until 5) {
+            val o = Offset(
+                w * (0.5f + 0.4f * sin(t * (0.07f + i * 0.023f) + i * 1.7f) + tilt.x * 0.06f),
+                size.height * (0.5f + 0.42f * cos(t * (0.05f + i * 0.019f) + i * 2.3f) + tilt.y * 0.04f),
+            )
+            val c = rbHsv(t * 36f + i * 72f, 0.85f, 1f, 0.30f)
+            val r = w * 0.62f
+            drawCircle(Brush.radialGradient(listOf(c, c.copy(alpha = 0f)), center = o, radius = r), r, o)
         }
         val now = SystemClock.uptimeMillis()
         for (tap in touch.taps) {
@@ -270,6 +280,10 @@ val LocalRainbowStart = staticCompositionLocalOf { 0.10f }
 @Composable
 fun rainbowIsLight(): Boolean = LocalRootBackground.current.luminance() > 0.5f
 
+@Composable
+private fun rainbowIsSpectrum(): Boolean =
+    LocalAppTheme.current.id == "arcenciel" && !LocalRainbowNeon.current && !rainbowIsLight()
+
 private val RB_SPECTRUM = listOf(
     Color(0xFFFF5C5C), Color(0xFFFF9F43), Color(0xFFFFE14D), Color(0xFF4DDF86),
     Color(0xFF46BDF5), Color(0xFF7C8CFF), Color(0xFFD077FF),
@@ -299,6 +313,18 @@ fun rainbowCardModifier(): Modifier {
         drawRoundRect(Color.White.copy(alpha = 0.55f), cornerRadius = cr)
         drawRoundRect(Color.White.copy(alpha = 0.95f), Offset(sw / 2f, sw / 2f), Size(size.width - sw, size.height - sw), cr, Stroke(sw))
     }
+    if (LocalRainbowNeon.current) {
+        val time = rbClock()
+        return Modifier.drawBehind {
+            val cr = CornerRadius(14.dp.toPx())
+            val sw = 1.5.dp.toPx()
+            drawRoundRect(Color(0x75181826), cornerRadius = cr)
+            drawRoundRect(
+                Brush.sweepGradient(List(7) { rbHsv(time.floatValue * 36f + it * 60f, 0.75f, 1f, 0.85f) }, center = center),
+                Offset(sw / 2f, sw / 2f), Size(size.width - sw, size.height - sw), cr, Stroke(sw),
+            )
+        }
+    }
     val (place, track) = rainbowPlace()
     return track.clip(RoundedCornerShape(14.dp)).drawBehind {
         val c = spectrumAt(place.value)
@@ -310,8 +336,11 @@ fun rainbowCardModifier(): Modifier {
 @Composable
 fun rainbowPillInk(): Color = if (rainbowIsLight()) Color(0xFF2A2440) else Color(0xFF08080C)
 
+private val RB_HOLO = listOf(Color(0xFFFFC2F0), Color(0xFFB2FFF2), Color(0xFFE0E0FF), Color(0xFFFFF5B2))
+
 fun Modifier.rainbowPill(): Modifier = composed {
     if (rainbowIsLight()) return@composed Modifier.background(Color.White.copy(alpha = 0.85f))
+    if (LocalRainbowNeon.current) return@composed Modifier.background(Brush.linearGradient(RB_HOLO))
     val (place, track) = rainbowPlace()
     track.drawBehind { drawRect(spectrumAt(place.value)) }
 }
@@ -319,7 +348,7 @@ fun Modifier.rainbowPill(): Modifier = composed {
 @Composable
 fun CodeLabel(code: String) {
     val style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-    if (LocalAppTheme.current.id != "arcenciel" || rainbowIsLight()) {
+    if (!rainbowIsSpectrum()) {
         Text(code, style = style, color = MaterialTheme.colorScheme.primary)
         return
     }
@@ -335,12 +364,13 @@ fun onCard(c: Color): Color =
 fun navBarColor(): Color = when {
     LocalAppTheme.current.id != "arcenciel" -> NavigationBarDefaults.containerColor
     rainbowIsLight() -> Color.White.copy(alpha = 0.5f)
+    LocalRainbowNeon.current -> Color(0x990B0B12)
     else -> Color.Black
 }
 
 @Composable
 fun navItemColors(index: Int, count: Int): NavigationBarItemColors {
-    if (LocalAppTheme.current.id != "arcenciel" || rainbowIsLight()) return NavigationBarItemDefaults.colors()
+    if (!rainbowIsSpectrum()) return NavigationBarItemDefaults.colors()
     val c = spectrumAt(index / (count - 1f).coerceAtLeast(1f))
     return NavigationBarItemDefaults.colors(
         selectedIconColor = c, selectedTextColor = c, unselectedIconColor = c, unselectedTextColor = c, indicatorColor = c.copy(alpha = 0.25f),

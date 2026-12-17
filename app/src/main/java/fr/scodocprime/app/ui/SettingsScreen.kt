@@ -278,7 +278,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 4.dp)) {
                         val current = Themes.byId(vm.activeTheme)
-                        if (current.hasModes) ChoiceRow("Mode", THEME_MODES, vm.theme) { vm.setThemeMode(it) }
+                        if (current.hasModes) ChoiceRow("Mode", current.modes(), current.shownMode(vm.theme)) { vm.setThemeMode(it) }
                         ListItem(
                             headlineContent = { Text("Thème") },
                             supportingContent = { Text("${current.emoji} ${current.name}") },

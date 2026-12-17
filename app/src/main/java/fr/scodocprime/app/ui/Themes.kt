@@ -131,6 +131,15 @@ private val KAWAII_LIGHT = lightColorScheme(
     surfaceContainerHighest = Color(0xD9FFD3E9), surfaceContainerLow = Color(0xD9FFEEF7),
 )
 
+val RAINBOW_NEON = darkS(
+    bg = 0xFF0B0B12, surface = 0xFF0B0B12, primary = 0xFFFFFFFF, onPrimary = 0xFF0B0B12,
+    tertiary = 0xFFFF8AD8, onSurface = 0xFFFFFFFF, onVariant = 0xFFD6D6E6,
+    container = 0xFF1C1C28, outline = 0xFF8E8EA4, secondary = 0xFF4FD8FF,
+).copy(
+    surface = Color(0x000B0B12), surfaceContainerLow = Color(0xFF12121C),
+    secondaryContainer = Color(0xFF34344A), onSecondaryContainer = Color.White,
+)
+
 object Themes {
 
     private fun base(id: String, name: String, emoji: String, preview: List<Long>) =
@@ -270,7 +279,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "arcenciel", name = "Arc-en-ciel", emoji = "🌈",
-            description = "Pastel en clair, couleurs vives en sombre",
+            description = "Pastel en clair, vif en sombre, ou néon",
             light = lightS(
                 bg = 0xFFFBF7FF, surface = 0xFFFFFFFF, primary = 0xFF5B3FC4, onPrimary = 0xFFFFFFFF,
                 tertiary = 0xFFC2185B, onSurface = 0xFF2A2440, onVariant = 0xFF574F70,

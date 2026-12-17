@@ -28,7 +28,15 @@ val LocalKawaii = staticCompositionLocalOf { false }
 
 val LocalRootBackground = staticCompositionLocalOf { Color.Black }
 
+const val MODE_NEON = 3
+
 val THEME_MODES = listOf(0 to "Système", 1 to "Clair", 2 to "Sombre")
+
+fun ThemeSpec.modes(): List<Pair<Int, String>> = if (id == "arcenciel") THEME_MODES + (MODE_NEON to "Néon") else THEME_MODES
+
+fun ThemeSpec.shownMode(mode: Int): Int = if (modes().any { it.first == mode }) mode else 2
+
+val LocalRainbowNeon = staticCompositionLocalOf { false }
 
 val ThemeSpec.hasModes: Boolean get() = force == null
 
@@ -85,11 +93,13 @@ fun AppTheme(mode: Int = 0, themeId: String = "auto", content: @Composable () ->
     val sysDark = isSystemInDarkTheme()
     val dark = spec.force ?: when (mode) {
         1 -> false
-        2, 3 -> true
+        2, MODE_NEON -> true
         else -> sysDark
     }
     val ctx = LocalContext.current
+    val neon = spec.id == "arcenciel" && mode == MODE_NEON
     val scheme0 = when {
+        neon -> RAINBOW_NEON
         spec.light == null && spec.dark == null -> when {
             Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
             else -> fallbackScheme(dark)
@@ -102,6 +112,7 @@ fun AppTheme(mode: Int = 0, themeId: String = "auto", content: @Composable () ->
 
     CompositionLocalProvider(
         LocalAppTheme provides spec,
+        LocalRainbowNeon provides neon,
         LocalKawaii provides (spec.id == "kawaii"),
         LocalRootBackground provides rootBg,
     ) {
