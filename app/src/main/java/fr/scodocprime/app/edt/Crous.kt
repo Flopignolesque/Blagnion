@@ -71,3 +71,30 @@ fun parseCrousMenu(html: String): List<DayMenu> {
     }
     return days
 }
+
+enum class MenuCourse(val label: String) { Starters("Entrées"), Mains("Plats"), Desserts("Desserts") }
+
+private val STARTER = Regex("entr[ée]e", RegexOption.IGNORE_CASE)
+private val DESSERT = Regex("dessert", RegexOption.IGNORE_CASE)
+
+fun menuRows(meal: Meal): List<Pair<MenuCourse, List<MenuSection>>> {
+    val by = meal.sections.groupBy {
+        when {
+            STARTER.containsMatchIn(it.title) -> MenuCourse.Starters
+            DESSERT.containsMatchIn(it.title) -> MenuCourse.Desserts
+            else -> MenuCourse.Mains
+        }
+    }
+    return MenuCourse.entries.map { it to (by[it] ?: emptyList()) }
+}
+
+fun menuWeekDays(menu: List<DayMenu>, week: IsoWeek): List<DayRef> =
+    DayRef.entries.filter { d -> d.ordinal < 5 || menu.any { it.date == dateOf(week, d) } }
+
+fun stepMenuDay(menu: List<DayMenu>, date: LocalDate, step: Int): LocalDate {
+    var d = date.plusDays(step.toLong())
+    while (d.dayOfWeek.value > 5 && menu.none { it.date == d }) d = d.plusDays(step.toLong())
+    return d
+}
+
+fun nextMenuDay(menu: List<DayMenu>, date: LocalDate): LocalDate? = menu.map { it.date }.filter { it > date }.minOrNull()

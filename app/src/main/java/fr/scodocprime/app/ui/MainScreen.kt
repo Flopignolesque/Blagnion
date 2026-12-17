@@ -78,6 +78,7 @@ fun MainScreen(vm: MainViewModel) {
         is Route.Simulator -> SimulatorScreen(vm, r.ueCode)
         is Route.EdtTimetable -> fr.scodocprime.app.ui.edt.EdtTimetableScreen(vm, r.dept, r.target, r.week)
         is Route.EdtLister -> fr.scodocprime.app.ui.edt.EdtListerScreen(vm, r.dept, r.target)
+        is Route.Menu -> fr.scodocprime.app.ui.edt.MenuScreen(vm, r.date)
         Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
         null -> Tabs(vm, sites)
     }
@@ -109,6 +110,13 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             vm.message = null
         }
     }
+    val drag = remember { NavDragState() }
+    NavCustomizer(
+        drag, vm.navLayout, vm.navEditing,
+        onEdit = { vm.startNavEdit() },
+        onChange = { vm.updateNav(it) },
+        onHomeFixed = { vm.message = "Accueil reste toujours dans la barre" },
+    ) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -123,7 +131,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                             Tab.Edt -> v.edtTab
                             Tab.Mail -> "Mails"
                             Tab.Iris -> "Iris"
-                            Tab.More -> "Plus"
+                            Tab.More -> if (vm.navEditing) "Personnaliser" else "Plus"
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -151,7 +159,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 },
             )
         },
-        bottomBar = { BottomTabs(vm) },
+        bottomBar = { BottomTabs(drag, vm.navLayout, vm.tab, vm.navEditing, vm.unreadCount, onOpen = { vm.openNav(it) }, onMore = { vm.tab = Tab.More }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
         val trans = LocalAppTheme.current.transition
@@ -166,7 +174,12 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             return@AnimatedContent
         }
         if (tab == Tab.More) {
-            MoreTab(vm)
+            MoreGrid(
+                drag, vm.navLayout, vm.navEditing, vm.unreadCount,
+                onOpen = { vm.openNav(it) },
+                onReset = { vm.updateNav(fr.scodocprime.app.data.NavLayout.DEFAULT) },
+                onDone = { vm.stopNavEdit() },
+            )
             return@AnimatedContent
         }
         if (tab == Tab.Mail || tab == Tab.Iris) {
@@ -201,6 +214,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             }
         }
         }
+    }
     }
 }
 

@@ -117,6 +117,7 @@ fun TimetableView(
     onOpenTimetable: (fr.scodocprime.app.edt.Target, IsoWeek) -> Unit,
     onOpenLister: (fr.scodocprime.app.edt.Target) -> Unit,
     onSearch: () -> Unit,
+    onMenu: (LocalDate) -> Unit,
 ) {
     val target = evm.target ?: return
     val dept = evm.dept ?: return
@@ -189,7 +190,7 @@ fun TimetableView(
                         WeekGrid(evm.week, evm.days, courses, showGroups = false, now = now, onOpen = { open = it })
                         val m = menuFor(menu, today)
                         if (m != null && fr.scodocprime.app.edt.isoWeekOf(today) == evm.week) {
-                            Box(Modifier.padding(16.dp)) { MenuCard(m) }
+                            Box(Modifier.padding(16.dp)) { MenuCard(m) { onMenu(m.date) } }
                         }
                     }
                     else -> DayView(
@@ -199,6 +200,7 @@ fun TimetableView(
                         now = now,
                         onOpen = { open = it },
                         menu = menuFor(menu, dateOf(evm.week, evm.day)),
+                        onMenu = onMenu,
                     )
                 }
             }
@@ -241,7 +243,7 @@ private fun TopBar(title: String, onTitle: (() -> Unit)?, week: IsoWeek, isCurre
 }
 
 @Composable
-private fun DayStrip(week: IsoWeek, days: List<DayRef>, selected: DayRef, busy: Set<DayRef>, today: LocalDate, onSelect: (DayRef) -> Unit, onSwipeWeek: (Int) -> Unit) {
+internal fun DayStrip(week: IsoWeek, days: List<DayRef>, selected: DayRef, busy: Set<DayRef>, today: LocalDate, onSelect: (DayRef) -> Unit, onSwipeWeek: (Int) -> Unit) {
     val dark = LocalEdtDark.current
     val accent = EdtPalette.accent(dark)
     val onAccent = if (dark) Color(0xFF10161E) else Color.White
@@ -271,7 +273,7 @@ private fun DayStrip(week: IsoWeek, days: List<DayRef>, selected: DayRef, busy: 
 }
 
 @Composable
-private fun StateBox(content: @Composable () -> Unit) {
+internal fun StateBox(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -302,7 +304,7 @@ fun Skeletons() {
 }
 
 @Composable
-private fun DayView(date: LocalDate, courses: List<Course>, showGroups: Boolean, now: LocalDateTime, onOpen: (Course) -> Unit, menu: DayMenu?) {
+private fun DayView(date: LocalDate, courses: List<Course>, showGroups: Boolean, now: LocalDateTime, onOpen: (Course) -> Unit, menu: DayMenu?, onMenu: (LocalDate) -> Unit) {
     val sorted = sortDay(courses)
     val gaps = gapsBefore(sorted)
     val dark = LocalEdtDark.current
@@ -327,7 +329,7 @@ private fun DayView(date: LocalDate, courses: List<Course>, showGroups: Boolean,
                 CourseCard(c, showGroups, courseState(c, now), Modifier.weight(1f), onOpen = onOpen)
             }
         }
-        menu?.let { MenuCard(it) }
+        menu?.let { m -> MenuCard(m) { onMenu(m.date) } }
     }
 }
 

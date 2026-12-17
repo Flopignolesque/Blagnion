@@ -11,10 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -26,8 +22,7 @@ import fr.scodocprime.app.edt.DayMenu
 private val MAIN = Regex("traditionnel|plat", RegexOption.IGNORE_CASE)
 
 @Composable
-fun MenuCard(day: DayMenu, restaurant: String = CROUS_RESTAURANT) {
-    var open by remember(day) { mutableStateOf(false) }
+fun MenuCard(day: DayMenu, restaurant: String = CROUS_RESTAURANT, onMore: () -> Unit) {
     val muted = EdtPalette.muted(LocalEdtDark.current)
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -37,9 +32,8 @@ fun MenuCard(day: DayMenu, restaurant: String = CROUS_RESTAURANT) {
     ) {
         for (meal in day.meals) {
             val main = meal.sections.filter { MAIN.containsMatchIn(it.title) }
-            val all = open || main.isEmpty()
+            val all = main.isEmpty()
             val shown = if (all) meal.sections else main
-            val hasMore = main.isNotEmpty() && main.size < meal.sections.size
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("🍽 $restaurant", fontWeight = FontWeight.Bold)
                 Text(meal.title, color = muted)
@@ -48,12 +42,7 @@ fun MenuCard(day: DayMenu, restaurant: String = CROUS_RESTAURANT) {
                 if (all) Text(s.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
                 for (i in s.items) Text("• $i", fontSize = 14.sp)
             }
-            if (open && meal.subjectToChange) Text("Sous réserve de changement.", color = muted, fontSize = 13.sp)
-            if (hasMore) {
-                TextButton(onClick = { open = !open }) {
-                    Text(if (open) "Masquer entrées et desserts" else "Voir entrées et desserts")
-                }
-            }
         }
+        TextButton(onClick = onMore) { Text("Voir +") }
     }
 }

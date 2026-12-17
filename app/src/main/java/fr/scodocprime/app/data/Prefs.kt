@@ -53,6 +53,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("mailNotif", true)
         set(v) = sp.edit { putBoolean("mailNotif", v) }
 
+    var navLayout: NavLayout
+        get() = NavLayout.parse(sp.getString("navLayout", null))
+        set(v) = sp.edit { putString("navLayout", v.serialize()) }
+
     var notifEnabled: Boolean
         get() = sp.getBoolean("notif", true)
         set(v) = sp.edit { putBoolean("notif", v) }

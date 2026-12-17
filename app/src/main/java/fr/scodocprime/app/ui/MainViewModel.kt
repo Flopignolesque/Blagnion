@@ -16,6 +16,8 @@ import fr.scodocprime.app.data.BadCredentialsException
 import fr.scodocprime.app.data.CredentialStore
 import fr.scodocprime.app.data.Credentials
 import fr.scodocprime.app.data.DEFAULT_URL
+import fr.scodocprime.app.data.NavItem
+import fr.scodocprime.app.data.NavLayout
 import fr.scodocprime.app.data.NoteEvent
 import fr.scodocprime.app.data.Parser
 import fr.scodocprime.app.data.Prefs
@@ -44,6 +46,7 @@ sealed interface Route {
     data class Simulator(val ueCode: String? = null) : Route
     data class EdtTimetable(val dept: String, val target: fr.scodocprime.app.edt.Target, val week: fr.scodocprime.app.edt.IsoWeek? = null) : Route
     data object EdtSearch : Route
+    data class Menu(val date: java.time.LocalDate) : Route
     data class EdtLister(val dept: String, val target: fr.scodocprime.app.edt.Target) : Route
 }
 
@@ -55,7 +58,17 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (prefs.cachedSemestres() != null || creds.has()) Screen.Main else Screen.Login
     )
         private set
-    var tab by mutableStateOf(Tab.Home)
+    private var currentTab by mutableStateOf(Tab.Home)
+    var tab: Tab
+        get() = currentTab
+        set(v) {
+            if (v != Tab.More) navEditing = false
+            currentTab = v
+        }
+    var navEditing by mutableStateOf(false)
+        private set
+    var navLayout by mutableStateOf(prefs.navLayout)
+        private set
     var stack by mutableStateOf<List<Route>>(emptyList())
         private set
 
@@ -170,7 +183,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             stack = stack.dropLast(1)
             return true
         }
-        if (tab == Tab.Absences || tab == Tab.Iris) {
+        if (navEditing) {
+            navEditing = false
+            return true
+        }
+        if (tab != Tab.News && navLayout.grid.any { it.tab == tab }) {
             tab = Tab.More
             return true
         }
@@ -184,6 +201,29 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun goHome() {
         stack = emptyList()
         tab = Tab.Home
+    }
+
+    fun startNavEdit() {
+        stack = emptyList()
+        tab = Tab.More
+        navEditing = true
+    }
+
+    fun stopNavEdit() {
+        navEditing = false
+    }
+
+    fun updateNav(l: NavLayout) {
+        prefs.navLayout = l
+        navLayout = l
+    }
+
+    fun openNav(item: NavItem) {
+        when (item) {
+            NavItem.Settings -> open(Route.Settings)
+            NavItem.News -> openNews()
+            else -> item.tab?.let { tab = it }
+        }
     }
 
     fun openMail() {

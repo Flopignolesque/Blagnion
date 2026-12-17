@@ -64,6 +64,7 @@ fun EdtTab(vm: MainViewModel) {
                 onOpenTimetable = { t, w -> evm.dept?.let { vm.open(Route.EdtTimetable(it, t, w)) } },
                 onOpenLister = { t -> evm.dept?.let { vm.open(Route.EdtLister(it, t)) } },
                 onSearch = { vm.open(Route.EdtSearch) },
+                onMenu = { vm.open(Route.Menu(it)) },
             )
         }
     }
@@ -82,6 +83,7 @@ fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: Is
             onOpenTimetable = { t, w -> vm.open(Route.EdtTimetable(dept, t, w)) },
             onOpenLister = { t -> vm.open(Route.EdtLister(dept, t)) },
             onSearch = { vm.open(Route.EdtSearch) },
+            onMenu = { vm.open(Route.Menu(it)) },
         )
     }
 }
