@@ -38,7 +38,9 @@ class CardColorTest {
         }
         rule.mainClock.advanceTimeBy(200)
         rule.runOnUiThread { notes = listOf("neuve", "cache1", "cache2") }
-        rule.mainClock.advanceTimeBy(200)
-        assertEquals(listOf(cardColor(2), cardColor(3), cardColor(4)), notes.map { seen[it] })
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        assertEquals(listOf(cardColor(2), cardColor(3), cardColor(4)), notes.map { seen[it] }, "vu : $seen")
     }
 }
