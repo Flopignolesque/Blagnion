@@ -226,7 +226,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (tab == Tab.Home) vm.updateCard?.let { u ->
-                    item(key = "update") { UpdateCard(u, onDownload = { vm.startUpdate(u) }, onLater = { vm.snoozeUpdate() }) }
+                    item(key = "update") { CardSlot(6) { UpdateCard(u, onDownload = { vm.startUpdate(u) }, onLater = { vm.snoozeUpdate() }) } }
                 }
                 vm.error?.let { msg -> item { ErrorCard(msg) } }
                 if (tab != Tab.News) semestreChips(vm)

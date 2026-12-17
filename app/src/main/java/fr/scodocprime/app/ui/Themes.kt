@@ -279,7 +279,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "arcenciel", name = "Arc-en-ciel", emoji = "🌈",
-            description = "Pastel en clair, vif en sombre, ou néon",
+            description = "Pastel en clair, sobre en sombre, ou néon",
             light = lightS(
                 bg = 0xFFFBF7FF, surface = 0xFFFFFFFF, primary = 0xFF5B3FC4, onPrimary = 0xFFFFFFFF,
                 tertiary = 0xFFC2185B, onSurface = 0xFF2A2440, onVariant = 0xFF574F70,

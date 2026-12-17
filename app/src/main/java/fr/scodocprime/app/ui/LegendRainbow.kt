@@ -11,12 +11,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.NavigationBarItemColors
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
@@ -271,28 +272,28 @@ fun RainbowOverlay() {
     }
 }
 
+private val RB_CARD = Color(0xFF17171D)
+
 class SpectrumOrder(var next: Int = 0)
 
 val LocalSpectrumOrder = staticCompositionLocalOf { SpectrumOrder() }
+val LocalCardSlot = staticCompositionLocalOf<Int?> { null }
+
+@Composable
+fun CardSlot(index: Int, content: @Composable () -> Unit) = CompositionLocalProvider(LocalCardSlot provides index, content = content)
+
+fun <T> LazyListScope.cardItems(list: List<T>, first: Int, key: (T) -> Any, content: @Composable (T) -> Unit) =
+    itemsIndexed(list, key = { _, it -> key(it) }) { i, it -> CardSlot(first + i) { content(it) } }
+
 val LocalCardColor = staticCompositionLocalOf { RB_SPECTRUM[0] }
 
 @Composable
 fun rainbowIsLight(): Boolean = LocalRootBackground.current.luminance() > 0.5f
 
-@Composable
-private fun rainbowIsSpectrum(): Boolean =
-    LocalAppTheme.current.id == "arcenciel" && !LocalRainbowNeon.current && !rainbowIsLight()
-
 private val RB_SPECTRUM = listOf(
     Color(0xFFFF5C5C), Color(0xFFFF9F43), Color(0xFFFFE14D), Color(0xFF4DDF86),
     Color(0xFF46BDF5), Color(0xFF7C8CFF), Color(0xFFD077FF),
 )
-
-fun spectrumAt(f: Float): Color {
-    val p = f.coerceIn(0f, 1f) * (RB_SPECTRUM.size - 1)
-    val i = p.toInt().coerceAtMost(RB_SPECTRUM.size - 2)
-    return lerp(RB_SPECTRUM[i], RB_SPECTRUM[i + 1], p - i)
-}
 
 fun cardColor(index: Int): Color = RB_SPECTRUM[index.mod(RB_SPECTRUM.size)]
 
@@ -318,20 +319,24 @@ fun rainbowCardModifier(): Modifier {
     }
     val c = LocalCardColor.current
     return Modifier.clip(RoundedCornerShape(14.dp)).drawBehind {
-        drawRect(Brush.horizontalGradient(listOf(c.copy(alpha = 0.42f), c.copy(alpha = 0.17f))))
+        drawRect(RB_CARD)
         if (size.width > 120.dp.toPx()) drawRect(c, size = Size(5.dp.toPx(), size.height))
     }
 }
 
 @Composable
-fun rainbowPillInk(): Color = if (rainbowIsLight()) Color(0xFF2A2440) else Color(0xFF08080C)
+fun rainbowPillInk(): Color = when {
+    rainbowIsLight() -> Color(0xFF2A2440)
+    LocalRainbowNeon.current -> Color(0xFF08080C)
+    else -> LocalCardColor.current
+}
 
 private val RB_HOLO = listOf(Color(0xFFFFC2F0), Color(0xFFB2FFF2), Color(0xFFE0E0FF), Color(0xFFFFF5B2))
 
 fun Modifier.rainbowPill(): Modifier = composed {
     if (rainbowIsLight()) return@composed Modifier.background(Color.White.copy(alpha = 0.85f))
     if (LocalRainbowNeon.current) return@composed Modifier.background(Brush.linearGradient(RB_HOLO))
-    Modifier.background(LocalCardColor.current)
+    Modifier.background(lerp(RB_CARD, LocalCardColor.current, 0.2f))
 }
 
 @Composable
@@ -359,15 +364,6 @@ fun navBarColor(): Color = when {
     rainbowIsLight() -> Color.White.copy(alpha = 0.5f)
     LocalRainbowNeon.current -> Color(0x990B0B12)
     else -> Color.Black
-}
-
-@Composable
-fun navItemColors(index: Int, count: Int): NavigationBarItemColors {
-    if (!rainbowIsSpectrum()) return NavigationBarItemDefaults.colors()
-    val c = spectrumAt(index / (count - 1f).coerceAtLeast(1f))
-    return NavigationBarItemDefaults.colors(
-        selectedIconColor = c, selectedTextColor = c, unselectedIconColor = c, unselectedTextColor = c, indicatorColor = c.copy(alpha = 0.25f),
-    )
 }
 
 @Composable

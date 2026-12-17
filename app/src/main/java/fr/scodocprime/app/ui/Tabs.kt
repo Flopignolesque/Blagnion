@@ -73,7 +73,8 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
     item(key = "header") {
         HeaderCard(r)
     }
-    item(key = "sim_btn") { SimulatorButton { vm.open(Route.Simulator()) } }
+    item(key = "sim_btn") { CardSlot(1) { SimulatorButton { vm.open(Route.Simulator()) } } }
+    var slot = 2
 
     val hl = vm.highlights
     val recentEvents = vm.events.filter { it.semId == vm.selected }.take(3)
@@ -84,17 +85,20 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         }
     }
     if (recentEvents.isNotEmpty()) {
-        items(recentEvents, key = { "recent_" + it.key }) { e ->
+        cardItems(recentEvents, slot, key = { "recent_" + it.key }) { e ->
             RecentRow(e.moduleCode, e.description, e.value, relTime(e.ts), !e.read) { vm.openEvent(e) }
         }
+        slot += recentEvents.size
     } else {
         val latest = r.modules.flatMap { m -> m.evaluations.filter { it.hasNote }.map { m to it } }
             .sortedByDescending { it.second.date ?: "" }
             .take(3)
+        val first = slot
+        slot += maxOf(latest.size, 1)
         if (latest.isEmpty()) {
-            item(key = "recent_none") { InfoCard("Pas encore de note ce semestre.") }
+            item(key = "recent_none") { CardSlot(2) { InfoCard("Pas encore de note ce semestre.") } }
         } else {
-            items(latest, key = { "latest_" + it.second.key }) { (m, e) ->
+            cardItems(latest, first, key = { "latest_" + it.second.key }) { (m, e) ->
                 RecentRow(m.code, e.description, e.note?.value, fmtDate(e.date), e.key in hl) {
                     vm.open(Route.ModuleDetail(m.code))
                 }
@@ -104,7 +108,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
 
     if (r.ues.isNotEmpty()) {
         item(key = "ue_title") { SectionTitle("Compétences") }
-        items(r.ues, key = { "ue_" + it.code }) { ue -> UeCard(ue) { vm.open(Route.UeDetail(ue.code)) } }
+        cardItems(r.ues, slot, key = { "ue_" + it.code }) { ue -> UeCard(ue) { vm.open(Route.UeDetail(ue.code)) } }
     }
 }
 
@@ -295,7 +299,7 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
         )
     }
     if (r == null) return
-    item(key = "sim_btn") { SimulatorButton { vm.open(Route.Simulator(vm.filter.takeIf { f -> r.ue(f) != null })) } }
+    item(key = "sim_btn") { CardSlot(0) { SimulatorButton { vm.open(Route.Simulator(vm.filter.takeIf { f -> r.ue(f) != null })) } } }
     item(key = "filters") {
         val opts = listOf("all" to "Tout", "res" to "Ressources", "sae" to "SAÉ") + r.ues.map { it.code to it.code }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -329,10 +333,10 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
             }
         }
     if (list.isEmpty()) {
-        item(key = "none") { InfoCard("Aucune matière ne correspond.") }
+        item(key = "none") { CardSlot(1) { InfoCard("Aucune matière ne correspond.") } }
     } else {
         val hl = vm.highlights
-        items(list, key = { "m_" + it.code }) { m -> ModuleRow(m, m.evaluations.any { it.key in hl }) { vm.open(Route.ModuleDetail(m.code)) } }
+        cardItems(list, 1, key = { "m_" + it.code }) { m -> ModuleRow(m, m.evaluations.any { it.key in hl }) { vm.open(Route.ModuleDetail(m.code)) } }
     }
 }
 
@@ -405,11 +409,13 @@ fun LazyListScope.newsTab(vm: MainViewModel) {
         return
     }
     val sems = vm.semestres.associate { it.id to it.titre }
+    var slot = 0
     events.groupBy { dayLabel(it.ts) }.forEach { (day, list) ->
         item(key = "day_$day") { SectionTitle(day) }
-        items(list, key = { "ev_" + it.semId + it.key + it.ts }) { e ->
+        cardItems(list, slot, key = { "ev_" + it.semId + it.key + it.ts }) { e ->
             NewsRow(e, if (e.semId != vm.selected) sems[e.semId] else null) { vm.openEvent(e) }
         }
+        slot += list.size
     }
     item(key = "news_clear") {
         TextButton(onClick = { vm.clearHistory() }, modifier = Modifier.padding(top = 8.dp)) { Text("Effacer l'historique") }
@@ -450,7 +456,7 @@ fun LazyListScope.absencesTab(vm: MainViewModel) {
         return
     }
     val list = r.absences
-    item(key = "abs_summary") { AbsSummary(r) }
+    item(key = "abs_summary") { CardSlot(0) { AbsSummary(r) } }
 
     if (list.isEmpty()) {
         item(key = "abs_nodetail") {
@@ -474,7 +480,7 @@ fun LazyListScope.absencesTab(vm: MainViewModel) {
         .mapValues { it.value.size }.entries.sortedByDescending { it.value }
     if (byMatiere.size > 1 && vm.absFilter == 0) {
         item(key = "abs_by_mat") {
-            AppCard(Modifier.fillMaxWidth()) {
+            AppCard(Modifier.fillMaxWidth(), spectrum = 1) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Par matière", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     val maxN = byMatiere.first().value.toFloat()
@@ -504,7 +510,7 @@ fun LazyListScope.absencesTab(vm: MainViewModel) {
         item(key = "abs_none") { InfoCard("Rien ici, bien joué.") }
     } else {
         item(key = "abs_list_title") { SectionTitle("Détail") }
-        items(filtered.withIndex().toList(), key = { "abs_" + it.index }) { (_, a) -> AbsenceRow(a) }
+        cardItems(filtered.withIndex().toList(), 2, key = { "abs_" + it.index }) { (_, a) -> AbsenceRow(a) }
     }
 }
 
