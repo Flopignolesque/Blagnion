@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.ui.screenTexts
@@ -74,6 +75,13 @@ class MainActivity : FragmentActivity() {
             val themeId = Themes.byId(vm.activeTheme).id
             AppTheme(vm.theme, themeId) {
                 LaunchedEffect(vm.lockEnabled) { applySecure(vm.lockEnabled) }
+                val darkIcons = MaterialTheme.colorScheme.onBackground.luminance() < 0.5f
+                LaunchedEffect(darkIcons) {
+                    androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = darkIcons
+                        isAppearanceLightNavigationBars = darkIcons
+                    }
+                }
                 val spec = fr.scodocprime.app.ui.LocalAppTheme.current
                 val touch = androidx.compose.runtime.remember { fr.scodocprime.app.ui.TouchState() }
                 val tilt = fr.scodocprime.app.ui.rememberTilt(spec.legendary && !locked)

@@ -159,8 +159,8 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                         style = MaterialTheme.typography.bodySmall,
                         color = when {
                             delta == null || abs(delta) < 0.005 -> MaterialTheme.colorScheme.onPrimaryContainer
-                            delta > 0 -> Color(0xFF2E9E5B)
-                            else -> Color(0xFFD64545)
+                            delta > 0 -> onCard(Color(0xFF2E9E5B))
+                            else -> onCard(Color(0xFFD64545))
                         },
                     )
                 }
@@ -184,7 +184,7 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(ue.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(v?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, color = c)
+                            Text(v?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, color = onCard(c))
                         }
                     }
                 }
