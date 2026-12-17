@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationBarItemColors
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -277,6 +279,7 @@ private val RB_CARD = Color(0xFF17171D)
 class SpectrumOrder(var next: Int = 0)
 
 val LocalSpectrumOrder = staticCompositionLocalOf { SpectrumOrder() }
+val LocalAppTile = staticCompositionLocalOf { false }
 val LocalCardSlot = staticCompositionLocalOf<Int?> { null }
 
 @Composable
@@ -318,8 +321,9 @@ fun rainbowCardModifier(): Modifier {
         }
     }
     val c = LocalCardColor.current
+    val tile = LocalAppTile.current
     return Modifier.clip(RoundedCornerShape(14.dp)).drawBehind {
-        drawRect(RB_CARD)
+        if (tile) drawRect(Brush.horizontalGradient(listOf(c.copy(alpha = 0.42f), c.copy(alpha = 0.17f)))) else drawRect(RB_CARD)
         if (size.width > 120.dp.toPx()) drawRect(c, size = Size(5.dp.toPx(), size.height))
     }
 }
@@ -357,6 +361,21 @@ fun ueGradeStyle(v: Double?, plain: Color): TextStyle {
 @Composable
 fun onCard(c: Color): Color =
     if (LocalAppTheme.current.id == "arcenciel" && !rainbowIsLight()) lerp(c, Color.White, 0.55f) else c
+
+private fun spectrumAt(f: Float): Color {
+    val p = f.coerceIn(0f, 1f) * (RB_SPECTRUM.size - 1)
+    val i = p.toInt().coerceAtMost(RB_SPECTRUM.size - 2)
+    return lerp(RB_SPECTRUM[i], RB_SPECTRUM[i + 1], p - i)
+}
+
+@Composable
+fun navItemColors(index: Int, count: Int): NavigationBarItemColors {
+    if (LocalAppTheme.current.id != "arcenciel" || LocalRainbowNeon.current || rainbowIsLight()) return NavigationBarItemDefaults.colors()
+    val c = spectrumAt(index / (count - 1f).coerceAtLeast(1f))
+    return NavigationBarItemDefaults.colors(
+        selectedIconColor = c, selectedTextColor = c, unselectedIconColor = c, unselectedTextColor = c, indicatorColor = c.copy(alpha = 0.25f),
+    )
+}
 
 @Composable
 fun navBarColor(): Color = when {
