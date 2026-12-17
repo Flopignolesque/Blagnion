@@ -96,7 +96,7 @@ fun AppCard(
     val spec = LocalAppTheme.current
     if (spec.card == CardKind.Glass && MaterialTheme.colorScheme.run { colors.containerColor == surfaceContainerHighest || colors.containerColor == secondaryContainer }) {
         val order = LocalSpectrumOrder.current
-        val index = spectrum ?: androidx.compose.runtime.saveable.rememberSaveable { order.next++ }
+        val index = spectrum ?: LocalCardSlot.current ?: androidx.compose.runtime.saveable.rememberSaveable { order.next++ }
         androidx.compose.runtime.CompositionLocalProvider(LocalCardColor provides cardColor(index)) {
             Card(
                 modifier = modifier.then(legendCardModifier(spec.id)),

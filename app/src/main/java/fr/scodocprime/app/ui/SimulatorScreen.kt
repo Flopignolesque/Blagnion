@@ -86,7 +86,7 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "sim_head") { SimHeader(r, real, sim, f) }
+            item(key = "sim_head") { CardSlot(0) { SimHeader(r, real, sim, f) } }
 
             if (r.ues.size > 1) {
                 item(key = "sim_focus") {
@@ -106,7 +106,7 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
             }
 
             item(key = "sim_obj_t") { SectionTitle("Objectifs") }
-            item(key = "sim_obj") { Objectives(vm, r, notes, pending, sim, f) }
+            item(key = "sim_obj") { CardSlot(1) { Objectives(vm, r, notes, pending, sim, f) } }
 
             item(key = "sim_rem_t") {
                 SectionTitle(if (shown.isEmpty()) "Évals restantes" else "Évals restantes · par matière")
@@ -119,7 +119,7 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
                     )
                 }
             }
-            items(shown, key = { "p_" + it.eval.key }) { p ->
+            cardItems(shown, 2, key = { "p_" + it.eval.key }) { p ->
                 val w = weights[p.eval.key]
                 val weight = if (f != null) w?.ues?.get(f) ?: 0.0 else w?.general ?: 0.0
                 EvalSlider(

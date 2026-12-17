@@ -11,12 +11,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
@@ -274,6 +277,14 @@ fun RainbowOverlay() {
 class SpectrumOrder(var next: Int = 0)
 
 val LocalSpectrumOrder = staticCompositionLocalOf { SpectrumOrder() }
+val LocalCardSlot = staticCompositionLocalOf<Int?> { null }
+
+@Composable
+fun CardSlot(index: Int, content: @Composable () -> Unit) = CompositionLocalProvider(LocalCardSlot provides index, content = content)
+
+fun <T> LazyListScope.cardItems(list: List<T>, first: Int, key: (T) -> Any, content: @Composable (T) -> Unit) =
+    itemsIndexed(list, key = { _, it -> key(it) }) { i, it -> CardSlot(first + i) { content(it) } }
+
 val LocalCardColor = staticCompositionLocalOf { RB_SPECTRUM[0] }
 
 @Composable

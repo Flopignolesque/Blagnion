@@ -94,7 +94,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                AppCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                AppCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), spectrum = 0) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (m.sae) "SAÉ" else "Ressource", style = MaterialTheme.typography.labelMedium,
@@ -118,7 +118,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
             val ues = r.uesOf(code)
             if (ues.isNotEmpty()) {
                 item { SectionTitle("Compte dans") }
-                items(ues, key = { "u_" + it.first.code }) { (ue, um) ->
+                cardItems(ues, 1, key = { "u_" + it.first.code }) { (ue, um) ->
                     val color = ueInk(parseColor(ue.color, MaterialTheme.colorScheme.primary))
                     AppCard(Modifier.fillMaxWidth().clickable { vm.open(Route.UeDetail(ue.code)) }) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -142,7 +142,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
             if (m.evaluations.isEmpty()) {
                 item { InfoCard("Aucune évaluation pour l'instant.") }
             }
-            items(m.evaluations, key = { it.key }) { e ->
+            cardItems(m.evaluations, 1 + ues.size, key = { it.key }) { e ->
                 if (e.hasNote) LaunchedEffect(e.id) { vm.loadRepartition(e.id) }
                 EvaluationCard(e, e.key in hl, if (e.hasNote) vm.repartitions[e.id] else null) { vm.loadRepartition(e.id) }
             }
