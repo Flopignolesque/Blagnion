@@ -104,8 +104,7 @@ fun SettingsScreen(vm: MainViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Paramètres") },
-                navigationIcon = { IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                title = { Text("Paramètres", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, ) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

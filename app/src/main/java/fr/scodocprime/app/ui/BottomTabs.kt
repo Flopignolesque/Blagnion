@@ -98,6 +98,7 @@ val NavItem.label: String
         NavItem.Settings -> "Paramètres"
         NavItem.Exams -> "Examens"
         NavItem.Simulator -> "Simulateur"
+        NavItem.Menu -> "Menu"
     }
 
 val NavItem.barLabel: String get() = if (this == NavItem.News) "Récentes" else label
@@ -105,6 +106,15 @@ val NavItem.barLabel: String get() = if (this == NavItem.News) "Récentes" else 
 private val SchoolIcon: ImageVector by lazy {
     ImageVector.Builder("Examens", 24.dp, 24.dp, 24f, 24f)
         .addPath(addPathNodes("M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"), fill = SolidColor(Color.Black))
+        .build()
+}
+
+private val CutleryIcon: ImageVector by lazy {
+    ImageVector.Builder("Menu", 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            addPathNodes("M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"),
+            fill = SolidColor(Color.Black),
+        )
         .build()
 }
 
@@ -132,6 +142,7 @@ private val NavItem.icon: ImageVector
         NavItem.Settings -> Icons.Default.Settings
         NavItem.Exams -> SchoolIcon
         NavItem.Simulator -> CalculatorIcon
+        NavItem.Menu -> CutleryIcon
     }
 
 val NavItem.tab: Tab?
@@ -143,7 +154,7 @@ val NavItem.tab: Tab?
         NavItem.Absences -> Tab.Absences
         NavItem.Iris -> Tab.Iris
         NavItem.News -> Tab.News
-        NavItem.Settings, NavItem.Simulator -> null
+        NavItem.Settings, NavItem.Simulator, NavItem.Menu -> null
         NavItem.Exams -> Tab.Exams
     }
 

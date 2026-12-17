@@ -24,7 +24,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -58,15 +57,12 @@ internal fun DetailScaffold(vm: MainViewModel, title: String, subtitle: String?,
             TopAppBar(
                 title = {
                     Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         subtitle?.let {
                             Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
                 },
             )
         },
@@ -244,7 +240,7 @@ fun UeDetailScreen(vm: MainViewModel, code: String) {
                         }
                     }
                 }
-                item { SimulatorButton("🧮 Simuler ${ue.code}", "Ce qu'il te faut sur les évals restantes pour valider") { vm.open(Route.Simulator(ue.code)) } }
+                item { SimulatorButton("Simuler ${ue.code}", "Ce qu'il te faut sur les évals restantes pour valider") { vm.open(Route.Simulator(ue.code)) } }
             }
         }
     }

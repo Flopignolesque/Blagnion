@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
@@ -76,6 +77,15 @@ fun MainScreen(vm: MainViewModel) {
         label = "pages",
     ) { stack ->
     androidx.compose.runtime.CompositionLocalProvider(LocalSpectrumOrder provides remember { SpectrumOrder() }) {
+    if (stack.isEmpty()) {
+        Tabs(vm, sites)
+        return@CompositionLocalProvider
+    }
+    val bar = remember { NavDragState() }
+    Scaffold(
+        bottomBar = { BottomTabs(bar, vm.navLayout, vm.tab, false, vm.unreadCount, onOpen = { vm.openNav(it) }, onMore = { vm.openMore() }) },
+    ) { pad ->
+    androidx.compose.foundation.layout.Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
     when (val r = stack.lastOrNull()) {
         is Route.ModuleDetail -> ModuleDetailScreen(vm, r.code)
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
@@ -86,7 +96,9 @@ fun MainScreen(vm: MainViewModel) {
         is Route.EdtLister -> fr.scodocprime.app.ui.edt.EdtListerScreen(vm, r.dept, r.target)
         is Route.Menu -> fr.scodocprime.app.ui.edt.MenuScreen(vm, r.date)
         Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
-        null -> Tabs(vm, sites)
+        null -> {}
+    }
+    }
     }
     }
     }
@@ -179,7 +191,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 },
             )
         },
-        bottomBar = { BottomTabs(drag, vm.navLayout, vm.tab, vm.navEditing, vm.unreadCount, onOpen = { vm.openNav(it) }, onMore = { vm.tab = Tab.More }) },
+        bottomBar = { BottomTabs(drag, vm.navLayout, vm.tab, vm.navEditing, vm.unreadCount, onOpen = { vm.openNav(it) }, onMore = { vm.openMore() }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
         val trans = LocalAppTheme.current.transition

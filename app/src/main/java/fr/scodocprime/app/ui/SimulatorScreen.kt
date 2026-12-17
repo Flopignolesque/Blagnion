@@ -3,6 +3,7 @@ package fr.scodocprime.app.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,17 +20,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,8 +49,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -214,8 +225,7 @@ private fun Objectives(
     val n = pending.size
 
     fun fillAll(x: Double) {
-        val v = ceil(x * 2) / 2.0
-        pending.forEach { vm.simNotes[it.eval.key] = v.coerceIn(0.0, 20.0) }
+        pending.forEach { vm.simNotes[it.eval.key] = x.coerceIn(0.0, 20.0) }
     }
 
     AppCard(Modifier.fillMaxWidth()) {
@@ -230,19 +240,19 @@ private fun Objectives(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
 
+            val fixed = remember(r, notes) { notes - pending.map { it.eval.key }.toSet() }
+            val all = remember(r, fixed) { Sim.solve(r, fixed, Sim.Target.AllUes(10.0)) }
+            val byUe = remember(r, fixed) { r.ues.associate { it.code to Sim.solve(r, fixed, Sim.Target.OneUe(it.code, 10.0)) } }
+            val hardestUe = remember(r, fixed) { Sim.hardestUe(r, fixed, 10.0) }
             val rows = buildList {
-                if (focus == null) {
-                    add("Valider toutes les UE (≥ 10)" to Sim.solve(r, notes, Sim.Target.AllUes(10.0)))
-                } else {
-                    add("$focus ≥ 10" to Sim.solve(r, notes, Sim.Target.OneUe(focus, 10.0)))
-                }
+                if (focus == null) add("Valider toutes les UE (≥ 10)" to all) else add("$focus ≥ 10" to byUe.getValue(focus))
                 r.ues.filter { it.code != focus && (sim.ue(it.code) ?: 99.0) < 10.0 }.forEach { ue ->
-                    add("${ue.code} ≥ 10" to Sim.solve(r, notes, Sim.Target.OneUe(ue.code, 10.0)))
+                    add("${ue.code} ≥ 10" to byUe.getValue(ue.code))
                 }
             }
             rows.forEachIndexed { i, (label, need) ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                val hardest = if (focus == null && i == 0 && need !is Sim.Need.Safe) Sim.hardestUe(r, notes, 10.0) else null
+                val hardest = if (focus == null && i == 0 && need !is Sim.Need.Safe) hardestUe else null
                 NeedRow(androidx.compose.ui.text.AnnotatedString(label), need, hardest?.let { "C'est $it qui demande le plus" }) { fillAll(it) }
             }
 
@@ -254,7 +264,7 @@ private fun Objectives(
                 append(fmt(t))
                 pop()
             }
-            NeedRow(goal, Sim.solve(r, notes, Sim.Target.General(t)), "Une UE faible peut être compensée par les autres") { fillAll(it) }
+            NeedRow(goal, remember(r, fixed, t) { Sim.solve(r, fixed, Sim.Target.General(t)) }, "Une UE faible peut être compensée par les autres") { fillAll(it) }
             Slider(
                 value = target, onValueChange = { target = it }, valueRange = 8f..18f,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -299,6 +309,11 @@ private fun EvalSlider(
 ) {
     val shownValue = value ?: realValue
     val a by animateFloatAsState(if (value != null) 1f else 0.45f, label = "sa")
+    var typing by remember { mutableStateOf(false) }
+    if (typing) NoteDialog("${module.code} · ${e.description}", shownValue, onDismiss = { typing = false }) {
+        typing = false
+        onChange(it)
+    }
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +329,10 @@ private fun EvalSlider(
                 }
                 Text(shownValue?.let { fmt(it) } ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Black,
                     color = if (value != null) onCard(noteColor(value)) else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.padding(start = 8.dp))
+                    modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .clickable(onClickLabel = "Écrire la note") { typing = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp))
                 if (value != null) {
                     IconButton(onClick = onClear) { Icon(Icons.Default.Clear, "Effacer") }
                 } else Spacer(Modifier.width(12.dp))
@@ -327,6 +345,32 @@ private fun EvalSlider(
             )
         }
     }
+}
+
+@Composable
+internal fun NoteDialog(title: String, current: Double?, onDismiss: () -> Unit, onNote: (Double) -> Unit) {
+    val start = current?.let { fmt(it) }.orEmpty()
+    var text by remember { mutableStateOf(TextFieldValue(start, TextRange(0, start.length))) }
+    val note = Sim.parseNote(text.text)
+    val focus = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            OutlinedTextField(
+                value = text, onValueChange = { if (Sim.isTyping(it.text)) text = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                singleLine = true, suffix = { Text("/20") },
+                isError = text.text.isNotEmpty() && note == null,
+                supportingText = { Text("Entre 0 et 20") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { note?.let(onNote) }),
+            )
+        },
+        confirmButton = { TextButton(onClick = { note?.let(onNote) }, enabled = note != null) { Text("Valider") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
 }
 
 @Composable
@@ -365,7 +409,7 @@ private fun GradedSection(vm: MainViewModel, r: Releve, notes: Map<String, Doubl
 }
 
 @Composable
-fun SimulatorButton(title: String = "🧮 Simulateur", subtitle: String = "Joue avec tes notes pour simuler ta moyenne", onClick: () -> Unit) {
+fun SimulatorButton(title: String = "Simulateur", subtitle: String = "Joue avec tes notes pour simuler ta moyenne", onClick: () -> Unit) {
     AppCard(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),

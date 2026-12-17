@@ -26,6 +26,13 @@ object Sim {
         data class Impossible(val note: Double?) : Need
     }
 
+    private val typedNote = Regex("\\d{1,2}([.,]\\d{0,2})?")
+
+    fun isTyping(text: String): Boolean = text.isEmpty() || typedNote.matches(text)
+
+    fun parseNote(text: String): Double? =
+        text.trim().takeIf { typedNote.matches(it) }?.removeSuffix(",")?.removeSuffix(".").toD()?.takeIf { it in 0.0..20.0 }
+
     fun isAbsent(e: Evaluation): Boolean = e.note?.value?.trim().equals("ABS", true)
 
     fun realNote(e: Evaluation): Double? = when {
@@ -176,24 +183,36 @@ object Sim {
         return out
     }
 
+    private const val MAX_CENTS = 2000
+
     fun solve(r: Releve, notes: Map<String, Double>, target: Target): Need {
-        val lo = compute(r, fillPending(r, notes, 0.0))
-        val hi = compute(r, fillPending(r, notes, 20.0))
-        fun one(g0: Double?, g20: Double?, t: Double): Need {
+        val results = HashMap<Int, Result>()
+        fun at(cents: Int) = results.getOrPut(cents) { compute(r, fillPending(r, notes, cents / 100.0)) }
+        val lo = at(0)
+        val hi = at(MAX_CENTS)
+        fun one(t: Double, value: (Result) -> Double?): Need {
+            val g0 = value(lo)
+            val g20 = value(hi)
             if (g0 == null || g20 == null) return Need.Impossible(null)
             if (g0 >= t - 1e-9) return Need.Safe
-            val slope = g20 - g0
-            if (slope <= 1e-12) return Need.Impossible(null)
-            val x = (t - g0) / slope * 20.0
-            val rounded = ceil(x * 100 - 1e-6) / 100
-            return if (x > 20.0 + 1e-9) Need.Impossible(rounded) else Need.AtLeast(rounded.coerceIn(0.0, 20.0))
+            if (g20 < t - 1e-9) {
+                val slope = g20 - (value(at(MAX_CENTS - 100)) ?: g20)
+                return Need.Impossible(if (slope <= 1e-9) null else ceil((20.0 + (t - g20) / slope) * 100 - 1e-6) / 100)
+            }
+            var below = 0
+            var above = MAX_CENTS
+            while (above - below > 1) {
+                val mid = (below + above) / 2
+                if ((value(at(mid)) ?: 0.0) >= t - 1e-9) above = mid else below = mid
+            }
+            return Need.AtLeast(above / 100.0)
         }
         return when (target) {
-            is Target.General -> one(lo.general, hi.general, target.value)
-            is Target.OneUe -> one(lo.ue(target.code), hi.ue(target.code), target.value)
+            is Target.General -> one(target.value) { it.general }
+            is Target.OneUe -> one(target.value) { it.ue(target.code) }
             is Target.AllUes -> {
                 val needs = r.ues.filter { lo.ues[it.code] != null || hi.ues[it.code] != null }
-                    .map { one(lo.ue(it.code), hi.ue(it.code), target.value) }
+                    .map { ue -> one(target.value) { it.ue(ue.code) } }
                 when {
                     needs.isEmpty() -> Need.Impossible(null)
                     needs.any { it is Need.Impossible } ->

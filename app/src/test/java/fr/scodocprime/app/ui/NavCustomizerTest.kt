@@ -128,7 +128,7 @@ class NavCustomizerTest {
     @Test fun reordersTheGridAndTheBar() {
         edit()
         drag(center("grid-absences"), center("grid-news"))
-        assertEquals(listOf(NavItem.News, NavItem.Iris, NavItem.Absences, NavItem.Settings, NavItem.Exams, NavItem.Simulator), layout.grid)
+        assertEquals(listOf(NavItem.News, NavItem.Iris, NavItem.Absences, NavItem.Settings, NavItem.Exams, NavItem.Simulator, NavItem.Menu), layout.grid)
         drag(center("bar-home"), center("bar-edt"))
         assertEquals(listOf(NavItem.Notes, NavItem.Edt, NavItem.Home, NavItem.Mail), layout.bar)
     }

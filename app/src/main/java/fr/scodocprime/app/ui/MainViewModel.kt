@@ -266,11 +266,20 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun openNav(item: NavItem) {
         when (item) {
-            NavItem.Settings -> open(Route.Settings)
-            NavItem.Simulator -> open(Route.Simulator())
+            NavItem.Settings -> stack = listOf(Route.Settings)
+            NavItem.Simulator -> stack = listOf(Route.Simulator())
+            NavItem.Menu -> stack = listOf(Route.Menu(java.time.LocalDate.now()))
             NavItem.News -> openNews()
-            else -> item.tab?.let { tab = it }
+            else -> item.tab?.let {
+                stack = emptyList()
+                tab = it
+            }
         }
+    }
+
+    fun openMore() {
+        stack = emptyList()
+        tab = Tab.More
     }
 
     fun openMail() {
