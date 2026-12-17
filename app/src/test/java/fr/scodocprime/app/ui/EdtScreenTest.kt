@@ -3,6 +3,7 @@ package fr.scodocprime.app.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -58,8 +59,15 @@ class EdtScreenTest {
         return vm
     }
 
-    private fun waitFor(text: String) = rule.waitUntil(15_000) {
-        rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(text: String) {
+        repeat(150) {
+            rule.waitForIdle()
+            if (rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(100)
+        }
+        fun dump(n: androidx.compose.ui.semantics.SemanticsNode) { n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.let { println("TXT $it") }; n.children.forEach { dump(it) } }
+        rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().forEach { dump(it) }
+        throw AssertionError("« $text » n'apparaît pas")
     }
 
     @Before fun prepare() {

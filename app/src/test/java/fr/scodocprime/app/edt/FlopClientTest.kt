@@ -1,5 +1,8 @@
 package fr.scodocprime.app.edt
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -87,6 +90,19 @@ class FlopClientTest {
         assertEquals(index.nodes.keys, restarted.storedGroupIndex("RT")!!.nodes.keys)
         assertNull(restarted.storedCourses("RT", IsoWeek(2026, 49)))
         assertEquals(now, restarted.fetchedAt("RT", w48))
+    }
+
+    @Test
+    fun simultaneousRequestsAreSentOnce() = runTest {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val slow = FlopClient({ url ->
+            if ("scheduledcourses" in url) calls.incrementAndGet()
+            Thread.sleep(30)
+            if ("constraints" in url) fixture("constraints-RT.json") else fixture("sc-RT-2026-48.json")
+        }, dir) { now }
+        coroutineScope { repeat(8) { launch(Dispatchers.IO) { slow.courses("RT", w48) } } }
+        assertEquals(1, calls.get())
+        assertEquals(now, slow.fetchedAt("RT", w48))
     }
 
     @Test

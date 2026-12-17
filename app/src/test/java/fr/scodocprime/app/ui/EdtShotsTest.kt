@@ -59,8 +59,13 @@ class EdtShotsTest {
         return vm
     }
 
-    private fun waitFor(text: String) = rule.waitUntil(15_000) {
-        rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(text: String) {
+        repeat(150) {
+            rule.waitForIdle()
+            if (rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("« $text » n'apparaît pas")
     }
 
     @Before fun prepare() {
@@ -100,7 +105,7 @@ class EdtShotsTest {
         rule.runOnUiThread { vm.refreshEdt() }; waitFor("Échec du refresh"); shot("echec")
     }
 
-    @Test fun semaine() { Prefs(rule.activity).edtCompactWeek = true; start(Tab.Edt); repeat(6) { Thread.sleep(700); rule.waitForIdle(); println("tour $it") }; shot("semaine") }
+    @Test fun semaine() { Prefs(rule.activity).edtCompactWeek = true; start(Tab.Edt); repeat(6) { Thread.sleep(700); rule.waitForIdle(); println("tour $it compact=${Prefs(rule.activity).edtCompactWeek}") }; shot("semaine") }
 
     @Test fun examens() {
         Prefs(rule.activity).apply { edtGroup = GROUPE; cacheSemestres("[{\"formsemestre_id\":1,\"titre\":\"S1\"}]"); cacheReleve("1", RELEVE); selectedSem = "1" }

@@ -1,6 +1,8 @@
 package fr.scodocprime.app.edt
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import java.io.File
@@ -51,6 +53,8 @@ class FlopClient(
 
     private val memory = ConcurrentHashMap<String, Entry>()
     private val stale = ConcurrentHashMap<String, Long>()
+    private val fetched = ConcurrentHashMap<String, Long>()
+    private val locks = ConcurrentHashMap<String, Mutex>()
 
     fun clearMemory() {
         memory.clear()
@@ -59,7 +63,7 @@ class FlopClient(
 
     fun offlineSince(path: String): Long? = stale[path]
 
-    fun fetchedAt(dept: String, week: IsoWeek): Long? = readStored(scheduledCoursesPath(dept, week))?.first
+    fun fetchedAt(dept: String, week: IsoWeek): Long? = scheduledCoursesPath(dept, week).let { fetched[it] ?: readStored(it)?.first }
 
     private fun api(path: String, vararg params: Pair<String, Any>): String =
         "/$FLOP_LANG/api/$path?" + params.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v.toString(), "UTF-8")}" }
@@ -84,6 +88,7 @@ class FlopClient(
         text.substring(0, nl).toLong() to text.substring(nl + 1)
     }.getOrNull()
 
+    @Synchronized
     private fun writeStored(path: String, body: String) {
         runCatching {
             offlineDir.mkdirs()
@@ -135,20 +140,23 @@ class FlopClient(
 
     @Suppress("UNCHECKED_CAST")
     private suspend fun <T : Any> cached(path: String, url: String = FLOP_BASE + path, parse: (String) -> T): T = withContext(Dispatchers.IO) {
-        memory[url]?.let { if (clock() - it.at < CACHE_TTL_MS) return@withContext it.value as T }
-        val body = requestWithCopy(url, path)
-        val value = try { parseOrFail(body, parse) } catch (e: FlopError) {
-            val copy = (if (persisted(path) && !stale.containsKey(path)) readStored(path) else null) ?: throw e
-            stale[path] = copy.first
-            parseOrFail(copy.second, parse)
+        locks.getOrPut(url) { Mutex() }.withLock {
+            memory[url]?.let { if (clock() - it.at < CACHE_TTL_MS) return@withContext it.value as T }
+            val body = requestWithCopy(url, path)
+            val value = try { parseOrFail(body, parse) } catch (e: FlopError) {
+                val copy = (if (persisted(path) && !stale.containsKey(path)) readStored(path) else null) ?: throw e
+                stale[path] = copy.first
+                parseOrFail(copy.second, parse)
+            }
+            if (stale.containsKey(path)) {
+                memory.remove(url)
+            } else {
+                if (persisted(path)) writeStored(path, body)
+                memory[url] = Entry(clock(), value)
+                fetched[path] = clock()
+            }
+            value
         }
-        if (stale.containsKey(path)) {
-            memory.remove(url)
-        } else {
-            if (persisted(path)) writeStored(path, body)
-            memory[url] = Entry(clock(), value)
-        }
-        value
     }
 
     suspend fun constraints(dept: String): Map<String, Int> = cached(constraintsPath(dept)) { parseConstraints(it) }
