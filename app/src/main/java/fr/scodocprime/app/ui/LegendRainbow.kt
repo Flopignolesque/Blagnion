@@ -19,7 +19,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.data.Releve
@@ -38,7 +38,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.random.Random
 
 private const val RB_N = 36
@@ -47,6 +46,7 @@ private const val RB_SHOCK_S = 1.4f
 private const val RB_TRAIL = 64
 private const val RB_TRAIL_MS = 600f
 private const val RB_SPARKS = 120
+private val HOME_PADDING = 16.dp
 
 private val RB_ARC_HUES = floatArrayOf(0f, 30f, 55f, 120f, 190f, 230f, 280f)
 
@@ -81,8 +81,10 @@ private fun DrawScope.rbStar(c: Offset, r: Float, color: Color) {
 }
 
 private class RbDecorState {
-    val pts = FloatArray((RB_BANDS + 1) * (RB_N + 1) * 2)
+    val ribbons = List(2) { ElasticRibbon(RB_BANDS + 1, RB_N) }
     val path = Path()
+    var ready = false
+    var lastTapId = -1L
     val taps = FloatArray(8 * 3)
     var press = 0f
     var lastNs = 0L
@@ -92,6 +94,7 @@ private class RbDecorState {
 fun RainbowDecor() {
     val touch = LocalTouch.current
     val tilt = LocalTilt.current
+    val dens = LocalDensity.current.density
     val st = remember { RbDecorState() }
     val time = remember { mutableFloatStateOf(0f) }
     val dust = remember {
@@ -103,6 +106,16 @@ fun RainbowDecor() {
             st.lastNs = n
             val target = if (touch.down) 1f else 0f
             st.press += (target - st.press) * (1f - exp(-dt * 7f))
+            if (st.ready) {
+                val p = touch.pos
+                if (!touch.down || p == null) st.ribbons.forEach { it.release() }
+                else if (st.ribbons.none { it.grabbed >= 0 }) st.ribbons.any { it.tryGrab(p.x, p.y, 26f * dens) }
+                val last = touch.taps.lastOrNull()
+                if (st.lastTapId < 0L) st.lastTapId = last?.id ?: 0L
+                for (tap in touch.taps) if (tap.id > st.lastTapId) st.ribbons.forEach { it.pluck(tap.pos.x, tap.pos.y, 120f * dens, 700f * dens) }
+                last?.let { st.lastTapId = it.id }
+                st.ribbons.forEach { it.step(dt, p?.x ?: 0f, p?.y ?: 0f) }
+            }
             time.floatValue = rbSeconds(n)
         }
     }
@@ -138,10 +151,11 @@ fun RainbowDecor() {
             drawCircle(Brush.radialGradient(listOf(col, Color.Transparent), center = c, radius = rad), rad, c)
         }
 
-        rbRibbon(st, t, hue0, 0.18f, 0.48f, 0.05f, 5.0f, 0.5f, h * 0.032f, 0.30f, finger, press, nTaps, tx, ty)
-        rbRibbon(st, t + 37f, hue0 + 180f, 0.82f, 0.62f, 0.04f, 4.0f, -0.4f, h * 0.022f, 0.18f, finger, press, nTaps, tx, ty)
+        rbRibbon(st, st.ribbons[0], t, hue0, 0.18f, 0.48f, 0.05f, 5.0f, 0.5f, h * 0.032f, 0.30f, tx, ty)
+        rbRibbon(st, st.ribbons[1], t + 37f, hue0 + 180f, 0.82f, 0.62f, 0.04f, 4.0f, -0.4f, h * 0.022f, 0.18f, tx, ty)
+        st.ready = true
 
-        if (finger != null && press > 0.01f) {
+        if (finger != null && press > 0.01f && st.ribbons.any { it.grabbed >= 0 }) {
             val rr = w * 0.32f
             drawCircle(
                 Brush.radialGradient(listOf(rbHsv(hue0 * 2f, 0.7f, 1f, 0.22f * press), Color.Transparent), center = finger, radius = rr),
@@ -185,68 +199,47 @@ fun RainbowDecor() {
 }
 
 private fun DrawScope.rbRibbon(
-    st: RbDecorState, t: Float, hue0: Float,
+    st: RbDecorState, r: ElasticRibbon, t: Float, hue0: Float,
     yA: Float, yB: Float, amp: Float, freq: Float, speed: Float,
     bw: Float, alpha: Float,
-    finger: Offset?, press: Float, nTaps: Int, tiltX: Float, tiltY: Float,
+    tiltX: Float, tiltY: Float,
 ) {
     val n = RB_N
-    val pts = st.pts
     val w = size.width
     val h = size.height
-    val reach = w * 0.38f
-    val wl = 46.dp.toPx()
-    val shockAmp = size.minDimension * 0.05f
     for (b in 0..RB_BANDS) {
         val off = (b - RB_BANDS / 2f) * bw
         for (j in 0..n) {
             val u = j / n.toFloat()
             val wob = 1f + 0.3f * sin(u * 4f + t * 0.6f + b * 0.15f)
-            var x = w * (-0.08f + 1.16f * u) + tiltX * w * 0.04f
-            var y = h * (yA + (yB - yA) * u) + tiltY * h * 0.04f +
-                sin(u * freq + t * speed) * amp * h +
-                sin(u * freq * 2.3f - t * speed * 1.7f) * amp * 0.3f * h +
-                off * wob
-            if (finger != null && press > 0.01f) {
-                val dx = x - finger.x
-                val dy = y - finger.y
-                val d2 = dx * dx + dy * dy
-                val g = exp(-d2 / (reach * reach)) * press
-                if (g > 0.001f) {
-                    val d = sqrt(d2).coerceAtLeast(1f)
-                    x += dx / d * g * reach * 0.3f
-                    y += dy / d * g * reach * 0.3f
-                }
-            }
-            for (k in 0 until nTaps) {
-                val dx = x - st.taps[k * 3]
-                val dy = y - st.taps[k * 3 + 1]
-                val age = st.taps[k * 3 + 2]
-                val d = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-                val dd = d - age * size.maxDimension * 0.9f
-                val push = exp(-dd * dd / (wl * wl)) * (1f - age / RB_SHOCK_S) * shockAmp
-                x += dx / d * push
-                y += dy / d * push
-            }
-            val i = (b * (n + 1) + j) * 2
-            pts[i] = x
-            pts[i + 1] = y
+            r.setRest(
+                b, j,
+                w * (-0.08f + 1.16f * u) + tiltX * w * 0.04f,
+                h * (yA + (yB - yA) * u) + tiltY * h * 0.04f +
+                    sin(u * freq + t * speed) * amp * h +
+                    sin(u * freq * 2.3f - t * speed * 1.7f) * amp * 0.3f * h +
+                    off * wob,
+            )
         }
     }
+    val glow = alpha * (1f + 0.8f * (r.stretch / (w * 0.5f)).coerceAtMost(1f))
     val p = st.path
     for (b in 0 until RB_BANDS) {
         p.reset()
-        val a = b * (n + 1) * 2
-        val c = (b + 1) * (n + 1) * 2
-        p.moveTo(pts[a], pts[a + 1])
-        for (j in 1..n) p.lineTo(pts[a + j * 2], pts[a + j * 2 + 1])
-        for (j in n downTo 0) p.lineTo(pts[c + j * 2], pts[c + j * 2 + 1])
+        p.moveTo(r.x(b, 0), r.y(b, 0))
+        for (j in 1 until n) p.quadraticTo(r.x(b, j), r.y(b, j), (r.x(b, j) + r.x(b, j + 1)) / 2f, (r.y(b, j) + r.y(b, j + 1)) / 2f)
+        p.lineTo(r.x(b, n), r.y(b, n))
+        val c = b + 1
+        p.lineTo(r.x(c, n), r.y(c, n))
+        p.lineTo((r.x(c, n) + r.x(c, n - 1)) / 2f, (r.y(c, n) + r.y(c, n - 1)) / 2f)
+        for (j in n - 1 downTo 1) p.quadraticTo(r.x(c, j), r.y(c, j), (r.x(c, j) + r.x(c, j - 1)) / 2f, (r.y(c, j) + r.y(c, j - 1)) / 2f)
+        p.lineTo(r.x(c, 0), r.y(c, 0))
         p.close()
         val hb = hue0 + b * (360f / RB_BANDS)
         drawPath(
             p,
             Brush.horizontalGradient(
-                listOf(rbHsv(hb, 0.85f, 1f, alpha), rbHsv(hb + 70f, 0.85f, 1f, alpha), rbHsv(hb + 140f, 0.85f, 1f, alpha)),
+                listOf(rbHsv(hb, 0.85f, 1f, glow), rbHsv(hb + 70f, 0.85f, 1f, glow), rbHsv(hb + 140f, 0.85f, 1f, glow)),
                 startX = 0f, endX = w,
             ),
         )
@@ -422,7 +415,10 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
     val stars = remember {
         List(22) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), Random.nextFloat(), Random.nextFloat()) }
     }
-    Canvas(modifier.clipToBounds()) {
+    Canvas(modifier.drawWithContent {
+        val edge = HOME_PADDING.toPx()
+        clipRect(left = -edge, right = size.width + edge) { this@drawWithContent.drawContent() }
+    }) {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas

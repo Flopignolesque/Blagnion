@@ -334,10 +334,36 @@ fun SettingsScreen(vm: MainViewModel) {
                             leadingContent = { Icon(Icons.Default.Info, null) },
                             colors = transparent(),
                         )
+                        OutlinedButton(
+                            onClick = { vm.checkUpdate() },
+                            enabled = !vm.updateChecking,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Text(if (vm.updateChecking) "Recherche en cours…" else "Rechercher une mise à jour")
+                        }
                     }
                 }
             }
         }
+    }
+
+    vm.update?.let { u ->
+        AlertDialog(
+            onDismissRequest = { vm.update = null },
+            title = { Text("Mise à jour disponible") },
+            text = { Text("Version ${u.version} (tu as la ${BuildConfig.VERSION_NAME}). Une fois le fichier téléchargé, ouvre-le pour l'installer : tes données sont conservées.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.update = null
+                    try {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u.apkUrl)))
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        vm.message = "Aucun navigateur pour télécharger la mise à jour"
+                    }
+                }) { Text("Télécharger") }
+            },
+            dismissButton = { TextButton(onClick = { vm.update = null }) { Text("Plus tard") } },
+        )
     }
 
     if (showCredDialog) {
