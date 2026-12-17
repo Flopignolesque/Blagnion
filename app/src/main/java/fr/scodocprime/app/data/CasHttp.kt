@@ -14,6 +14,7 @@ interface CookieJar {
     fun header(url: String): String?
     fun store(url: String, setCookie: List<String>)
     fun flush() {}
+    fun forget(url: String)
 }
 
 class WebViewJar : CookieJar {
@@ -21,6 +22,14 @@ class WebViewJar : CookieJar {
     override fun header(url: String): String? = cookies.getCookie(url)
     override fun store(url: String, setCookie: List<String>) = setCookie.forEach { cookies.setCookie(url, it) }
     override fun flush() = cookies.flush()
+    override fun forget(url: String) {
+        val all = cookies.getCookie(url) ?: return
+        for (part in all.split(';')) {
+            val name = part.substringBefore('=').trim()
+            if (name.isNotEmpty()) cookies.setCookie(url, "$name=; Max-Age=0; Path=/")
+        }
+        cookies.flush()
+    }
 }
 
 class MemoryJar : CookieJar {
@@ -28,6 +37,9 @@ class MemoryJar : CookieJar {
     override fun header(url: String): String? =
         cookies.get(URI(url), emptyMap())["Cookie"]?.joinToString("; ")?.ifEmpty { null }
     override fun store(url: String, setCookie: List<String>) = cookies.put(URI(url), mapOf("Set-Cookie" to setCookie))
+    override fun forget(url: String) {
+        cookies.cookieStore.removeAll()
+    }
 }
 
 class CasHttp(
@@ -50,14 +62,7 @@ class CasHttp(
 
     fun get(url: String): Resp = request(url)
 
-    fun clearSession(base: String) {
-        val all = cookies.getCookie(base) ?: return
-        for (part in all.split(';')) {
-            val name = part.substringBefore('=').trim()
-            if (name.isNotEmpty()) cookies.setCookie(base, "$name=; Max-Age=0; Path=/")
-        }
-        cookies.flush()
-    }
+    fun clearSession(base: String) = jar.forget(base)
 
     fun isLoginPage(r: Resp): Boolean = CasLogin.findForm(r.body, r.url) != null
 
