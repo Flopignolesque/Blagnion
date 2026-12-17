@@ -245,7 +245,7 @@ fun NavCustomizer(
                     .graphicsLayer { scaleX = 1.12f; scaleY = 1.12f }
                     .testTag("nav-drag"),
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 1f),
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 shadowElevation = 10.dp,
             ) {
