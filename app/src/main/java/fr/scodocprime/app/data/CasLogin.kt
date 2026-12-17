@@ -4,6 +4,8 @@ import java.net.URL
 
 data class LoginForm(val action: String, val fields: Map<String, String>, val userField: String, val passField: String)
 
+data class HiddenForm(val action: String, val fields: Map<String, String>)
+
 object CasLogin {
     private val formRe = Regex("""<form\b([^>]*)>(.*?)</form>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
     private val inputRe = Regex("""<(input|button)\b([^>]*)>""", RegexOption.IGNORE_CASE)
@@ -30,6 +32,22 @@ object CasLogin {
             }
             val actionRaw = attrs(f.groupValues[1])["action"]?.takeIf { it.isNotBlank() } ?: pageUrl
             return LoginForm(URL(URL(pageUrl), actionRaw).toString(), fields, user, pass)
+        }
+        return null
+    }
+
+    fun findSamlForm(html: String, pageUrl: String): HiddenForm? {
+        if (!html.contains("SAMLRe")) return null
+        for (f in formRe.findAll(html)) {
+            val fields = LinkedHashMap<String, String>()
+            for (m in inputRe.findAll(f.groupValues[2])) {
+                val a = attrs(m.groupValues[2])
+                val n = a["name"] ?: continue
+                if (a["type"]?.lowercase() == "hidden") fields[n] = a["value"] ?: ""
+            }
+            if ("SAMLResponse" !in fields && "SAMLRequest" !in fields) continue
+            val action = attrs(f.groupValues[1])["action"]?.takeIf { it.isNotBlank() } ?: pageUrl
+            return HiddenForm(URL(URL(pageUrl), action).toString(), fields)
         }
         return null
     }
