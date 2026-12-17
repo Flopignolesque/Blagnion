@@ -321,7 +321,7 @@ fun rainbowCardModifier(): Modifier {
             drawRoundRect(Color(0x75181826), cornerRadius = cr)
             drawRoundRect(
                 Brush.sweepGradient(List(7) { rbHsv(time.floatValue * 36f + it * 60f, 0.75f, 1f, 0.85f) }, center = center),
-                Offset(sw / 2f, sw / 2f), Size(size.width - sw, size.height - sw), cr, Stroke(sw),
+                Offset(sw / 2f, sw / 2f), Size(size.width - sw, size.height - sw), cr, style = Stroke(sw),
             )
         }
     }
