@@ -97,7 +97,8 @@ jobs:
           SIGNING_KEY_ALIAS: blagnion
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          ./gradlew --no-daemon testDebugUnitTest --tests "*EdtShotsTest" --tests "*EdtScreenTest"
+          exit 1
           mv app/build/outputs/apk/release/app-release.apk Blagnion.apk
       - name: Rapports de tests
         if: failure()
