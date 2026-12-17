@@ -116,6 +116,23 @@ class SimulationTest {
         assertEquals("UE1.2", Sim.hardestUe(r, emptyMap(), 10.0))
     }
 
+    @Test fun theAnnouncedNoteIsExactlyTheOneNeeded() {
+        var checked = 0
+        for (r in listOf(releve(), releve(ue1 = "09.60", ue2 = "09.80", gen = "09.70"))) {
+            fun general(x: Double) = Sim.compute(r, Sim.pending(r).associate { it.eval.key to x }).general!!
+            for (t in 80..180) {
+                val need = Sim.solve(r, emptyMap(), Sim.Target.General(t / 10.0))
+                if (need is Sim.Need.AtLeast) {
+                    checked++
+                    assertEquals(true, general(need.note) >= t / 10.0 - 1e-9, "$t : ${need.note}")
+                    assertEquals(true, general(need.note - 0.01) < t / 10.0, "$t : ${need.note}")
+                }
+                if (need is Sim.Need.Impossible) assertEquals(true, general(20.0) < t / 10.0)
+            }
+        }
+        assertEquals(true, checked >= 5, "$checked")
+    }
+
     @Test fun subjectsAreSortedResourcesThenSaes() {
         fun m(code: String, sae: Boolean) = Module(null, code, code, emptyList(), sae)
         val mods = listOf(m("SAÉ1.02", true), m("R1.10", false), m("R1.02", false), m("SAÉ1.01", true), m("R1.01", false), m("R1.2", false))

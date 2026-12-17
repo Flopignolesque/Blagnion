@@ -240,19 +240,19 @@ private fun Objectives(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
 
+            val fixed = remember(r, notes) { notes - pending.map { it.eval.key }.toSet() }
+            val all = remember(r, fixed) { Sim.solve(r, fixed, Sim.Target.AllUes(10.0)) }
+            val byUe = remember(r, fixed) { r.ues.associate { it.code to Sim.solve(r, fixed, Sim.Target.OneUe(it.code, 10.0)) } }
+            val hardestUe = remember(r, fixed) { Sim.hardestUe(r, fixed, 10.0) }
             val rows = buildList {
-                if (focus == null) {
-                    add("Valider toutes les UE (≥ 10)" to Sim.solve(r, notes, Sim.Target.AllUes(10.0)))
-                } else {
-                    add("$focus ≥ 10" to Sim.solve(r, notes, Sim.Target.OneUe(focus, 10.0)))
-                }
+                if (focus == null) add("Valider toutes les UE (≥ 10)" to all) else add("$focus ≥ 10" to byUe.getValue(focus))
                 r.ues.filter { it.code != focus && (sim.ue(it.code) ?: 99.0) < 10.0 }.forEach { ue ->
-                    add("${ue.code} ≥ 10" to Sim.solve(r, notes, Sim.Target.OneUe(ue.code, 10.0)))
+                    add("${ue.code} ≥ 10" to byUe.getValue(ue.code))
                 }
             }
             rows.forEachIndexed { i, (label, need) ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                val hardest = if (focus == null && i == 0 && need !is Sim.Need.Safe) Sim.hardestUe(r, notes, 10.0) else null
+                val hardest = if (focus == null && i == 0 && need !is Sim.Need.Safe) hardestUe else null
                 NeedRow(androidx.compose.ui.text.AnnotatedString(label), need, hardest?.let { "C'est $it qui demande le plus" }) { fillAll(it) }
             }
 
@@ -264,7 +264,7 @@ private fun Objectives(
                 append(fmt(t))
                 pop()
             }
-            NeedRow(goal, Sim.solve(r, notes, Sim.Target.General(t)), "Une UE faible peut être compensée par les autres") { fillAll(it) }
+            NeedRow(goal, remember(r, fixed, t) { Sim.solve(r, fixed, Sim.Target.General(t)) }, "Une UE faible peut être compensée par les autres") { fillAll(it) }
             Slider(
                 value = target, onValueChange = { target = it }, valueRange = 8f..18f,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -353,11 +353,11 @@ private fun NoteDialog(title: String, current: Double?, onDismiss: () -> Unit, o
     var text by remember { mutableStateOf(TextFieldValue(start, TextRange(0, start.length))) }
     val note = Sim.parseNote(text.text)
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
+            LaunchedEffect(Unit) { focus.requestFocus() }
             OutlinedTextField(
                 value = text, onValueChange = { if (Sim.isTyping(it.text)) text = it },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
