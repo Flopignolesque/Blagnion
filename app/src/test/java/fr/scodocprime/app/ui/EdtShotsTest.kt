@@ -105,7 +105,20 @@ class EdtShotsTest {
         rule.runOnUiThread { vm.refreshEdt() }; waitFor("Échec du refresh"); shot("echec")
     }
 
-    @Test fun semaine() { Prefs(rule.activity).edtCompactWeek = true; start(Tab.Edt); repeat(6) { Thread.sleep(700); rule.waitForIdle(); println("tour $it compact=${Prefs(rule.activity).edtCompactWeek}") }; shot("semaine") }
+    @Test fun semaine() {
+        Prefs(rule.activity.application).edtCompactWeek = true
+        println("tour act=${Prefs(rule.activity).edtCompactWeek} app=${Prefs(rule.activity.application).edtCompactWeek}")
+        start(Tab.Edt); waitFor("Mis à jour"); Thread.sleep(800); rule.waitForIdle()
+        println("tour strip=${rule.onAllNodesWithText("8h").fetchSemanticsNodes().size} views=" + rule.activity.window.decorView.hashCode())
+        shot("semaine")
+        rule.runOnUiThread {
+            val o = android.graphics.Bitmap.createBitmap(800, 1600, android.graphics.Bitmap.Config.ARGB_8888)
+            rule.activity.window.decorView.draw(android.graphics.Canvas(o))
+            val b = java.io.ByteArrayOutputStream()
+            android.graphics.Bitmap.createScaledBitmap(o, 600, 1200, true).compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, b)
+            android.util.Base64.encodeToString(b.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000).forEachIndexed { i, x -> println("@@semaine2 $i $x") }
+        }
+    }
 
     @Test fun examens() {
         Prefs(rule.activity).apply { edtGroup = GROUPE; cacheSemestres("[{\"formsemestre_id\":1,\"titre\":\"S1\"}]"); cacheReleve("1", RELEVE); selectedSem = "1" }
