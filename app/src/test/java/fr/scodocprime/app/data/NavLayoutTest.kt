@@ -9,6 +9,7 @@ import fr.scodocprime.app.data.NavItem.Mail
 import fr.scodocprime.app.data.NavItem.News
 import fr.scodocprime.app.data.NavItem.Notes
 import fr.scodocprime.app.data.NavItem.Settings
+import fr.scodocprime.app.data.NavItem.Simulator
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -25,7 +26,7 @@ class NavLayoutTest {
     @Test fun fullBarSwapsWithTheCoveredIcon() {
         val l = d.move(Iris, NavSlot.Bar(1))
         assertEquals(listOf(Home, Iris, Edt, Mail), l.bar)
-        assertEquals(listOf(Absences, Notes, News, Settings, Exams), l.grid)
+        assertEquals(listOf(Absences, Notes, News, Settings, Exams, Simulator), l.grid)
     }
 
     @Test fun homeStaysInTheBar() {
@@ -37,9 +38,9 @@ class NavLayoutTest {
         val far = d.move(Mail, NavSlot.Grid(19))
         assertEquals(listOf(Home, Notes, Edt), far.bar)
         assertEquals(19, far.cells.indexOf(Mail))
-        assertEquals(d.cells, far.cells.take(5))
+        assertEquals(d.cells, far.cells.take(6))
         val onIris = d.move(Mail, NavSlot.Grid(1))
-        assertEquals(listOf(Absences, Mail, News, Settings, Exams, Iris), onIris.cells)
+        assertEquals(listOf(Absences, Mail, News, Settings, Exams, Simulator, Iris), onIris.cells)
         assertEquals(listOf(Home, Absences, Notes, Edt), onIris.move(Absences, NavSlot.Bar(1)).bar)
     }
 
@@ -73,8 +74,9 @@ class NavLayoutTest {
         assertEquals(l, NavLayout.parse(l.serialize()))
         assertEquals(d, NavLayout.parse(null))
         assertEquals(d, NavLayout.parse("n'importe quoi"))
-        assertEquals(Exams, NavLayout.parse("home,notes,edt,mail|iris,absences,news,settings").grid.last())
-        assertEquals(listOf(Iris, null, Absences), NavLayout.parse("home,notes,edt,mail|iris,,absences,news,settings,exams").let { it.copy(cells = it.cells.take(3)) }.cells)
+        assertEquals(listOf(Exams, Simulator), NavLayout.parse("home,notes,edt,mail|iris,absences,news,settings").grid.takeLast(2))
+        assertEquals(d, NavLayout.parse("home,notes,edt,mail|absences,iris,news,settings,exams"))
+        assertEquals(listOf(Iris, null, Absences), NavLayout.parse("home,notes,edt,mail|iris,,absences,news,settings,exams,simulator").let { it.copy(cells = it.cells.take(3)) }.cells)
         val fixed = NavLayout.parse("notes,notes,inconnu,edt,mail,iris,home|")
         assertEquals(listOf(Home, Notes, Edt, Mail), fixed.bar)
         assertEquals(NavItem.entries.toSet(), (fixed.bar + fixed.grid).toSet())

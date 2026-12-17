@@ -298,7 +298,9 @@ private val RB_SPECTRUM = listOf(
     Color(0xFF46BDF5), Color(0xFF7C8CFF), Color(0xFFD077FF),
 )
 
-fun cardColor(index: Int): Color = RB_SPECTRUM[index.mod(RB_SPECTRUM.size)]
+const val NO_COLOR = -1
+
+fun cardColor(index: Int): Color = if (index == NO_COLOR) Color.Transparent else RB_SPECTRUM[index.mod(RB_SPECTRUM.size)]
 
 @Composable
 fun rainbowCardModifier(): Modifier {
