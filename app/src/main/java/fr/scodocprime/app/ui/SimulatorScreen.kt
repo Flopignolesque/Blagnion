@@ -348,7 +348,7 @@ private fun EvalSlider(
 }
 
 @Composable
-private fun NoteDialog(title: String, current: Double?, onDismiss: () -> Unit, onNote: (Double) -> Unit) {
+internal fun NoteDialog(title: String, current: Double?, onDismiss: () -> Unit, onNote: (Double) -> Unit) {
     val start = current?.let { fmt(it) }.orEmpty()
     var text by remember { mutableStateOf(TextFieldValue(start, TextRange(0, start.length))) }
     val note = Sim.parseNote(text.text)
