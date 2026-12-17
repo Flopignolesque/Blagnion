@@ -23,6 +23,15 @@ class CasHttp(context: Context, private val creds: Credentials?) {
 
     fun get(url: String): Resp = request(url)
 
+    fun clearSession(base: String) {
+        val all = cookies.getCookie(base) ?: return
+        for (part in all.split(';')) {
+            val name = part.substringBefore('=').trim()
+            if (name.isNotEmpty()) cookies.setCookie(base, "$name=; Max-Age=0; Path=/")
+        }
+        cookies.flush()
+    }
+
     fun isLoginPage(r: Resp): Boolean = CasLogin.findForm(r.body, r.url) != null
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
