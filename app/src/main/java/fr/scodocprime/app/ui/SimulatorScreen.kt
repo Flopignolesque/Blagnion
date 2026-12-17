@@ -136,7 +136,7 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
             item(key = "sim_foot") {
                 Text(
                     "Calcul : moyenne de chaque ressource/SAÉ pondérée par les coefs des évals, puis UE pondérées par les coefs " +
-                        "de l'UE (+ bonus − malus), puis moyenne générale pondérée par les ECTS. Les ABS/EXC ne comptent pas. " +
+                        "de l'UE (+ bonus − malus), puis moyenne générale pondérée par les ECTS. Une ABS compte comme 0, une EXC ne compte pas. " +
                         "Seule la moyenne affichée par ScoDoc fait foi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -348,7 +348,7 @@ private fun EvalSlider(
                         fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val meta = listOfNotNull(
                         fmtDate(e.date), e.coef?.let { "coef ${fmt(it)}" },
-                        realValue?.let { "réel ${fmt(it)}" }, impact,
+                        realValue?.let { if (Sim.isAbsent(e)) "réel ABS (compte comme 0)" else "réel ${fmt(it)}" }, impact,
                     ).joinToString(" · ")
                     Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)

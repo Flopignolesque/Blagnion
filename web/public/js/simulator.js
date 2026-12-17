@@ -1,5 +1,5 @@
 import { el, mount } from "./dom.js";
-import { compute, hasNote, pending as pendingOf, scenario, solve, weights } from "./sim.js";
+import { compute, isAbsent, pending as pendingOf, realNote, scenario, solve, weights } from "./sim.js";
 import { actions, fmt, fmtDate, grade, num, state } from "./state.js";
 
 export const signed = (d) => (d >= 0 ? "+" : "−") + fmt(Math.abs(d));
@@ -33,7 +33,6 @@ export function partialData(r, focus) {
 
 const half = (v) => Math.round(v * 2) / 2;
 const ueColor = (v) => (v == null ? "none" : v >= 10 ? "ok" : v >= 8 ? "warn" : "low");
-const realNote = (e) => (hasNote(e) ? num(e.note.value) : null);
 
 let target = null;
 
@@ -82,7 +81,7 @@ function evalCard(m, e, realValue, onChange) {
     card.classList.toggle("is-set", v != null);
     clearBtn.hidden = v == null;
     if (v == null) range.value = String(realValue ?? 10);
-    meta.textContent = [fmtDate(e.date), e.coef != null ? "coef " + fmt(e.coef) : null, realValue != null ? "réel " + fmt(realValue) : null, impact]
+    meta.textContent = [fmtDate(e.date), e.coef != null ? "coef " + fmt(e.coef) : null, realValue != null ? (isAbsent(e) ? "réel ABS (compte comme 0)" : "réel " + fmt(realValue)) : null, impact]
       .filter(Boolean)
       .join(" · ");
   };
@@ -219,7 +218,7 @@ export function simulatorScreen(v = {}) {
       class: "meta sim-foot",
       text:
         "Calcul : moyenne de chaque ressource/SAÉ pondérée par les coefs des évals, puis UE pondérées par les coefs de l'UE (+ bonus − malus), " +
-        "puis moyenne générale pondérée par les ECTS. Les ABS/EXC ne comptent pas. Seule la moyenne affichée par ScoDoc fait foi.",
+        "puis moyenne générale pondérée par les ECTS. Une ABS compte comme 0, une EXC ne compte pas. Seule la moyenne affichée par ScoDoc fait foi.",
     }),
   );
   update();

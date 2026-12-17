@@ -4,6 +4,7 @@ import org.json.JSONObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class SimulationTest {
     private fun releve(ue1: String = "12.40", ue2: String = "08.00", gen: String = "10.20") = Parser.releve(
@@ -86,6 +87,20 @@ class SimulationTest {
 
     @Test fun pendingSkipsResitsAndEvalsWithoutWeight() {
         assertEquals(listOf("R1.01|3"), Sim.pending(releve()).map { it.eval.key })
+    }
+
+    @Test fun absenceCountsAsZeroAndCanBeSimulated() {
+        val r = releve()
+        val abs = r.module("SAE1.01")!!.evaluations[1]
+        assertEquals(0.0, Sim.realNote(abs))
+        assertEquals(14.0, Sim.realNote(r.module("SAE1.01")!!.evaluations[0]))
+        assertNull(Sim.realNote(r.module("R1.01")!!.evaluations[2]))
+        assertNull(Sim.realNote(abs.copy(note = NoteVal("EXC", null, null, null))))
+        val same = Sim.compute(r, mapOf(abs.key to 0.0))
+        near(12.4, same.ue("UE1.1"))
+        val better = Sim.compute(r, mapOf(abs.key to 10.0))
+        near(14.4, better.ue("UE1.1"))
+        near(12.0, better.ue("UE1.2"))
     }
 
     @Test fun subjectsAreSortedResourcesThenSaes() {
