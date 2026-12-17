@@ -267,6 +267,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun openNav(item: NavItem) {
         when (item) {
             NavItem.Settings -> open(Route.Settings)
+            NavItem.Simulator -> open(Route.Simulator())
             NavItem.News -> openNews()
             else -> item.tab?.let { tab = it }
         }

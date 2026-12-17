@@ -97,6 +97,7 @@ val NavItem.label: String
         NavItem.News -> "Notes récentes"
         NavItem.Settings -> "Paramètres"
         NavItem.Exams -> "Examens"
+        NavItem.Simulator -> "Simulateur"
     }
 
 val NavItem.barLabel: String get() = if (this == NavItem.News) "Récentes" else label
@@ -104,6 +105,18 @@ val NavItem.barLabel: String get() = if (this == NavItem.News) "Récentes" else 
 private val SchoolIcon: ImageVector by lazy {
     ImageVector.Builder("Examens", 24.dp, 24.dp, 24f, 24f)
         .addPath(addPathNodes("M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"), fill = SolidColor(Color.Black))
+        .build()
+}
+
+private val CalculatorIcon: ImageVector by lazy {
+    ImageVector.Builder("Simulateur", 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            addPathNodes(
+                "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5.97 4.06L14.09 6l1.41 1.41L16.91 6l1.06 1.06-1.41 1.41 1.41 1.41-1.06 1.06-1.41-1.4-1.41 1.41-1.06-1.06 1.41-1.41-1.41-1.42z" +
+                    "M6.25 7.72h5v1.5h-5v-1.5zM11.5 16h-2v2H8v-2H6v-1.5h2v-2h1.5v2h2V16zm6.5 1.25h-5v-1.5h5v1.5zm0-2.5h-5v-1.5h5v1.5z",
+            ),
+            fill = SolidColor(Color.Black), pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
+        )
         .build()
 }
 
@@ -118,6 +131,7 @@ private val NavItem.icon: ImageVector
         NavItem.News -> Icons.Default.Notifications
         NavItem.Settings -> Icons.Default.Settings
         NavItem.Exams -> SchoolIcon
+        NavItem.Simulator -> CalculatorIcon
     }
 
 val NavItem.tab: Tab?
@@ -129,7 +143,7 @@ val NavItem.tab: Tab?
         NavItem.Absences -> Tab.Absences
         NavItem.Iris -> Tab.Iris
         NavItem.News -> Tab.News
-        NavItem.Settings -> null
+        NavItem.Settings, NavItem.Simulator -> null
         NavItem.Exams -> Tab.Exams
     }
 
@@ -385,7 +399,7 @@ fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: I
         }
         Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
             Text(
-                if (editing) "Place les icônes où tu veux, ici ou dans la barre (4 au maximum)" else "Reste appuyé sur une icône pour les personnaliser",
+                if (editing) "Place les icônes où tu veux, ici ou dans la barre (5 au maximum)" else "Reste appuyé sur une icône pour les personnaliser",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp),
             )

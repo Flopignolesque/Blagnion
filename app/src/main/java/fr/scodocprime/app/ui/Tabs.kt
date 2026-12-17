@@ -73,8 +73,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
     item(key = "header") {
         HeaderCard(r)
     }
-    item(key = "sim_btn") { CardSlot(1) { SimulatorButton { vm.open(Route.Simulator()) } } }
-    var slot = 2
+    var slot = 0
 
     val hl = vm.highlights
     val recentEvents = vm.events.filter { it.semId == vm.selected }.take(3)
@@ -96,7 +95,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         val first = slot
         slot += maxOf(latest.size, 1)
         if (latest.isEmpty()) {
-            item(key = "recent_none") { CardSlot(2) { InfoCard("Pas encore de note ce semestre.") } }
+            item(key = "recent_none") { CardSlot(0) { InfoCard("Pas encore de note ce semestre.") } }
         } else {
             cardItems(latest, first, key = { "latest_" + it.second.key }) { (m, e) ->
                 RecentRow(m.code, e.description, e.note?.value, fmtDate(e.date), e.key in hl) {
@@ -299,7 +298,7 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
         )
     }
     if (r == null) return
-    item(key = "sim_btn") { CardSlot(0) { SimulatorButton { vm.open(Route.Simulator(vm.filter.takeIf { f -> r.ue(f) != null })) } } }
+    item(key = "sim_btn") { CardSlot(NO_COLOR) { SimulatorButton { vm.open(Route.Simulator(vm.filter.takeIf { f -> r.ue(f) != null })) } } }
     item(key = "filters") {
         val opts = listOf("all" to "Tout", "res" to "Ressources", "sae" to "SAÉ") + r.ues.map { it.code to it.code }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -333,10 +332,10 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
             }
         }
     if (list.isEmpty()) {
-        item(key = "none") { CardSlot(1) { InfoCard("Aucune matière ne correspond.") } }
+        item(key = "none") { CardSlot(0) { InfoCard("Aucune matière ne correspond.") } }
     } else {
         val hl = vm.highlights
-        cardItems(list, 1, key = { "m_" + it.code }) { m -> ModuleRow(m, m.evaluations.any { it.key in hl }) { vm.open(Route.ModuleDetail(m.code)) } }
+        cardItems(list, 0, key = { "m_" + it.code }) { m -> ModuleRow(m, m.evaluations.any { it.key in hl }) { vm.open(Route.ModuleDetail(m.code)) } }
     }
 }
 
