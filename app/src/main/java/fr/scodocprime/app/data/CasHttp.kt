@@ -4,13 +4,40 @@ import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import java.io.IOException
+import java.net.CookiePolicy
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
 
-class CasHttp(context: Context, private val creds: Credentials?) {
-    private val prefs = Prefs(context)
+interface CookieJar {
+    fun header(url: String): String?
+    fun store(url: String, setCookie: List<String>)
+    fun flush() {}
+}
+
+class WebViewJar : CookieJar {
     private val cookies: CookieManager = CookieManager.getInstance().apply { setAcceptCookie(true) }
+    override fun header(url: String): String? = cookies.getCookie(url)
+    override fun store(url: String, setCookie: List<String>) = setCookie.forEach { cookies.setCookie(url, it) }
+    override fun flush() = cookies.flush()
+}
+
+class MemoryJar : CookieJar {
+    private val cookies = java.net.CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
+    override fun header(url: String): String? =
+        cookies.get(URI(url), emptyMap())["Cookie"]?.joinToString("; ")?.ifEmpty { null }
+    override fun store(url: String, setCookie: List<String>) = cookies.put(URI(url), mapOf("Set-Cookie" to setCookie))
+}
+
+class CasHttp(
+    context: Context,
+    private val creds: Credentials?,
+    private val jar: CookieJar = WebViewJar(),
+    private val upgradeHosts: Set<String> = emptySet(),
+    private val trace: (String, Int) -> Unit = { _, _ -> },
+) {
+    private val prefs = Prefs(context)
     private val userAgent: String = try {
         WebSettings.getDefaultUserAgent(context)
     } catch (e: Exception) {
@@ -55,6 +82,7 @@ class CasHttp(context: Context, private val creds: Credentials?) {
         var url = startUrl
         var body = postBody
         repeat(20) {
+            if (url.startsWith("http://", ignoreCase = true) && host(url) in upgradeHosts && URL(url).port == -1) url = "https" + url.substring(4)
             if (!https(url)) throw IOException("Connexion non sécurisée refusée")
             val c = URL(url).openConnection() as HttpURLConnection
             try {
@@ -64,7 +92,7 @@ class CasHttp(context: Context, private val creds: Credentials?) {
                 c.setRequestProperty("User-Agent", userAgent)
                 c.setRequestProperty("Accept", "application/json, text/html;q=0.9, */*;q=0.8")
                 c.setRequestProperty("Accept-Language", "fr-FR,fr;q=0.9")
-                cookies.getCookie(url)?.let { c.setRequestProperty("Cookie", it) }
+                jar.header(url)?.let { c.setRequestProperty("Cookie", it) }
                 val b = body
                 if (b != null) {
                     c.requestMethod = "POST"
@@ -78,8 +106,9 @@ class CasHttp(context: Context, private val creds: Credentials?) {
                     c.outputStream.use { it.write(b.toByteArray(Charsets.UTF_8)) }
                 }
                 val code = c.responseCode
+                trace(host(url), code)
                 c.headerFields.forEach { (k, v) ->
-                    if (k != null && k.equals("Set-Cookie", ignoreCase = true)) v.forEach { cookies.setCookie(url, it) }
+                    if (k != null && k.equals("Set-Cookie", ignoreCase = true)) jar.store(url, v)
                 }
                 if (code in 300..399) {
                     val loc = c.getHeaderField("Location") ?: return Resp(code, ByteArray(0), url)
@@ -91,7 +120,7 @@ class CasHttp(context: Context, private val creds: Credentials?) {
                 }
                 val stream = if (code >= 400) c.errorStream else c.inputStream
                 val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
-                cookies.flush()
+                jar.flush()
                 return Resp(code, bytes, url)
             } finally {
                 c.disconnect()

@@ -59,6 +59,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -265,6 +267,36 @@ fun SettingsScreen(vm: MainViewModel) {
                             )
                         }
                     }
+                }
+            }
+
+            item { SectionTitle("Notifs de mails (test)") }
+            item {
+                AppCard(Modifier.fillMaxWidth()) {
+                    ListItem(
+                        headlineContent = { Text(if (vm.mailTesting) "Test en cours…" else "Tester l'accès à la messagerie") },
+                        supportingContent = { Text("Ouvre d'abord l'onglet Mails et connecte-toi. Le test affiche seulement les sites traversés, jamais tes mails.") },
+                        modifier = Modifier.clickable(enabled = !vm.mailTesting) { vm.testMail() },
+                        colors = transparent(),
+                    )
+                }
+            }
+            vm.mailReport?.let { report ->
+                item {
+                    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+                    AlertDialog(
+                        onDismissRequest = { vm.mailReport = null },
+                        title = { Text("Résultat du test") },
+                        text = {
+                            androidx.compose.foundation.text.selection.SelectionContainer {
+                                Text(report, Modifier.verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { clip.setText(androidx.compose.ui.text.AnnotatedString(report)) }) { Text("Copier") }
+                        },
+                        dismissButton = { TextButton(onClick = { vm.mailReport = null }) { Text("Fermer") } },
+                    )
                 }
             }
 

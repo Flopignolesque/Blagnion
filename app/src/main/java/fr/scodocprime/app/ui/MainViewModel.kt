@@ -512,6 +512,22 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         message = "Vérification lancée en arrière-plan"
     }
 
+    var mailTesting by mutableStateOf(false)
+        private set
+    var mailReport by mutableStateOf<String?>(null)
+
+    fun testMail() {
+        if (mailTesting) return
+        mailTesting = true
+        viewModelScope.launch {
+            try {
+                mailReport = fr.scodocprime.app.mail.MailCheck.run(app, creds.load())
+            } finally {
+                mailTesting = false
+            }
+        }
+    }
+
     suspend fun exportFile(): File = withContext(Dispatchers.IO) {
         val o = JSONObject()
         o.put("url", prefs.baseUrl)
