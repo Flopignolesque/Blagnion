@@ -14,7 +14,7 @@ fun upcomingExams(courses: List<Course>, filter: Filter, now: LocalDateTime): Li
         .map { same ->
             same.first().copy(
                 tutors = same.flatMap { it.tutors }.distinct(),
-                room = same.mapNotNull { it.room }.distinct().joinToString("+").ifEmpty { null },
+                room = same.mapNotNull { it.room }.distinct().sortedWith(naturalOrder).joinToString("+").ifEmpty { null },
                 groups = same.flatMap { it.groups }.distinct(),
             )
         }
@@ -57,7 +57,7 @@ fun examCoefs(abbrev: String, releves: List<Releve>): List<UeCoef> {
         val codes = r.ues.flatMap { it.modules }.map { it.code }.distinct().filter { moduleKey(it) == key }
         val code = codes.singleOrNull() ?: continue
         val found = r.uesOf(code).mapNotNull { (ue, m) -> m.coef?.takeIf { it > 0 }?.let { UeCoef(ue.code, it) } }
-        if (found.isNotEmpty()) return found
+        if (found.isNotEmpty()) return found.sortedWith(compareBy(naturalOrder) { it.ue })
     }
     return emptyList()
 }
