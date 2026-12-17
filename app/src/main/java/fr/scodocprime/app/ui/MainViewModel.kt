@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.scodocprime.app.BuildConfig
+import fr.scodocprime.app.data.AppUpdate
 import fr.scodocprime.app.data.AuthRequiredException
 import fr.scodocprime.app.data.BadCredentialsException
 import fr.scodocprime.app.data.CredentialStore
@@ -22,6 +23,7 @@ import fr.scodocprime.app.data.Releve
 import fr.scodocprime.app.data.ScodocClient
 import fr.scodocprime.app.data.Semestre
 import fr.scodocprime.app.data.Tracker
+import fr.scodocprime.app.data.Updates
 import fr.scodocprime.app.work.NotesWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -510,6 +512,28 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun checkNow() {
         NotesWorker.runNow(app)
         message = "Vérification lancée en arrière-plan"
+    }
+
+    var updateChecking by mutableStateOf(false)
+        private set
+    var update by mutableStateOf<AppUpdate?>(null)
+
+    fun checkUpdate() {
+        if (updateChecking) return
+        updateChecking = true
+        viewModelScope.launch {
+            try {
+                val found = withContext(Dispatchers.IO) { Updates.check(BuildConfig.VERSION_NAME) }
+                update = found
+                if (found == null) message = "Blagnion est à jour"
+            } catch (e: java.net.UnknownHostException) {
+                message = "Pas de connexion internet"
+            } catch (e: Exception) {
+                message = "Recherche impossible : ${e.message ?: "erreur inconnue"}"
+            } finally {
+                updateChecking = false
+            }
+        }
     }
 
     suspend fun exportFile(): File = withContext(Dispatchers.IO) {
