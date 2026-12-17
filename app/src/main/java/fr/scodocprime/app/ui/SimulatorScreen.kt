@@ -184,7 +184,7 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(ue.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(v?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, color = onCard(c))
+                            Text(v?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, style = androidx.compose.material3.LocalTextStyle.current.merge(ueGradeStyle(v, c)))
                         }
                     }
                 }

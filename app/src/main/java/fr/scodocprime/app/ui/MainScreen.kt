@@ -62,7 +62,11 @@ fun MainScreen(vm: MainViewModel) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sites.destroyAll() } }
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled || vm.mailNotif)
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.prefetchEdt() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        vm.prefetchEdt()
+        vm.checkUpdateDaily()
+    }
+    UpdateDialogs(vm)
 
     val trans = LocalAppTheme.current.transition
     androidx.compose.animation.AnimatedContent(
@@ -71,6 +75,7 @@ fun MainScreen(vm: MainViewModel) {
         contentKey = { it.lastOrNull() },
         label = "pages",
     ) { stack ->
+    androidx.compose.runtime.CompositionLocalProvider(LocalSpectrumOrder provides remember { SpectrumOrder() }) {
     when (val r = stack.lastOrNull()) {
         is Route.ModuleDetail -> ModuleDetailScreen(vm, r.code)
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
@@ -82,6 +87,7 @@ fun MainScreen(vm: MainViewModel) {
         is Route.Menu -> fr.scodocprime.app.ui.edt.MenuScreen(vm, r.date)
         Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
         null -> Tabs(vm, sites)
+    }
     }
     }
 
@@ -213,12 +219,15 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 ThemedRefreshIndicator(vm.loading, prState.distanceFraction, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
             },
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalRainbowStart provides if (tab == Tab.Home) 0.36f else 0.10f) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSpectrumOrder provides remember { SpectrumOrder(if (tab == Tab.Home) 1 else 0) }) {
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (tab == Tab.Home) vm.updateCard?.let { u ->
+                    item(key = "update") { UpdateCard(u, onDownload = { vm.startUpdate(u) }, onLater = { vm.snoozeUpdate() }) }
+                }
                 vm.error?.let { msg -> item { ErrorCard(msg) } }
                 if (tab != Tab.News) semestreChips(vm)
                 when (tab) {

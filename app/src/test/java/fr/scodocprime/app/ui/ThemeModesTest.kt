@@ -20,4 +20,9 @@ class ThemeModesTest {
         assertEquals(spectrumAt(1f), spectrumAt(9f))
         assertEquals(7, (0..6).map { spectrumAt(it / 6f) }.toSet().size)
     }
+
+    @Test fun cardColorsRepeatInOrder() {
+        assertEquals(cardColor(0), cardColor(7))
+        assertEquals(7, (0..6).map { cardColor(it) }.toSet().size)
+    }
 }

@@ -236,7 +236,7 @@ private fun RecentRow(code: String, desc: String, value: String?, meta: String?,
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CodeLabel(code)
+                    Text(code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     if (isNew) {
                         Spacer(Modifier.width(8.dp))
                         NewBadge()
@@ -257,9 +257,9 @@ fun UeCard(ue: Ue, onClick: (() -> Unit)? = null) {
     val v = ue.moyenne?.numeric
     AppCard(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
         Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(8.dp).fillMaxHeight().background(color))
+            if (LocalAppTheme.current.card != CardKind.Glass) Box(Modifier.width(8.dp).fillMaxHeight().background(color))
             Column(Modifier.weight(1f).padding(16.dp)) {
-                Text(ue.code, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
+                Text(ue.code, style = MaterialTheme.typography.labelMedium, color = ueInk(color), fontWeight = FontWeight.Bold)
                 Text(ue.titre, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val details = listOfNotNull(
                     ue.rang?.let { "Rang $it" },
@@ -271,7 +271,7 @@ fun UeCard(ue: Ue, onClick: (() -> Unit)? = null) {
                 }
             }
             Row(Modifier.padding(end = 8.dp).align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-                Text(fmt(ue.moyenne?.value), fontSize = 26.sp, fontWeight = FontWeight.Black, color = onCard(noteColor(v)))
+                Text(fmt(ue.moyenne?.value), fontSize = 26.sp, fontWeight = FontWeight.Black, style = androidx.compose.material3.LocalTextStyle.current.merge(ueGradeStyle(v, noteColor(v))))
                 if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -362,7 +362,7 @@ private fun ModuleRow(m: Module, hasNew: Boolean, onClick: () -> Unit) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CodeLabel(m.code)
+                    Text(m.code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     if (m.sae) {
                         Spacer(Modifier.width(6.dp))
                         Text("SAÉ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)

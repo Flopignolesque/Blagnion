@@ -29,17 +29,21 @@ import fr.scodocprime.app.data.Updates
 import fr.scodocprime.app.edt.FlopError
 import fr.scodocprime.app.edt.addWeeks
 import fr.scodocprime.app.edt.displayWeekFor
-import fr.scodocprime.app.ui.edt.EdtViewModel
 import fr.scodocprime.app.mail.MailAccess
 import fr.scodocprime.app.mail.MailResult
+import fr.scodocprime.app.ui.edt.EdtViewModel
+import fr.scodocprime.app.work.AppInstaller
+import fr.scodocprime.app.work.InstallCancelled
 import fr.scodocprime.app.work.NotesWorker
+import java.io.File
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.time.LocalDate
 
 enum class Screen { Login, Main }
 enum class Tab { Home, Notes, News, Absences, Edt, Exams, Mail, Iris, More }
@@ -638,16 +642,46 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     var updateChecking by mutableStateOf(false)
         private set
-    var update by mutableStateOf<AppUpdate?>(null)
+    var updateStep by mutableStateOf<UpdateStep?>(null)
+        private set
+    var updateCard by mutableStateOf(cardFromPrefs())
+        private set
+    private var updateJob: Job? = null
+
+    private fun cardFromPrefs(): AppUpdate? =
+        prefs.pendingUpdate?.takeIf { Updates.isNewer(it.version, BuildConfig.VERSION_NAME) && System.currentTimeMillis() >= prefs.updateSnoozedUntil }
+
+    private suspend fun searchUpdate(): AppUpdate? {
+        val found = withContext(Dispatchers.IO) { Updates.check(BuildConfig.VERSION_NAME) }
+        if (found?.version != prefs.pendingUpdate?.version) prefs.updateSnoozedUntil = 0L
+        prefs.pendingUpdate = found
+        prefs.updateCheckedAt = System.currentTimeMillis()
+        updateCard = cardFromPrefs()
+        return found
+    }
+
+    fun checkUpdateDaily() {
+        updateCard = cardFromPrefs()
+        val age = System.currentTimeMillis() - prefs.updateCheckedAt
+        if (updateChecking || age in 0 until UPDATE_EVERY_MS) return
+        updateChecking = true
+        viewModelScope.launch {
+            try {
+                searchUpdate()
+            } catch (_: Exception) {
+            } finally {
+                updateChecking = false
+            }
+        }
+    }
 
     fun checkUpdate() {
         if (updateChecking) return
         updateChecking = true
         viewModelScope.launch {
             try {
-                val found = withContext(Dispatchers.IO) { Updates.check(BuildConfig.VERSION_NAME) }
-                update = found
-                if (found == null) message = "Blagnion est à jour"
+                val found = searchUpdate()
+                if (found == null) message = "Blagnion est à jour" else updateStep = UpdateStep.Ask(found)
             } catch (e: java.net.UnknownHostException) {
                 message = "Pas de connexion internet"
             } catch (e: Exception) {
@@ -656,6 +690,44 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 updateChecking = false
             }
         }
+    }
+
+    fun snoozeUpdate() {
+        prefs.updateSnoozedUntil = System.currentTimeMillis() + UPDATE_SNOOZE_MS
+        updateCard = null
+    }
+
+    fun startUpdate(u: AppUpdate) {
+        if (!AppInstaller.allowed(app)) {
+            updateStep = UpdateStep.Permission(u)
+            return
+        }
+        updateJob?.cancel()
+        updateStep = UpdateStep.Downloading(u, 0f)
+        updateJob = viewModelScope.launch {
+            try {
+                val file = AppInstaller.download(app, u) { p ->
+                    viewModelScope.launch { if (updateStep is UpdateStep.Downloading) updateStep = UpdateStep.Downloading(u, p) }
+                }
+                updateStep = UpdateStep.Installing(u)
+                AppInstaller.install(app, file)
+                updateStep = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: InstallCancelled) {
+                updateStep = null
+            } catch (_: java.net.UnknownHostException) {
+                updateStep = UpdateStep.Failed(u, "Pas de connexion internet")
+            } catch (e: Exception) {
+                updateStep = UpdateStep.Failed(u, e.message ?: "Erreur inconnue")
+            }
+        }
+    }
+
+    fun closeUpdate() {
+        updateJob?.cancel()
+        updateJob = null
+        updateStep = null
     }
 
     suspend fun exportFile(): File = withContext(Dispatchers.IO) {

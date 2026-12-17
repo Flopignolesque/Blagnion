@@ -119,7 +119,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
             if (ues.isNotEmpty()) {
                 item { SectionTitle("Compte dans") }
                 items(ues, key = { "u_" + it.first.code }) { (ue, um) ->
-                    val color = parseColor(ue.color, MaterialTheme.colorScheme.primary)
+                    val color = ueInk(parseColor(ue.color, MaterialTheme.colorScheme.primary))
                     AppCard(Modifier.fillMaxWidth().clickable { vm.open(Route.UeDetail(ue.code)) }) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(6.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(color))
@@ -212,7 +212,7 @@ fun UeDetailScreen(vm: MainViewModel, code: String) {
         LaunchedEffect(Unit) { vm.back() }
         return
     }
-    val color = parseColor(ue.color, MaterialTheme.colorScheme.primary)
+    val color = ueInk(parseColor(ue.color, MaterialTheme.colorScheme.primary))
     val mods = ue.modules.filter { (it.coef ?: 0.0) > 0 }
     val totalCoef = mods.sumOf { it.coef ?: 0.0 }
 
