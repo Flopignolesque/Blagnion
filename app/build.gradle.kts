@@ -51,6 +51,7 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.testLogging.showStandardStreams = true }
         unitTests.all {
             it.dependsOn("robolectricSdk")
             it.systemProperty("robolectric.offline", "true")
