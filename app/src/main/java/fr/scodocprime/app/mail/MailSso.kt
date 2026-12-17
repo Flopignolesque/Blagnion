@@ -46,6 +46,21 @@ object MailSso {
     private fun encode(fields: Map<String, String>): String =
         fields.entries.joinToString("&") { URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8") }
 
+    sealed interface Inbox {
+        data class Ok(val json: String) : Inbox
+        data class Failed(val outcome: Outcome) : Inbox
+    }
+
+    fun readInbox(web: Web, user: String, pass: String, limit: Int): Inbox {
+        val url = "$BASE/home/~/inbox?fmt=json&limit=$limit"
+        val first = web.get(url)
+        if (isInbox(first)) return Inbox.Ok(first.body)
+        val outcome = connect(web, user, pass)
+        if (outcome != Outcome.Connected) return Inbox.Failed(outcome)
+        val again = web.get(url)
+        return if (isInbox(again)) Inbox.Ok(again.body) else Inbox.Failed(Outcome.Unknown(hostOf(again.url), again.code))
+    }
+
     fun connect(web: Web, user: String, pass: String): Outcome {
         var page = web.get("$BASE/mail")
         var sent = false

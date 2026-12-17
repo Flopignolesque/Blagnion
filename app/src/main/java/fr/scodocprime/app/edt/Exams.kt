@@ -1,11 +1,15 @@
 package fr.scodocprime.app.edt
 
+import fr.scodocprime.app.data.Module
 import fr.scodocprime.app.data.Releve
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-data class UeCoef(val ue: String, val coef: Double)
+data class UeCoef(val ue: String, val coef: Double, val title: String = "")
+
+data class CoefMatch(val code: String, val coefs: List<UeCoef>, val chosen: Boolean)
 
 fun upcomingExams(courses: List<Course>, filter: Filter, now: LocalDateTime): List<Course> =
     upcoming(filterCourses(courses, filter).filter { isExam(it) }, now)
@@ -51,13 +55,32 @@ fun moduleKey(code: String): String? {
     return "${if (kind == "R") "R" else "SAE"}$sem.$n"
 }
 
-fun examCoefs(abbrev: String, releves: List<Releve>): List<UeCoef> {
-    val key = moduleKey(abbrev) ?: return emptyList()
-    for (r in releves) {
-        val codes = r.ues.flatMap { it.modules }.map { it.code }.distinct().filter { moduleKey(it) == key }
-        val code = codes.singleOrNull() ?: continue
-        val found = r.uesOf(code).mapNotNull { (ue, m) -> m.coef?.takeIf { it > 0 }?.let { UeCoef(ue.code, it) } }
-        if (found.isNotEmpty()) return found.sortedWith(compareBy(naturalOrder) { it.ue })
+private val MARKS = Regex("""\\p{M}+""")
+private val NOT_WORD = Regex("""[^a-z0-9]+""")
+
+fun plainName(name: String): String =
+    Normalizer.normalize(name.lowercase().replace("œ", "oe"), Normalizer.Form.NFD).replace(MARKS, "").replace(NOT_WORD, " ").trim()
+
+fun coefsOf(code: String, r: Releve): List<UeCoef> = r.uesOf(code)
+    .mapNotNull { (ue, m) -> m.coef?.takeIf { it > 0 }?.let { UeCoef(ue.code, it, ue.titre.takeIf { t -> t != ue.code } ?: "") } }
+    .sortedWith(compareBy(naturalOrder) { it.ue })
+
+fun modulesWithCoef(r: Releve): List<Module> = r.modules.filter { coefsOf(it.code, r).isNotEmpty() }.sortedWith(compareBy(naturalOrder) { it.code })
+
+fun examCoefs(abbrev: String, name: String, releves: List<Releve>, chosen: String?): CoefMatch? {
+    fun first(isChosen: Boolean, pick: (Releve) -> String?): CoefMatch? {
+        for (r in releves) {
+            val code = pick(r) ?: continue
+            val coefs = coefsOf(code, r)
+            if (coefs.isNotEmpty()) return CoefMatch(code, coefs, isChosen)
+        }
+        return null
     }
-    return emptyList()
+    if (chosen != null) first(true) { chosen }?.let { return it }
+    val key = moduleKey(abbrev)
+    if (key != null) first(false) { r ->
+        r.ues.flatMap { it.modules }.map { it.code }.distinct().singleOrNull { moduleKey(it) == key }
+    }?.let { return it }
+    val plain = plainName(name).takeIf { it.length >= 4 } ?: return null
+    return first(false) { r -> r.modules.filter { plainName(it.titre) == plain }.map { it.code }.distinct().singleOrNull() }
 }

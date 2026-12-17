@@ -51,6 +51,8 @@ class CredentialStore(private val prefs: Prefs) {
 
     fun save(c: Credentials) {
         prefs.credsRejected = false
+        prefs.mailCredsRejected = false
+        prefs.mailTroubleNotified = false
         prefs.credUser = Crypto.encrypt(c.user)
         prefs.credPass = Crypto.encrypt(c.pass)
     }

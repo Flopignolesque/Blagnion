@@ -18,7 +18,7 @@ enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawa
 
 class Vocab(
     val appTitle: String = "Blagnion",
-    val tabs: List<String> = listOf("Accueil", "Notes", "Nouveautés", "Absences"),
+    val tabs: List<String> = listOf("Accueil", "Notes", "Notes récentes", "Absences"),
     val edtTab: String = "EDT",
     val moyenne: String = "Moyenne générale",
     val rang: String = "Rang",
@@ -279,7 +279,7 @@ object Themes {
             force = true, pill = Pill.Holo, card = CardKind.Neon, deco = Deco.Rainbow,
             preview = listOf(Color(0xFFFF4F4F), Color(0xFFFFD84F), Color(0xFF4FFF8A), Color(0xFF4FB4FF), Color(0xFFD84FFF)),
             vocab = Vocab(
-                appTitle = "✦ Blagnion ✦", newBadge = "✦ NEW ✦",
+                newBadge = "✦ NEW ✦",
                 comment = { m ->
                     when {
                         m == null -> "Le prisme attend la lumière."

@@ -61,7 +61,7 @@ fun MainScreen(vm: MainViewModel) {
     val sites = remember { fr.scodocprime.app.ui.site.SiteWebViews() }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sites.destroyAll() } }
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
-    NotificationPermission(vm.notifEnabled)
+    NotificationPermission(vm.notifEnabled || vm.mailNotif)
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.prefetchEdt() }
 
     val trans = LocalAppTheme.current.transition
@@ -123,6 +123,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             TopAppBar(
                 title = {
                     val v = LocalAppTheme.current.vocab
+                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(
                         when (vm.tab) {
                             Tab.Home -> v.appTitle
@@ -137,13 +138,23 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    when (vm.tab) {
+                        Tab.Home -> Freshness(vm.prefs.lastCheck.takeIf { it > 0 && !vm.loading }, failed = false)
+                        Tab.Edt, Tab.Exams -> Freshness(vm.edtUpdatedAt, vm.edtRefreshFailed)
+                        else -> {}
+                    }
+                    }
                 },
                 actions = {
+                    if (vm.navEditing) {
+                        NavEditActions(onReset = { vm.updateNav(fr.scodocprime.app.data.NavLayout.DEFAULT) }, onDone = { vm.stopNavEdit() })
+                        return@TopAppBar
+                    }
                     if (vm.tab == Tab.News && vm.unreadCount > 0) {
                         IconButton(onClick = { vm.markAllRead() }) { Icon(Icons.Default.Done, "Tout marquer comme lu") }
                     }
-                    if (vm.edtRefreshFailed && (vm.tab == Tab.Edt || vm.tab == Tab.Exams)) fr.scodocprime.app.ui.edt.RefreshFailed()
                     if (vm.tab != Tab.News) IconButton(onClick = { vm.tab = Tab.News }) {
                         BadgedBox(badge = {
                             val n = vm.unreadCount
@@ -184,8 +195,6 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             MoreGrid(
                 drag, vm.navLayout, vm.navEditing, vm.unreadCount,
                 onOpen = { vm.openNav(it) },
-                onReset = { vm.updateNav(fr.scodocprime.app.data.NavLayout.DEFAULT) },
-                onDone = { vm.stopNavEdit() },
             )
             return@AnimatedContent
         }

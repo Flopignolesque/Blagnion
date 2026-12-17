@@ -167,7 +167,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         }
                         SwitchRow(
                             "Reconnexion automatique",
-                            "Se reconnecte tout seul au CAS quand la session expire (même en arrière-plan)",
+                            "Se reconnecte tout seul quand la session expire",
                             vm.autoLogin && vm.savedUser != null,
                             enabled = vm.savedUser != null,
                         ) { vm.setAutoLoginEnabled(it) }
@@ -187,7 +187,7 @@ fun SettingsScreen(vm: MainViewModel) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         SwitchRow(
                             "Verrouiller l'appli",
-                            "Empreinte, visage ou code du téléphone à l'ouverture. Masque aussi l'appli dans les apps récentes.",
+                            "Sécurise l'appli par code, biométrie ou reconnaissance faciale à chaque ouverture",
                             vm.lockEnabled,
                         ) { on ->
                             authThen(if (on) "Activer le verrouillage" else "Désactiver le verrouillage") { vm.setLock(on) }
@@ -211,10 +211,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         ListItem(
                             headlineContent = { Text("Sites autorisés") },
                             supportingContent = {
-                                Text(
-                                    if (trustedHosts.isEmpty()) "Seul le CAS de la fac reçoit tes identifiants."
-                                    else "En plus du CAS de la fac, ces sites peuvent recevoir tes identifiants :",
-                                )
+                                Text("Sites qui peuvent utiliser le remplissage automatique (Moodle, Partage, Iris, etc.). Les développeurs ne récupèrent aucune donnée.")
                             },
                             colors = transparent(),
                         )
@@ -239,11 +236,16 @@ fun SettingsScreen(vm: MainViewModel) {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         SwitchRow("Nouvelles notes", "Une notif dès qu'une note apparaît", vm.notifEnabled) { vm.toggleNotif(it) }
-                        if (vm.notifEnabled) {
+                        SwitchRow(
+                            "Nouveaux mails",
+                            if (vm.mailTesting) "Connexion à la messagerie…" else "Expéditeur et objet, masqués sur l'écran verrouillé",
+                            vm.mailNotif, enabled = !vm.mailTesting,
+                        ) { vm.toggleMailNotif(it) }
+                        if (vm.notifEnabled || vm.mailNotif) {
                             ChoiceRow("Vérifier toutes les", listOf(15 to "15 min", 30 to "30 min", 60 to "1 h"), vm.freq) {
                                 vm.setFrequency(it)
                             }
-                            SwitchRow("Heures calmes", "Pas de notif la nuit, elles arrivent au réveil", vm.quietEnabled) {
+                            SwitchRow("Heures calmes", "Coupe les notifications entre deux heures. Utile la nuit.", vm.quietEnabled) {
                                 vm.setQuiet(it)
                             }
                             if (vm.quietEnabled) {
@@ -345,6 +347,27 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
         }
+    }
+
+    vm.mailProblem?.let { p ->
+        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        val detail = (p as? fr.scodocprime.app.mail.MailResult.Blocked)?.detail
+        AlertDialog(
+            onDismissRequest = { vm.mailProblem = null },
+            title = { Text("Notifs de mails impossibles") },
+            text = {
+                Text(
+                    when (p) {
+                        fr.scodocprime.app.mail.MailResult.NoCredentials -> "Enregistre tes identifiants et active la reconnexion automatique, plus haut dans cette page."
+                        fr.scodocprime.app.mail.MailResult.BadPassword -> "La messagerie a refusé ton mot de passe. Vérifie tes identifiants enregistrés, puis réessaie."
+                        fr.scodocprime.app.mail.MailResult.Offline -> "Pas de connexion internet. Réessaie plus tard."
+                        else -> "La messagerie n'a pas laissé l'appli se connecter. Rien n'a été activé.\n\n$detail"
+                    },
+                )
+            },
+            confirmButton = { TextButton(onClick = { vm.mailProblem = null }) { Text("Fermer") } },
+            dismissButton = { if (detail != null) TextButton(onClick = { clip.setText(androidx.compose.ui.text.AnnotatedString(detail)) }) { Text("Copier le détail") } },
+        )
     }
 
     vm.update?.let { u ->

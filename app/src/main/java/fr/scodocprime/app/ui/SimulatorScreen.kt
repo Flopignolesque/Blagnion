@@ -24,7 +24,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -100,9 +99,10 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
                 }
             }
 
-            if (pending.isNotEmpty()) {
-                item(key = "sim_scen_t") { SectionTitle("Remplir ce qui reste") }
-                item(key = "sim_scen") { Scenarios(vm, r, pending) }
+            if (notes.isNotEmpty()) {
+                item(key = "sim_clear") {
+                    androidx.compose.material3.OutlinedButton(onClick = { vm.simNotes.clear() }, modifier = Modifier.fillMaxWidth()) { Text("Effacer mes simulations") }
+                }
             }
 
             item(key = "sim_obj_t") { SectionTitle("Objectifs") }
@@ -133,16 +133,6 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
 
             item(key = "sim_graded") { GradedSection(vm, r, notes, f) }
 
-            item(key = "sim_foot") {
-                Text(
-                    "Calcul : moyenne de chaque ressource/SAÉ pondérée par les coefs des évals, puis UE pondérées par les coefs " +
-                        "de l'UE (+ bonus − malus), puis moyenne générale pondérée par les ECTS. Une ABS compte comme 0, une EXC ne compte pas. " +
-                        "Seule la moyenne affichée par ScoDoc fait foi.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                )
-            }
         }
     }
 }
@@ -202,7 +192,7 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                 val failing = graded.count { it < 10 }
                 val verdict = when {
                     graded.isEmpty() -> "Pas encore assez de notes pour un verdict."
-                    failing == 0 -> "✅ Toutes les UE notées sont au-dessus de 10."
+                    failing == 0 -> "Toutes les UE notées sont au-dessus de 10."
                     failing == 1 -> "⚠️ 1 UE sous 10 dans ce scénario."
                     else -> "⚠️ $failing UE sous 10 dans ce scénario."
                 }
@@ -210,46 +200,7 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                 Text(verdict, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-
-            val official = if (focus != null) r.ue(focus)?.moyenne?.numeric else r.moyenne?.numeric
-            val own = remember(r) { Sim.compute(r, calibrate = false) }
-            val ownBase = if (focus != null) own.ue(focus) else own.general
-            if (official != null && ownBase != null && abs(official - ownBase) > 0.05) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "ℹ️ Une partie des notes n'est pas encore visible dans ton relevé : la simulation part des " +
-                        "moyennes de ScoDoc, l'effet des notes simulées reste une estimation.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
         }
-    }
-}
-
-@Composable
-private fun Scenarios(vm: MainViewModel, r: Releve, pending: List<Sim.Pending>) {
-    fun fill(values: Map<String, Double>) {
-        pending.forEach { vm.simNotes.remove(it.eval.key) }
-        vm.simNotes.putAll(values)
-    }
-    val opts = listOf(
-        "💀 Catastrophe (6)" to { fill(Sim.scenario(r, Sim.Scenario.Catastrophe)) },
-        "😐 Comme d'hab" to { fill(Sim.scenario(r, Sim.Scenario.Habituel)) },
-        "👥 Comme la promo" to { fill(Sim.scenario(r, Sim.Scenario.Promo)) },
-        "🔥 Gros carton (16)" to { fill(Sim.scenario(r, Sim.Scenario.Top)) },
-        "↺ Tout effacer" to { vm.simNotes.clear() },
-    )
-    Column {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(opts, key = { it.first }) { (label, action) ->
-                AssistChip(onClick = action, label = { Text(label) })
-            }
-        }
-        Text(
-            "« Comme d'hab » = ta moyenne actuelle dans chaque matière · « Comme la promo » = la moyenne de la promo aux évals déjà passées.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-        )
     }
 }
 
@@ -291,12 +242,19 @@ private fun Objectives(
             }
             rows.forEachIndexed { i, (label, need) ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                NeedRow(label, need) { fillAll(it) }
+                val hardest = if (focus == null && i == 0 && need !is Sim.Need.Safe) Sim.hardestUe(r, notes, 10.0) else null
+                NeedRow(androidx.compose.ui.text.AnnotatedString(label), need, hardest?.let { "C'est $it qui demande le plus" }) { fillAll(it) }
             }
 
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             val t = half(target)
-            NeedRow("Moyenne générale ≥ ${fmt(t)}", Sim.solve(r, notes, Sim.Target.General(t))) { fillAll(it) }
+            val goal = androidx.compose.ui.text.buildAnnotatedString {
+                append("Moyenne générale ≥ ")
+                pushStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black, fontSize = 18.sp))
+                append(fmt(t))
+                pop()
+            }
+            NeedRow(goal, Sim.solve(r, notes, Sim.Target.General(t)), "Une UE faible peut être compensée par les autres") { fillAll(it) }
             Slider(
                 value = target, onValueChange = { target = it }, valueRange = 8f..18f,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -306,13 +264,13 @@ private fun Objectives(
 }
 
 @Composable
-private fun NeedRow(label: String, need: Sim.Need, onApply: (Double) -> Unit) {
+private fun NeedRow(label: androidx.compose.ui.text.AnnotatedString, need: Sim.Need, note: String?, onApply: (Double) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 when (need) {
-                    Sim.Need.Safe -> "✅ Déjà assuré, même avec 0 partout"
+                    Sim.Need.Safe -> "Déjà assuré, même avec 0 partout"
                     is Sim.Need.AtLeast -> "Il te faut au moins ${fmt(need.note)} de moyenne sur ce qui reste"
                     is Sim.Need.Impossible -> need.note?.let { "❌ Impossible : il faudrait ${fmt(it)}/20" }
                         ?: "❌ Impossible avec les évals qui restent"
@@ -324,6 +282,7 @@ private fun NeedRow(label: String, need: Sim.Need, onApply: (Double) -> Unit) {
                     is Sim.Need.AtLeast -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (need is Sim.Need.AtLeast) {
             Spacer(Modifier.width(8.dp))
@@ -406,7 +365,7 @@ private fun GradedSection(vm: MainViewModel, r: Releve, notes: Map<String, Doubl
 }
 
 @Composable
-fun SimulatorButton(title: String = "🧮 Simulateur", subtitle: String = "Ce qu'il te faut pour valider, et l'effet de chaque éval", onClick: () -> Unit) {
+fun SimulatorButton(title: String = "🧮 Simulateur", subtitle: String = "Joue avec tes notes pour simuler ta moyenne", onClick: () -> Unit) {
     AppCard(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),

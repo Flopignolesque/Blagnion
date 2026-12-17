@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -376,4 +377,19 @@ fun Sparkles(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+@Composable
+fun Freshness(at: Long?, failed: Boolean) {
+    if (at == null && !failed) return
+    val now = fr.scodocprime.app.ui.edt.rememberNow()
+    val red = if (androidx.compose.material3.LocalContentColor.current.luminance() > 0.5f) androidx.compose.ui.graphics.Color(0xFFFF4D45) else androidx.compose.ui.graphics.Color(0xFFC62020)
+    val age = androidx.compose.runtime.remember(at, now) { at?.let { relTime(it) } }
+    Text(
+        listOfNotNull(if (failed) "Échec du refresh" else "Mis à jour", age).joinToString("\n"),
+        color = if (failed) red else MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = if (failed) FontWeight.Bold else FontWeight.Normal,
+        fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, softWrap = false,
+        modifier = Modifier.padding(start = 10.dp),
+    )
 }

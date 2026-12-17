@@ -106,17 +106,6 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         item(key = "ue_title") { SectionTitle("Compétences") }
         items(r.ues, key = { "ue_" + it.code }) { ue -> UeCard(ue) { vm.open(Route.UeDetail(ue.code)) } }
     }
-    item(key = "updated") {
-        val ts = vm.prefs.lastCheck
-        if (ts > 0) {
-            Text(
-                "Mis à jour ${relTime(ts)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, start = 4.dp),
-            )
-        }
-    }
 }
 
 @Composable

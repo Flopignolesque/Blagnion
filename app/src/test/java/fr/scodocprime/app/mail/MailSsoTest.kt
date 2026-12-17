@@ -79,6 +79,29 @@ class MailSsoTest {
         assertFalse(MailSso.maySendSaml(login, "http://mail.univ-tlse2.fr/acs"))
     }
 
+    @Test fun inboxIsReadDirectlyWhenTheSessionIsAlive() {
+        val web = Fake(Page(200, " {\"m\":[]}", "https://mail.univ-tlse2.fr/home/~/inbox"))
+        assertEquals(MailSso.Inbox.Ok(" {\"m\":[]}"), MailSso.readInbox(web, "u", "p", 5))
+        assertTrue(web.posts.isEmpty())
+    }
+
+    @Test fun expiredSessionReconnectsThenReads() {
+        var connected = false
+        val web = object : MailSso.Web {
+            override fun get(url: String) = when {
+                "inbox" !in url -> loginPage()
+                connected -> Page(200, "{}", url)
+                else -> Page(401, "", url)
+            }
+            override fun post(url: String, body: String, referer: String): Page {
+                if ("password" in body) return samlPage(consumer)
+                connected = true
+                return mailbox
+            }
+        }
+        assertEquals(MailSso.Inbox.Ok("{}"), MailSso.readInbox(web, "u", "p", 5))
+    }
+
     @Test fun extraStepIsReportedNotGuessed() {
         val web = Fake(loginPage(), Page(200, "<p>Code à usage unique</p>", login))
         assertEquals(Outcome.Unknown("auth.argus.univ-tlse2.fr", 200), MailSso.connect(web, "u", "p"))

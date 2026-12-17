@@ -28,29 +28,26 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("edtShowMenu", true)
         set(v) = sp.edit { putBoolean("edtShowMenu", v) }
 
-    var partageBase: String?
-        get() = sp.getString("partageBase", null)
-        set(v) = sp.edit { putString("partageBase", v) }
-    var mailCache: String?
-        get() = sp.getString("mailCache", null)
-        set(v) = sp.edit { putString("mailCache", v) }
-    var mailCachedAt: Long
-        get() = sp.getLong("mailCachedAt", 0L)
-        set(v) = sp.edit { putLong("mailCachedAt", v) }
     var mailLastSeen: Long
         get() = sp.getLong("mailLastSeen", 0L)
         set(v) = sp.edit { putLong("mailLastSeen", v) }
-    var mailRead: Set<String>
-        get() = sp.getStringSet("mailRead", emptySet()) ?: emptySet()
-        set(v) = sp.edit { putStringSet("mailRead", v) }
     var extraCasHosts: Set<String>
         get() = sp.getStringSet("extraCasHosts", emptySet()) ?: emptySet()
         set(v) = sp.edit { putStringSet("extraCasHosts", v) }
     var credsRejected: Boolean
         get() = sp.getBoolean("credsRejected", false)
         set(v) = sp.edit { putBoolean("credsRejected", v) }
+    var mailCredsRejected: Boolean
+        get() = sp.getBoolean("mailCredsRejected", false)
+        set(v) = sp.edit { putBoolean("mailCredsRejected", v) }
+    var mailTroubleNotified: Boolean
+        get() = sp.getBoolean("mailTroubleNotified", false)
+        set(v) = sp.edit { putBoolean("mailTroubleNotified", v) }
+    var examLinks: Map<String, String>
+        get() = runCatching { JSONObject(sp.getString("examLinks", null) ?: "{}").let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.getOrDefault(emptyMap())
+        set(v) = sp.edit { putString("examLinks", JSONObject(v).toString()) }
     var mailNotif: Boolean
-        get() = sp.getBoolean("mailNotif", true)
+        get() = sp.getBoolean("mailNotif", false)
         set(v) = sp.edit { putBoolean("mailNotif", v) }
 
     var navLayout: NavLayout

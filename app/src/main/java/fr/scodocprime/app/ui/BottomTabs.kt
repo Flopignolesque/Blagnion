@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,15 +37,15 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -69,17 +70,19 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.data.NavItem
 import fr.scodocprime.app.data.NavLayout
 import fr.scodocprime.app.data.NavSlot
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-const val NAV_HOLD_MS = 1500L
+const val NAV_HOLD_MS = 1200L
 private const val GRID_COLS = 4
 private val CELL_H = 108.dp
 
@@ -91,10 +94,12 @@ val NavItem.label: String
         NavItem.Mail -> "Mails"
         NavItem.Absences -> "Absences"
         NavItem.Iris -> "Iris"
-        NavItem.News -> "Nouveautés"
+        NavItem.News -> "Notes récentes"
         NavItem.Settings -> "Paramètres"
         NavItem.Exams -> "Examens"
     }
+
+val NavItem.barLabel: String get() = if (this == NavItem.News) "Récentes" else label
 
 private val SchoolIcon: ImageVector by lazy {
     ImageVector.Builder("Examens", 24.dp, 24.dp, 24f, 24f)
@@ -132,6 +137,7 @@ class NavDragState {
     internal var container: LayoutCoordinates? = null
     internal var bar: LayoutCoordinates? = null
     internal var grid: LayoutCoordinates? = null
+    internal var rows = 1
     internal val items = HashMap<NavItem, LayoutCoordinates>()
 
     var dragging by mutableStateOf<NavItem?>(null)
@@ -165,7 +171,7 @@ class NavDragState {
         }
         val g = origin(grid) ?: return null
         val col = floor((p.x - g.x) / (grid!!.size.width / GRID_COLS.toFloat())).toInt().coerceIn(0, GRID_COLS - 1)
-        val row = floor((p.y - g.y) / cellH).toInt().coerceAtLeast(0)
+        val row = floor((p.y - g.y) / cellH).toInt().coerceIn(0, rows - 1)
         return NavSlot.Grid(row * GRID_COLS + col)
     }
 }
@@ -301,7 +307,7 @@ fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, editing: Boolea
                     selected = !editing && item.tab == tab,
                     onClick = { if (!editing) onOpen(item) },
                     icon = { Box(wiggle(editing, item.ordinal)) { NavIcon(item, unread) } },
-                    label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(item.barLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier
                         .testTag("bar-${item.id}")
                         .onGloballyPositioned { state.items[item] = it }
@@ -319,59 +325,66 @@ fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, editing: Boolea
 }
 
 @Composable
-fun MoreGrid(
-    state: NavDragState, layout: NavLayout, editing: Boolean, unread: Int,
-    onOpen: (NavItem) -> Unit, onReset: () -> Unit, onDone: () -> Unit,
-) {
+fun NavEditActions(onReset: () -> Unit, onDone: () -> Unit) {
+    TextButton(onClick = onReset) { Text("Réinitialiser") }
+    TextButton(onClick = onDone) { Text("Terminé", fontWeight = FontWeight.Bold) }
+}
+
+@Composable
+fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: Int, onOpen: (NavItem) -> Unit) {
     val shown = state.preview ?: layout
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !editing).padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 12.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val cellW = maxWidth / GRID_COLS
-            val rows = (maxOf(shown.grid.size, 1) + GRID_COLS - 1) / GRID_COLS
-            Box(Modifier.fillMaxWidth().height(CELL_H * rows).onGloballyPositioned { state.grid = it }) {
-                shown.grid.forEachIndexed { i, item ->
-                    key(item) {
-                        val target = with(LocalDensity.current) {
-                            IntOffset((cellW * (i % GRID_COLS)).roundToPx(), (CELL_H * (i / GRID_COLS)).roundToPx())
-                        }
-                        val at by animateIntOffsetAsState(target, label = "case")
-                        Column(
-                            Modifier
-                                .offset { at }
-                                .width(cellW).height(CELL_H)
-                                .testTag("grid-${item.id}")
-                                .onGloballyPositioned { state.items[item] = it }
-                                .alpha(if (state.dragging == item) 0.25f else 1f)
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable(enabled = !editing) { onOpen(item) }
-                                .then(wiggle(editing, item.ordinal)),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-                        ) {
-                            AppCard(Modifier.size(64.dp)) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { NavIcon(item, unread, Modifier.size(28.dp)) }
+            val rows = maxOf((maxHeight / CELL_H).toInt(), (layout.cells.size + GRID_COLS - 1) / GRID_COLS, 1)
+            SideEffect { state.rows = rows }
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = !editing)) {
+                Box(Modifier.fillMaxWidth().height(CELL_H * rows).onGloballyPositioned { state.grid = it }) {
+                    if (editing) repeat(rows * GRID_COLS) { i ->
+                        if (shown.cells.getOrNull(i) == null) {
+                            Box(Modifier.offset(x = cellW * (i % GRID_COLS), y = CELL_H * (i / GRID_COLS)).width(cellW).height(CELL_H), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)))
                             }
-                            Text(item.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    shown.cells.forEachIndexed { i, item ->
+                        if (item != null) key(item) {
+                            val target = with(LocalDensity.current) {
+                                IntOffset((cellW * (i % GRID_COLS)).roundToPx(), (CELL_H * (i / GRID_COLS)).roundToPx())
+                            }
+                            val at by animateIntOffsetAsState(target, label = "case")
+                            Column(
+                                Modifier
+                                    .offset { at }
+                                    .width(cellW).height(CELL_H)
+                                    .testTag("grid-${item.id}")
+                                    .onGloballyPositioned { state.items[item] = it }
+                                    .alpha(if (state.dragging == item) 0.25f else 1f)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable(enabled = !editing) { onOpen(item) }
+                                    .then(wiggle(editing, item.ordinal)),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                            ) {
+                                AppCard(Modifier.size(64.dp)) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { NavIcon(item, unread, Modifier.size(28.dp)) }
+                                }
+                                Text(
+                                    item.label, style = MaterialTheme.typography.labelMedium, lineHeight = 14.sp, textAlign = TextAlign.Center,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-        Text(
-            if (editing) "Glisse une icône où tu veux : ici, dans la barre du bas, ou hors de la barre pour l'enlever. La barre garde 4 icônes au maximum."
-            else "Reste appuyé sur une icône pour personnaliser.",
-            color = soft, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        )
-        if (editing) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                OutlinedButton(onClick = onReset) { Text("Réinitialiser") }
-                Button(onClick = onDone) { Text("Terminé") }
-            }
+        Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+            Text(
+                if (editing) "Place les icônes où tu veux, ici ou dans la barre (4 au maximum)" else "Reste appuyé sur une icône pour les personnaliser",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp),
+            )
         }
     }
 }

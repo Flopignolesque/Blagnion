@@ -34,15 +34,23 @@ class NavLayoutTest {
     }
 
     @Test fun removedIconLandsWhereItIsDropped() {
-        val l = d.move(Mail, NavSlot.Grid(1))
-        assertEquals(listOf(Home, Notes, Edt), l.bar)
-        assertEquals(listOf(Absences, Mail, Iris, News, Settings, Exams), l.grid)
-        assertEquals(Mail, d.move(Mail, NavSlot.Grid(99)).grid.last())
-        assertEquals(listOf(Home, Absences, Notes, Edt), l.move(Absences, NavSlot.Bar(1)).bar)
+        val far = d.move(Mail, NavSlot.Grid(19))
+        assertEquals(listOf(Home, Notes, Edt), far.bar)
+        assertEquals(19, far.cells.indexOf(Mail))
+        assertEquals(d.cells, far.cells.take(5))
+        val onIris = d.move(Mail, NavSlot.Grid(1))
+        assertEquals(listOf(Absences, Mail, News, Settings, Exams, Iris), onIris.cells)
+        assertEquals(listOf(Home, Absences, Notes, Edt), onIris.move(Absences, NavSlot.Bar(1)).bar)
     }
 
-    @Test fun reordersInsideTheGrid() {
-        assertEquals(listOf(Iris, News, Absences, Settings, Exams), d.move(Absences, NavSlot.Grid(2)).grid)
+    @Test fun iconsCanStayApart() {
+        val l = d.move(Iris, NavSlot.Grid(15))
+        assertEquals(listOf(Absences, null, News, Settings, Exams), l.cells.take(5))
+        assertEquals(15, l.cells.indexOf(Iris))
+        assertEquals(l, NavLayout.parse(l.serialize()))
+        val swapped = l.move(Absences, NavSlot.Grid(15))
+        assertEquals(0 to 15, swapped.cells.indexOf(Iris) to swapped.cells.indexOf(Absences))
+        assertEquals(d, l.move(Iris, NavSlot.Grid(1)))
     }
 
     @Test fun everyMoveKeepsEveryIconOnce() {
@@ -50,7 +58,7 @@ class NavLayoutTest {
         val todo = ArrayDeque(listOf(d))
         while (todo.isNotEmpty() && seen.size < 3000) {
             val l = todo.removeFirst()
-            for (item in NavItem.entries) for (i in 0..8) for (slot in listOf(NavSlot.Bar(i), NavSlot.Grid(i))) {
+            for (item in NavItem.entries) for (i in listOf(0, 1, 3, 5, 11)) for (slot in listOf(NavSlot.Bar(i), NavSlot.Grid(i))) {
                 val n = l.move(item, slot)
                 assertEquals(NavItem.entries.toSet(), (n.bar + n.grid).toSet())
                 assertEquals(NavItem.entries.size, n.bar.size + n.grid.size)
@@ -61,11 +69,12 @@ class NavLayoutTest {
     }
 
     @Test fun savedLayoutSurvivesAndRepairs() {
-        val l = d.move(Mail, NavSlot.Grid(0)).move(Home, NavSlot.Bar(2))
+        val l = d.move(Mail, NavSlot.Grid(7)).move(Home, NavSlot.Bar(2))
         assertEquals(l, NavLayout.parse(l.serialize()))
         assertEquals(d, NavLayout.parse(null))
         assertEquals(d, NavLayout.parse("n'importe quoi"))
         assertEquals(Exams, NavLayout.parse("home,notes,edt,mail|iris,absences,news,settings").grid.last())
+        assertEquals(listOf(Iris, null, Absences), NavLayout.parse("home,notes,edt,mail|iris,,absences,news,settings,exams").let { it.copy(cells = it.cells.take(3)) }.cells)
         val fixed = NavLayout.parse("notes,notes,inconnu,edt,mail,iris,home|")
         assertEquals(listOf(Home, Notes, Edt, Mail), fixed.bar)
         assertEquals(NavItem.entries.toSet(), (fixed.bar + fixed.grid).toSet())
