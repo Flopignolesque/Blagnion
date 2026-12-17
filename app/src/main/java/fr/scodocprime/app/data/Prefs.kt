@@ -80,6 +80,15 @@ class Prefs(context: Context) {
     var authExpiredNotified: Boolean
         get() = sp.getBoolean("authNotified", false)
         set(v) = sp.edit { putBoolean("authNotified", v) }
+    var pendingUpdate: AppUpdate?
+        get() = sp.getString("pendingUpdate", null)?.let { AppUpdate.fromJson(it) }
+        set(v) = sp.edit { if (v == null) remove("pendingUpdate") else putString("pendingUpdate", v.toJson()) }
+    var updateCheckedAt: Long
+        get() = sp.getLong("updateCheckedAt", 0L)
+        set(v) = sp.edit { putLong("updateCheckedAt", v) }
+    var updateSnoozedUntil: Long
+        get() = sp.getLong("updateSnoozedUntil", 0L)
+        set(v) = sp.edit { putLong("updateSnoozedUntil", v) }
     var lastCheck: Long
         get() = sp.getLong("lastCheck", 0L)
         set(v) = sp.edit { putLong("lastCheck", v) }

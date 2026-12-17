@@ -62,7 +62,11 @@ fun MainScreen(vm: MainViewModel) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sites.destroyAll() } }
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled || vm.mailNotif)
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.prefetchEdt() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        vm.prefetchEdt()
+        vm.checkUpdateDaily()
+    }
+    UpdateDialogs(vm)
 
     val trans = LocalAppTheme.current.transition
     androidx.compose.animation.AnimatedContent(
@@ -219,6 +223,9 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (tab == Tab.Home) vm.updateCard?.let { u ->
+                    item(key = "update") { UpdateCard(u, onDownload = { vm.startUpdate(u) }, onLater = { vm.snoozeUpdate() }) }
+                }
                 vm.error?.let { msg -> item { ErrorCard(msg) } }
                 if (tab != Tab.News) semestreChips(vm)
                 when (tab) {
