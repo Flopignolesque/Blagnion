@@ -93,7 +93,14 @@ fun AppCard(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val spec = LocalAppTheme.current
-    val fx = if (spec.legendary) legendCardModifier(spec.id) else Modifier
+    if (spec.card == CardKind.Glass && colors.containerColor == MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Card(
+            modifier = modifier.then(legendCardModifier(spec.id)),
+            colors = colors.copy(containerColor = androidx.compose.ui.graphics.Color.Transparent), border = border, content = content,
+        )
+        return
+    }
+    val fx = if (spec.legendary && spec.card != CardKind.Glass) legendCardModifier(spec.id) else Modifier
     Card(modifier = modifier.then(fx), colors = colors, border = border ?: themeBorder(), content = content)
 }
 
@@ -232,6 +239,10 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
                 .padding(horizontal = padH, vertical = padV),
             contentAlignment = Alignment.Center,
         ) { Text(txt, color = androidx.compose.ui.graphics.Color(0xFF1A1A2E), fontWeight = FontWeight.Black, fontSize = fs) }
+        Pill.Spectrum -> Box(
+            Modifier.clip(RoundedCornerShape(50)).rainbowPill().padding(horizontal = padH, vertical = padV),
+            contentAlignment = Alignment.Center,
+        ) { Text(txt, color = rainbowPillInk(), fontWeight = FontWeight.Black, fontSize = fs, maxLines = 1) }
         Pill.Glitch -> Box(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
             Text(txt, color = androidx.compose.ui.graphics.Color(0xCCFF2BD6), fontSize = fs, fontWeight = FontWeight.Black,
                 modifier = Modifier.offset(x = (-2).dp, y = 1.dp))

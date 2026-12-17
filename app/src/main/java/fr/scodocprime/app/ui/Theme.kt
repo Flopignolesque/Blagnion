@@ -30,6 +30,8 @@ val LocalRootBackground = staticCompositionLocalOf { Color.Black }
 
 val THEME_MODES = listOf(0 to "Système", 1 to "Clair", 2 to "Sombre")
 
+val ThemeSpec.hasModes: Boolean get() = force == null
+
 private fun TextStyle.with(family: FontFamily?, scale: Float): TextStyle =
     copy(
         fontFamily = family ?: fontFamily,
@@ -59,7 +61,7 @@ fun cardShape(k: CardKind): CornerBasedShape = when (k) {
     CardKind.Rounded -> RoundedCornerShape(12.dp)
     CardKind.Square, CardKind.Term -> RoundedCornerShape(3.dp)
     CardKind.Paper, CardKind.Strong -> RoundedCornerShape(0.dp)
-    CardKind.Neon -> RoundedCornerShape(14.dp)
+    CardKind.Neon, CardKind.Glass -> RoundedCornerShape(14.dp)
     CardKind.Ticket -> CutCornerShape(10.dp)
     CardKind.Pillow -> RoundedCornerShape(26.dp)
 }

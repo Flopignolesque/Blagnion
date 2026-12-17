@@ -213,6 +213,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 ThemedRefreshIndicator(vm.loading, prState.distanceFraction, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
             },
         ) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalRainbowStart provides if (tab == Tab.Home) 0.36f else 0.10f) {
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -227,6 +228,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     Tab.Absences -> absencesTab(vm)
                     Tab.Edt, Tab.Mail, Tab.Iris, Tab.Exams, Tab.More -> {}
                 }
+            }
             }
         }
         }

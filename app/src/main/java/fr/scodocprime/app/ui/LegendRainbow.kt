@@ -9,28 +9,45 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationBarItemColors
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.data.Releve
@@ -40,8 +57,6 @@ import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
-private const val RB_N = 36
-private const val RB_BANDS = 7
 private const val RB_SHOCK_S = 1.4f
 private const val RB_TRAIL = 64
 private const val RB_TRAIL_MS = 600f
@@ -53,6 +68,11 @@ private val RB_ARC_HUES = floatArrayOf(0f, 30f, 55f, 120f, 190f, 230f, 280f)
 private val RB_TEXT_COLORS = listOf(
     Color(0xFFFF6B6B), Color(0xFFFFB347), Color(0xFFFFF36B), Color(0xFF6BFF9A),
     Color(0xFF6BDCFF), Color(0xFF9AA8FF), Color(0xFFE88BFF), Color(0xFFFF6B6B),
+)
+
+private val RB_TEXT_LIGHT = listOf(
+    Color(0xFFE0245E), Color(0xFFD65A10), Color(0xFF9C7400), Color(0xFF138A4A),
+    Color(0xFF0B78B5), Color(0xFF4A55E0), Color(0xFFA22FD0), Color(0xFFE0245E),
 )
 
 private fun rbHsv(h: Float, s: Float, v: Float, a: Float): Color {
@@ -80,169 +100,37 @@ private fun DrawScope.rbStar(c: Offset, r: Float, color: Color) {
     drawCircle(color, sw * 0.9f, c)
 }
 
-private class RbDecorState {
-    val ribbons = List(2) { ElasticRibbon(RB_BANDS + 1, RB_N) }
-    val path = Path()
-    var ready = false
-    var lastTapId = -1L
-    val taps = FloatArray(8 * 3)
-    var press = 0f
-    var lastNs = 0L
-}
+private val RB_PASTELS = listOf(
+    Triple(0.10f, 0.07f, Color(0xFFFFAABE)), Triple(0.95f, 0.21f, Color(0xFFFFD68C)), Triple(0.05f, 0.47f, Color(0xFFA0E1FF)),
+    Triple(0.98f, 0.60f, Color(0xFFB9F5C8)), Triple(0.22f, 0.88f, Color(0xFFCDAFFF)), Triple(0.95f, 0.98f, Color(0xFFFFB4E1)),
+)
 
 @Composable
 fun RainbowDecor() {
+    val light = rainbowIsLight()
     val touch = LocalTouch.current
     val tilt = LocalTilt.current
-    val dens = LocalDensity.current.density
-    val st = remember { RbDecorState() }
-    val time = remember { mutableFloatStateOf(0f) }
-    val dust = remember {
-        List(36) { floatArrayOf(Random.nextFloat(), Random.nextFloat(), Random.nextFloat(), Random.nextFloat()) }
-    }
-    LaunchedEffect(st) {
-        while (true) withFrameNanos { n ->
-            val dt = if (st.lastNs == 0L) 0f else ((n - st.lastNs) / 1e9f).coerceIn(0f, 0.1f)
-            st.lastNs = n
-            val target = if (touch.down) 1f else 0f
-            st.press += (target - st.press) * (1f - exp(-dt * 7f))
-            if (st.ready) {
-                val p = touch.pos
-                if (!touch.down || p == null) st.ribbons.forEach { it.release() }
-                else if (st.ribbons.none { it.grabbed >= 0 }) st.ribbons.any { it.tryGrab(p.x, p.y, 26f * dens) }
-                val last = touch.taps.lastOrNull()
-                if (st.lastTapId < 0L) st.lastTapId = last?.id ?: 0L
-                for (tap in touch.taps) if (tap.id > st.lastTapId) st.ribbons.forEach { it.pluck(tap.pos.x, tap.pos.y, 120f * dens, 700f * dens) }
-                last?.let { st.lastTapId = it.id }
-                st.ribbons.forEach { it.step(dt, p?.x ?: 0f, p?.y ?: 0f) }
-            }
-            time.floatValue = rbSeconds(n)
-        }
-    }
+    val time = rbClock()
     Canvas(Modifier.fillMaxSize()) {
         val t = time.floatValue
         val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-        val hue0 = t * 36f
+        if (w <= 0f || size.height <= 0f) return@Canvas
+        if (light) RB_PASTELS.forEachIndexed { i, (x, y, c) ->
+            val drift = 26.dp.toPx()
+            val o = Offset(x * w + drift * sin(t * 0.5f + i) + tilt.x * drift, y * size.height + drift * cos(t * 0.4f + i * 2f) + tilt.y * drift)
+            val r = w * 0.62f
+            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.85f), c.copy(alpha = 0f)), center = o, radius = r), r, o)
+        }
         val now = SystemClock.uptimeMillis()
-        val press = st.press
-        val finger = touch.pos
-        val tx = tilt.x
-        val ty = tilt.y
-
-        var nTaps = 0
         for (tap in touch.taps) {
-            if (nTaps >= 8) break
             val age = (now - tap.time) / 1000f
             if (age < 0f || age > RB_SHOCK_S) continue
-            st.taps[nTaps * 3] = tap.pos.x
-            st.taps[nTaps * 3 + 1] = tap.pos.y
-            st.taps[nTaps * 3 + 2] = age
-            nTaps++
-        }
-
-        for (i in 0 until 5) {
-            val fx = 0.5f + 0.4f * sin(t * (0.07f + i * 0.023f) + i * 1.7f)
-            val fy = 0.5f + 0.42f * cos(t * (0.05f + i * 0.019f) + i * 2.3f)
-            val c = Offset(fx * w, fy * h)
-            val rad = w * (0.5f + 0.12f * sin(t * 0.3f + i))
-            val col = rbHsv(hue0 + i * 72f, 0.85f, 1f, 0.15f)
-            drawCircle(Brush.radialGradient(listOf(col, Color.Transparent), center = c, radius = rad), rad, c)
-        }
-
-        rbRibbon(st, st.ribbons[0], t, hue0, 0.18f, 0.48f, 0.05f, 5.0f, 0.5f, h * 0.032f, 0.30f, tx, ty)
-        rbRibbon(st, st.ribbons[1], t + 37f, hue0 + 180f, 0.82f, 0.62f, 0.04f, 4.0f, -0.4f, h * 0.022f, 0.18f, tx, ty)
-        st.ready = true
-
-        if (finger != null && press > 0.01f && st.ribbons.any { it.grabbed >= 0 }) {
-            val rr = w * 0.32f
-            drawCircle(
-                Brush.radialGradient(listOf(rbHsv(hue0 * 2f, 0.7f, 1f, 0.22f * press), Color.Transparent), center = finger, radius = rr),
-                rr, finger,
-            )
-        }
-
-        val ringGap = 9.dp.toPx()
-        val ringW = 5.dp.toPx()
-        for (k in 0 until nTaps) {
-            val c = Offset(st.taps[k * 3], st.taps[k * 3 + 1])
-            val age = st.taps[k * 3 + 2]
             val fade = 1f - age / RB_SHOCK_S
-            val front = age * size.maxDimension * 0.9f
-            if (age < 0.25f) {
-                val fr = 70.dp.toPx()
-                drawCircle(
-                    Brush.radialGradient(listOf(Color.White.copy(alpha = 0.45f * (1f - age / 0.25f)), Color.Transparent), center = c, radius = fr),
-                    fr, c,
-                )
-            }
-            for (ring in 0 until 7) {
-                val rr = front - ring * ringGap
-                if (rr <= 0f) continue
-                drawCircle(
-                    rbHsv(hue0 + ring * 51.4f, 0.9f, 1f, 0.55f * fade * fade), rr, c,
-                    style = Stroke(width = ringW * (0.4f + 0.6f * fade)),
-                )
+            for (ring in RB_SPECTRUM.indices) {
+                val r = age * w * 0.9f - ring * 7.dp.toPx()
+                if (r > 0f) drawCircle(RB_SPECTRUM[ring].copy(alpha = 0.45f * fade * fade), r, tap.pos, style = Stroke(5.dp.toPx() * (0.4f + 0.6f * fade)))
             }
         }
-
-        for (s in dust) {
-            val tw = 0.5f + 0.5f * sin(t * (1.5f + s[2] * 2f) + s[3] * 6.283f)
-            val x = ((s[0] + t * 0.004f * (0.5f + s[2])) % 1f) * w
-            val y = ((s[1] + sin(t * 0.2f + s[3] * 6f) * 0.01f + 1f) % 1f) * h
-            val col = rbHsv(hue0 + s[3] * 360f, 0.5f, 1f, 0.12f + 0.45f * tw * tw)
-            val rr = (1f + 2f * s[2]) * density * (0.6f + 0.6f * tw)
-            if (s[2] > 0.7f) rbStar(Offset(x, y), rr * 2.2f, col) else drawCircle(col, rr, Offset(x, y))
-        }
-    }
-}
-
-private fun DrawScope.rbRibbon(
-    st: RbDecorState, r: ElasticRibbon, t: Float, hue0: Float,
-    yA: Float, yB: Float, amp: Float, freq: Float, speed: Float,
-    bw: Float, alpha: Float,
-    tiltX: Float, tiltY: Float,
-) {
-    val n = RB_N
-    val w = size.width
-    val h = size.height
-    for (b in 0..RB_BANDS) {
-        val off = (b - RB_BANDS / 2f) * bw
-        for (j in 0..n) {
-            val u = j / n.toFloat()
-            val wob = 1f + 0.3f * sin(u * 4f + t * 0.6f + b * 0.15f)
-            r.setRest(
-                b, j,
-                w * (-0.08f + 1.16f * u) + tiltX * w * 0.04f,
-                h * (yA + (yB - yA) * u) + tiltY * h * 0.04f +
-                    sin(u * freq + t * speed) * amp * h +
-                    sin(u * freq * 2.3f - t * speed * 1.7f) * amp * 0.3f * h +
-                    off * wob,
-            )
-        }
-    }
-    val glow = alpha * (1f + 0.8f * (r.stretch / (w * 0.5f)).coerceAtMost(1f))
-    val p = st.path
-    for (b in 0 until RB_BANDS) {
-        p.reset()
-        p.moveTo(r.x(b, 0), r.y(b, 0))
-        for (j in 1 until n) p.quadraticTo(r.x(b, j), r.y(b, j), (r.x(b, j) + r.x(b, j + 1)) / 2f, (r.y(b, j) + r.y(b, j + 1)) / 2f)
-        p.lineTo(r.x(b, n), r.y(b, n))
-        val c = b + 1
-        p.lineTo(r.x(c, n), r.y(c, n))
-        p.lineTo((r.x(c, n) + r.x(c, n - 1)) / 2f, (r.y(c, n) + r.y(c, n - 1)) / 2f)
-        for (j in n - 1 downTo 1) p.quadraticTo(r.x(c, j), r.y(c, j), (r.x(c, j) + r.x(c, j - 1)) / 2f, (r.y(c, j) + r.y(c, j - 1)) / 2f)
-        p.lineTo(r.x(c, 0), r.y(c, 0))
-        p.close()
-        val hb = hue0 + b * (360f / RB_BANDS)
-        drawPath(
-            p,
-            Brush.horizontalGradient(
-                listOf(rbHsv(hb, 0.85f, 1f, glow), rbHsv(hb + 70f, 0.85f, 1f, glow), rbHsv(hb + 140f, 0.85f, 1f, glow)),
-                startX = 0f, endX = w,
-            ),
-        )
     }
 }
 
@@ -376,37 +264,85 @@ fun RainbowOverlay() {
     }
 }
 
+val LocalRainbowStart = staticCompositionLocalOf { 0.10f }
+
 @Composable
-fun rainbowCardModifier(): Modifier {
-    val time = rbClock()
-    return Modifier.drawWithContent {
-        drawContent()
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@drawWithContent
-        val hue0 = time.floatValue * 36f
-        val cr = 12.dp.toPx()
-        drawRoundRect(
-            Brush.linearGradient(
-                listOf(rbHsv(hue0, 0.8f, 1f, 0.06f), Color.Transparent, rbHsv(hue0 + 180f, 0.8f, 1f, 0.05f)),
-                start = Offset.Zero, end = Offset(w, h),
-            ),
-            cornerRadius = CornerRadius(cr),
-        )
-        val sw = 1.5.dp.toPx()
-        val colors = List(7) { k -> rbHsv(hue0 + k * 60f, 0.8f, 1f, 0.85f) }
-        drawRoundRect(
-            Brush.sweepGradient(colors, center = Offset(w / 2f, h / 2f)),
-            topLeft = Offset(sw / 2f, sw / 2f),
-            size = Size(w - sw, h - sw),
-            cornerRadius = CornerRadius((cr - sw / 2f).coerceAtLeast(0f)),
-            style = Stroke(sw),
-        )
+fun rainbowIsLight(): Boolean = LocalRootBackground.current.luminance() > 0.5f
+
+private val RB_SPECTRUM = listOf(
+    Color(0xFFFF5C5C), Color(0xFFFF9F43), Color(0xFFFFE14D), Color(0xFF4DDF86),
+    Color(0xFF46BDF5), Color(0xFF7C8CFF), Color(0xFFD077FF),
+)
+
+fun spectrumAt(f: Float): Color {
+    val p = f.coerceIn(0f, 1f) * (RB_SPECTRUM.size - 1)
+    val i = p.toInt().coerceAtMost(RB_SPECTRUM.size - 2)
+    return lerp(RB_SPECTRUM[i], RB_SPECTRUM[i + 1], p - i)
+}
+
+@Composable
+private fun rainbowPlace(): Pair<State<Float>, Modifier> {
+    val start = LocalRainbowStart.current
+    val place = remember { mutableFloatStateOf(0f) }
+    return place to Modifier.onGloballyPositioned {
+        val root = it.findRootCoordinates().size.height
+        if (root > 0) place.floatValue = ((it.positionInRoot().y + it.size.height / 2f) / root - start) / (0.90f - start)
     }
 }
 
 @Composable
+fun rainbowCardModifier(): Modifier {
+    if (rainbowIsLight()) return Modifier.drawBehind {
+        val cr = CornerRadius(14.dp.toPx())
+        val sw = 1.dp.toPx()
+        drawRoundRect(Color.White.copy(alpha = 0.55f), cornerRadius = cr)
+        drawRoundRect(Color.White.copy(alpha = 0.95f), Offset(sw / 2f, sw / 2f), Size(size.width - sw, size.height - sw), cr, Stroke(sw))
+    }
+    val (place, track) = rainbowPlace()
+    return track.clip(RoundedCornerShape(14.dp)).drawBehind {
+        val c = spectrumAt(place.value)
+        drawRect(Brush.horizontalGradient(listOf(c.copy(alpha = 0.42f), c.copy(alpha = 0.17f))))
+        drawRect(c, size = Size(5.dp.toPx(), size.height))
+    }
+}
+
+@Composable
+fun rainbowPillInk(): Color = if (rainbowIsLight()) Color(0xFF2A2440) else Color(0xFF08080C)
+
+fun Modifier.rainbowPill(): Modifier = composed {
+    if (rainbowIsLight()) return@composed Modifier.background(Color.White.copy(alpha = 0.85f))
+    val (place, track) = rainbowPlace()
+    track.drawBehind { drawRect(spectrumAt(place.value)) }
+}
+
+fun Modifier.rainbowInk(): Modifier = composed {
+    if (LocalAppTheme.current.id != "arcenciel" || rainbowIsLight()) return@composed Modifier
+    val (place, track) = rainbowPlace()
+    track.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        drawRect(lerp(Color.White, spectrumAt(place.value), 0.55f), blendMode = BlendMode.SrcIn)
+    }
+}
+
+@Composable
+fun navBarColor(): Color = when {
+    LocalAppTheme.current.id != "arcenciel" -> NavigationBarDefaults.containerColor
+    rainbowIsLight() -> Color.White.copy(alpha = 0.5f)
+    else -> Color.Black
+}
+
+@Composable
+fun navItemColors(index: Int, count: Int): NavigationBarItemColors {
+    if (LocalAppTheme.current.id != "arcenciel" || rainbowIsLight()) return NavigationBarItemDefaults.colors()
+    val c = spectrumAt(index / (count - 1f).coerceAtLeast(1f))
+    return NavigationBarItemDefaults.colors(
+        selectedIconColor = c, selectedTextColor = c, unselectedIconColor = c, unselectedTextColor = c, indicatorColor = c.copy(alpha = 0.25f),
+    )
+}
+
+@Composable
 fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
+    val light = rainbowIsLight()
     val time = rbClock()
     val drawIn = remember { Animatable(0f) }
     LaunchedEffect(drawIn) { drawIn.animateTo(1f, tween(1800, easing = FastOutSlowInEasing)) }
@@ -427,7 +363,7 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
         val hue0 = t * 36f
         val band = 7.dp.toPx()
         val rIn = 80.dp.toPx()
-        val cx = minOf(w * 0.30f, 96.dp.toPx())
+        val cx = minOf(w * 0.34f, 110.dp.toPx())
         val cy = minOf(146.dp.toPx(), h * 0.62f)
         val center = Offset(cx, cy)
         val rMid = rIn + band * 3.5f
@@ -447,7 +383,7 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
             if (pk <= 0f) continue
             val rk = rIn + band * (6 - k + 0.5f)
             drawArc(
-                rbHsv(RB_ARC_HUES[k] + hue0, 0.85f, 1f, 0.48f), 180f, 180f * pk, false,
+                rbHsv(RB_ARC_HUES[k] + hue0, if (light) 0.62f else 0.85f, 1f, if (light) 0.62f else 0.6f), 180f, 180f * pk, false,
                 topLeft = Offset(cx - rk, cy - rk), size = Size(rk * 2f, rk * 2f),
                 style = Stroke(band * 1.04f),
             )
@@ -473,21 +409,21 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
         val cf = ((p - 0.8f) / 0.2f).coerceIn(0f, 1f)
         if (cf > 0f) {
             val bob = sin(t * 0.8f) * 3.dp.toPx()
-            rbCloud(Offset(cx - rMid, cy + 4.dp.toPx() + bob), cf)
-            rbCloud(Offset(cx + rMid, cy + 4.dp.toPx() - bob), cf)
+            rbCloud(Offset(cx - rMid, cy + 4.dp.toPx() + bob), cf, light)
+            rbCloud(Offset(cx + rMid, cy + 4.dp.toPx() - bob), cf, light)
         }
         val shown = 10 + (glow * 12f).toInt()
         for (i in 0 until shown.coerceAtMost(stars.size)) {
             val s = stars[i]
             val tw = 0.5f + 0.5f * sin(t * (1.2f + s[3] * 2.5f) + s[2] * 6.283f)
             val c = Offset(s[0] * w, s[1] * h)
-            rbStar(c, (2f + 3f * s[3]).dp.toPx() * (0.5f + 0.5f * tw), rbHsv(hue0 + s[2] * 360f, 0.55f, 1f, 0.65f * tw * p))
+            rbStar(c, (2f + 3f * s[3]).dp.toPx() * (0.5f + 0.5f * tw), rbHsv(hue0 + s[2] * 360f, if (light) 0.8f else 0.55f, 1f, 0.65f * tw * p))
         }
     }
 }
 
-private fun DrawScope.rbCloud(c: Offset, a: Float) {
-    val col = Color.White.copy(alpha = 0.2f * a)
+private fun DrawScope.rbCloud(c: Offset, a: Float, light: Boolean) {
+    val col = Color.White.copy(alpha = (if (light) 0.8f else 0.2f) * a)
     val u = 1.dp.toPx()
     drawCircle(col, 10f * u, Offset(c.x - 14f * u, c.y))
     drawCircle(col, 13f * u, Offset(c.x, c.y - 6f * u))
@@ -505,5 +441,5 @@ fun rainbowMoyenneBrush(): Brush {
     )
     val len = with(LocalDensity.current) { 220.dp.toPx() }
     val s = p * len
-    return Brush.linearGradient(RB_TEXT_COLORS, start = Offset(s, 0f), end = Offset(s + len, 0f), tileMode = TileMode.Repeated)
+    return Brush.linearGradient(if (rainbowIsLight()) RB_TEXT_LIGHT else RB_TEXT_COLORS, start = Offset(s, 0f), end = Offset(s + len, 0f), tileMode = TileMode.Repeated)
 }

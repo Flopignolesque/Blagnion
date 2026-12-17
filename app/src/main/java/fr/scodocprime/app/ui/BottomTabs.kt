@@ -300,14 +300,15 @@ private fun NavIcon(item: NavItem, unread: Int, modifier: Modifier = Modifier) {
 @Composable
 fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, editing: Boolean, unread: Int, onOpen: (NavItem) -> Unit, onMore: () -> Unit) {
     val shown = state.preview ?: layout
-    NavigationBar(Modifier.onGloballyPositioned { state.bar = it }) {
-        shown.bar.forEach { item ->
+    NavigationBar(Modifier.onGloballyPositioned { state.bar = it }, containerColor = navBarColor()) {
+        shown.bar.forEachIndexed { i, item ->
             key(item) {
                 NavigationBarItem(
                     selected = !editing && item.tab == tab,
                     onClick = { if (!editing) onOpen(item) },
                     icon = { Box(wiggle(editing, item.ordinal)) { NavIcon(item, unread) } },
                     label = { Text(item.barLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = navItemColors(i, shown.bar.size + 1),
                     modifier = Modifier
                         .testTag("bar-${item.id}")
                         .onGloballyPositioned { state.items[item] = it }
@@ -320,6 +321,7 @@ fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, editing: Boolea
             onClick = onMore,
             icon = { Icon(Icons.Default.Menu, null) },
             label = { Text("Plus", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            colors = navItemColors(shown.bar.size, shown.bar.size + 1),
         )
     }
 }

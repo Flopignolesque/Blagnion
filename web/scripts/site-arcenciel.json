@@ -1,0 +1,71 @@
+{
+ "id": "arcenciel",
+ "name": "Arc-en-ciel",
+ "emoji": "🌈",
+ "goofy": false,
+ "desc": "Toutes les couleurs à la fois, tout le temps",
+ "force": "dark",
+ "colors": {
+  "light": null,
+  "dark": {
+   "bg": "#0B0B12",
+   "surface": "#15151FCC",
+   "primary": "#FFFFFF",
+   "onPrimary": "#0B0B12",
+   "tertiary": "#FF4FD8",
+   "onSurface": "#FFFFFF",
+   "onVariant": "#D6D6E6",
+   "container": "#1C1C28CC",
+   "outline": "#FFFFFF",
+   "secondary": "#4FD8FF",
+   "primaryContainer": "#1C1C28CC"
+  }
+ },
+ "titleFont": null,
+ "bodyFont": null,
+ "pill": "Holo",
+ "pillEmojis": [
+  "✨",
+  "💖",
+  "💀"
+ ],
+ "card": "Neon",
+ "deco": "Rainbow",
+ "preview": [
+  "#FF4F4F",
+  "#FFD84F",
+  "#4FFF8A",
+  "#4FB4FF",
+  "#D84FFF"
+ ],
+ "vocab": {
+  "appTitle": "Blagnion",
+  "tabs": [
+   "Accueil",
+   "Notes",
+   "Notes récentes",
+   "Absences"
+  ],
+  "edtTab": "EDT",
+  "moyenne": "Moyenne générale",
+  "rang": "Rang",
+  "newBadge": "✦ NEW ✦",
+  "emptyNews": "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.",
+  "offline": "Pas de connexion au serveur",
+  "comment": {
+   "none": "Le prisme attend la lumière.",
+   "high": "Toutes les couleurs te sourient ✦",
+   "ok": "Un arc-en-ciel après la pluie.",
+   "low": "Même les nuages ont des couleurs."
+  },
+  "notifTitle": "Nouvelle note · {code}",
+  "notifText": "{desc} : {v}/20"
+ },
+ "screens": {
+  "loginTitle": "Blagnion",
+  "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+  "lockTitle": "Blagnion est verrouillé"
+ },
+ "transition": "Glitch",
+ "moyAnim": "CountUp"
+}

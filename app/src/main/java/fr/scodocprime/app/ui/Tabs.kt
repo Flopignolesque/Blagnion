@@ -216,7 +216,10 @@ private fun Stat(
     val cs = MaterialTheme.colorScheme
     Column(
         modifier
-            .border(1.dp, cs.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .then(
+                if (LocalAppTheme.current.card == CardKind.Glass) legendCardModifier(LocalAppTheme.current.id)
+                else Modifier.border(1.dp, cs.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp)),
+            )
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
         Text(label, color = cs.onSurfaceVariant, style = st(MaterialTheme.typography.labelSmall), maxLines = 1)
@@ -233,7 +236,7 @@ private fun RecentRow(code: String, desc: String, value: String?, meta: String?,
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.rainbowInk())
                     if (isNew) {
                         Spacer(Modifier.width(8.dp))
                         NewBadge()
@@ -359,7 +362,7 @@ private fun ModuleRow(m: Module, hasNew: Boolean, onClick: () -> Unit) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(m.code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(m.code, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.rainbowInk())
                     if (m.sae) {
                         Spacer(Modifier.width(6.dp))
                         Text("SAÉ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
