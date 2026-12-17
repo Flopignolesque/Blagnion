@@ -133,7 +133,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                             Tab.Edt -> v.edtTab
                             Tab.Mail -> "Mails"
                             Tab.Iris -> "Iris"
-                            Tab.Exams -> "Prochains examens"
+                            Tab.Exams -> "Examens"
                             Tab.More -> if (vm.navEditing) "Personnaliser" else "Plus"
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
@@ -141,7 +141,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     when (vm.tab) {
-                        Tab.Home -> Freshness(vm.prefs.lastCheck.takeIf { it > 0 && !vm.loading }, failed = false)
+                        Tab.Home -> Freshness(androidx.compose.runtime.remember(vm.loading, vm.error) { vm.prefs.lastCheck.takeIf { it > 0 } }, vm.error != null)
                         Tab.Edt, Tab.Exams -> Freshness(vm.edtUpdatedAt, vm.edtRefreshFailed)
                         else -> {}
                     }
