@@ -51,10 +51,23 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.dependsOn("robolectricSdk")
+            it.systemProperty("robolectric.offline", "true")
+            it.systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+        }
     }
 }
 
+val robolectricJar by configurations.creating { isTransitive = false }
+
+tasks.register<Copy>("robolectricSdk") {
+    from(robolectricJar)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+
 dependencies {
+    robolectricJar("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.15.0")

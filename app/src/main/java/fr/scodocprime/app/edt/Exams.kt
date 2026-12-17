@@ -55,7 +55,7 @@ fun moduleKey(code: String): String? {
     return "${if (kind == "R") "R" else "SAE"}$sem.$n"
 }
 
-private val MARKS = Regex("""\\p{M}+""")
+private val MARKS = Regex("""\p{M}+""")
 private val NOT_WORD = Regex("""[^a-z0-9]+""")
 
 fun plainName(name: String): String =
