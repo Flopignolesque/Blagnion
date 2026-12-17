@@ -179,4 +179,6 @@ base = {
     "transition": trans.get(m[1], trans_def).split(".")[-1], "moyAnim": anim.get(m[1], anim_def).split(".")[-1],
 }
 themes.insert(0, base)
+fige = json.load(open("web/scripts/site-arcenciel.json"))
+themes = [fige if t["id"] == fige["id"] else t for t in themes]
 json.dump(themes, sys.stdout, ensure_ascii=False, indent=1)

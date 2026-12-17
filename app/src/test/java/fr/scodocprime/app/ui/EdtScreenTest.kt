@@ -91,10 +91,10 @@ class EdtScreenTest {
         start(Tab.Edt)
         waitFor("Échec du refresh")
         rule.onNodeWithText("Impossible de joindre flopEDT").assertDoesNotExist()
-        rule.onNodeWithText("Mis à jour", substring = true).assertExists()
+        rule.onNodeWithText("Échec du refresh\nà l'instant").assertExists()
         down = false
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.45f, endY = height * 0.85f) }
-        rule.waitUntil(15_000) { rule.onAllNodesWithText("Échec du refresh").fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(15_000) { rule.onAllNodesWithText("Échec du refresh", substring = true).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun withoutAnySavedCopyTheErrorIsExplained() {

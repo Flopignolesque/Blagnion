@@ -229,22 +229,13 @@ object Sim {
         return out
     }
 
-    enum class Scenario { Catastrophe, Habituel, Promo, Top }
-
-    fun scenario(r: Releve, s: Scenario): Map<String, Double> {
-        val real = compute(r)
-        val out = HashMap<String, Double>()
-        for (p in pending(r)) {
-            out[p.eval.key] = when (s) {
-                Scenario.Catastrophe -> 6.0
-                Scenario.Top -> 16.0
-                Scenario.Habituel -> real.modules[p.module.code] ?: real.general ?: 10.0
-                Scenario.Promo -> {
-                    val promo = p.module.evaluations.filter { it.hasNote }.mapNotNull { it.note?.moy.toD() }
-                    if (promo.isNotEmpty()) promo.average() else 10.0
-                }
-            }.let { Math.round(it * 2) / 2.0 }
-        }
-        return out
-    }
+    fun hardestUe(r: Releve, notes: Map<String, Double>, value: Double): String? = r.ues
+        .map { it.code to solve(r, notes, Target.OneUe(it.code, value)) }
+        .maxByOrNull { (_, need) ->
+            when (need) {
+                Need.Safe -> -1.0
+                is Need.AtLeast -> need.note
+                is Need.Impossible -> need.note ?: -1.0
+            }
+        }?.takeIf { it.second != Need.Safe }?.first
 }

@@ -103,6 +103,19 @@ class SimulationTest {
         near(12.0, better.ue("UE1.2"))
     }
 
+    @Test fun validatingEveryUeAsksAtLeastAsMuchAsTheGeneralAverage() {
+        fun note(n: Sim.Need) = when (n) {
+            Sim.Need.Safe -> 0.0
+            is Sim.Need.AtLeast -> n.note
+            is Sim.Need.Impossible -> n.note ?: 99.0
+        }
+        val r = releve()
+        val all = note(Sim.solve(r, emptyMap(), Sim.Target.AllUes(10.0)))
+        assertEquals(all, r.ues.maxOf { note(Sim.solve(r, emptyMap(), Sim.Target.OneUe(it.code, 10.0))) })
+        assertEquals(true, note(Sim.solve(r, emptyMap(), Sim.Target.General(10.0))) <= all)
+        assertEquals("UE1.2", Sim.hardestUe(r, emptyMap(), 10.0))
+    }
+
     @Test fun subjectsAreSortedResourcesThenSaes() {
         fun m(code: String, sae: Boolean) = Module(null, code, code, emptyList(), sae)
         val mods = listOf(m("SAÉ1.02", true), m("R1.10", false), m("R1.02", false), m("SAÉ1.01", true), m("R1.01", false), m("R1.2", false))

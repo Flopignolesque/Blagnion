@@ -390,7 +390,7 @@ internal fun openInCustomTab(ctx: Context, url: String) {
 @Composable
 private fun BlankFallback(state: SiteState) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f), modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier.padding(24.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp, Alignment.CenterVertically),

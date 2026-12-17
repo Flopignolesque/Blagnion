@@ -46,8 +46,9 @@ class NavCustomizerTest {
                 val drag = remember { NavDragState() }
                 NavCustomizer(drag, layout, editing, { tab = Tab.More; editing = true }, { layout = it }, { homeMessages++ }) {
                     Column {
+                        if (editing) androidx.compose.foundation.layout.Row { NavEditActions({ layout = NavLayout.DEFAULT }, { editing = false }) }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            if (tab == Tab.More) MoreGrid(drag, layout, editing, 3, { opened += it }, { layout = NavLayout.DEFAULT }, { editing = false })
+                            if (tab == Tab.More) MoreGrid(drag, layout, editing, 3, { opened += it })
                         }
                         BottomTabs(drag, layout, tab, editing, 3, { opened += it; it.tab?.let { t -> tab = t } }, { tab = Tab.More })
                     }
@@ -98,7 +99,7 @@ class NavCustomizerTest {
     }
 
     @Test fun holdingOpensTheEditorWithoutOpeningTheTab() {
-        hold(center("bar-notes"), 1700)
+        hold(center("bar-notes"), 1300)
         rule.onRoot().performTouchInput { up() }
         rule.waitForIdle()
         assertTrue(editing)
@@ -127,9 +128,20 @@ class NavCustomizerTest {
     @Test fun reordersTheGridAndTheBar() {
         edit()
         drag(center("grid-absences"), center("grid-news"))
-        assertEquals(listOf(NavItem.Iris, NavItem.News, NavItem.Absences, NavItem.Settings, NavItem.Exams), layout.grid)
+        assertEquals(listOf(NavItem.News, NavItem.Iris, NavItem.Absences, NavItem.Settings, NavItem.Exams), layout.grid)
         drag(center("bar-home"), center("bar-edt"))
         assertEquals(listOf(NavItem.Notes, NavItem.Edt, NavItem.Home, NavItem.Mail), layout.bar)
+    }
+
+    @Test fun iconCanBeDroppedFarFromTheOthers() {
+        edit()
+        val start = center("grid-iris")
+        drag(start, Offset(740f, center("bar-home").y - 330f))
+        val at = layout.cells.indexOf(NavItem.Iris)
+        assertEquals(3, at % 4)
+        assertTrue(at >= 16, "case $at")
+        assertEquals(null, layout.cells[1])
+        assertTrue(center("grid-iris").y > start.y + 600f)
     }
 
     @Test fun homeCannotLeave() {

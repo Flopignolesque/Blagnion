@@ -17,9 +17,9 @@ import fr.scodocprime.app.data.Parser
 import fr.scodocprime.app.data.Prefs
 import fr.scodocprime.app.data.ScodocClient
 import fr.scodocprime.app.data.Tracker
-import fr.scodocprime.app.mail.PartageClient
+import fr.scodocprime.app.mail.MailAccess
+import fr.scodocprime.app.mail.MailResult
 import fr.scodocprime.app.mail.newMails
-import fr.scodocprime.app.mail.parseInbox
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -28,8 +28,12 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         val prefs = Prefs(ctx)
-        if (!prefs.notifEnabled) return Result.success()
-        checkMail(ctx, prefs)
+        val result = if (prefs.notifEnabled) checkNotes(ctx, prefs) else Result.success()
+        if (prefs.mailNotif) checkMail(ctx, prefs)
+        return result
+    }
+
+    private suspend fun checkNotes(ctx: Context, prefs: Prefs): Result {
         return try {
             val client = ScodocClient(ctx, prefs.baseUrl, CredentialStore(prefs).forAutoLogin())
             val (sems, raw) = client.semestres()
@@ -55,17 +59,19 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     }
 
     private suspend fun checkMail(ctx: Context, prefs: Prefs) {
-        val base = prefs.partageBase?.takeIf { it == "https://mail.univ-tlse2.fr" } ?: return
-        if (!prefs.mailNotif) return
         if (prefs.isQuietNow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
-        try {
-            val json = PartageClient(ctx, base, CredentialStore(prefs).forAutoLogin()).inboxJson(20)
-            val list = parseInbox(json)
-            val fresh = newMails(list, prefs.mailLastSeen).filter { it.id !in prefs.mailRead }
-            Notifier.notifyMails(ctx, fresh)
-            list.maxOfOrNull { it.date }?.let { if (it > prefs.mailLastSeen) prefs.mailLastSeen = it }
-            if (prefs.mailLastSeen == 0L) prefs.mailLastSeen = System.currentTimeMillis()
-        } catch (e: Exception) {
+        when (val r = MailAccess.read(ctx, prefs, 20)) {
+            is MailResult.Ok -> {
+                prefs.mailTroubleNotified = false
+                val fresh = newMails(r.mails, prefs.mailLastSeen)
+                prefs.mailLastSeen = maxOf(prefs.mailLastSeen, r.mails.maxOfOrNull { it.date } ?: 0L)
+                Notifier.notifyMails(ctx, fresh, hidden = prefs.lockEnabled)
+            }
+            MailResult.Offline -> {}
+            else -> if (!prefs.mailTroubleNotified) {
+                prefs.mailTroubleNotified = true
+                Notifier.notifyMailTrouble(ctx)
+            }
         }
     }
 

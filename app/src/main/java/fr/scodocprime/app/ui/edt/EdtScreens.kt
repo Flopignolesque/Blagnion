@@ -1,14 +1,13 @@
 package fr.scodocprime.app.ui.edt
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.IconButton
@@ -24,12 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -37,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.scodocprime.app.edt.IsoWeek
 import fr.scodocprime.app.edt.Target
 import fr.scodocprime.app.edt.savedGroupOrNull
+import fr.scodocprime.app.ui.Freshness
 import fr.scodocprime.app.ui.MainViewModel
 import fr.scodocprime.app.ui.Route
 import fr.scodocprime.app.ui.ThemedRefreshIndicator
@@ -59,8 +53,11 @@ fun EdtTab(vm: MainViewModel) {
         if (index != null && t is Target.Group && t.key == prefs.edtGroup && savedGroupOrNull(index, t.key) == null) picking = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { evm.refreshOnResume() }
-    DisposableEffect(Unit) { onDispose { evm.refreshFailed = false; vm.edtRefreshFailed = false } }
-    LaunchedEffect(evm.refreshFailed) { vm.edtRefreshFailed = evm.refreshFailed }
+    DisposableEffect(Unit) { onDispose { evm.refreshFailed = false; vm.edtRefreshFailed = false; vm.edtUpdatedAt = null } }
+    LaunchedEffect(evm.refreshFailed, evm.data.updatedAt) {
+        vm.edtRefreshFailed = evm.refreshFailed
+        vm.edtUpdatedAt = evm.data.updatedAt
+    }
     val tick = vm.edtRefreshTick
     val firstTick = remember { tick }
     LaunchedEffect(tick) { if (tick != firstTick) evm.refresh() }
@@ -94,7 +91,7 @@ fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: Is
     LaunchedEffect(dept, target) { evm.bind(dept, target, week) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { evm.refreshOnResume() }
     DisposableEffect(Unit) { onDispose { evm.refreshFailed = false } }
-    EdtScaffold(vm, "Emploi du temps", failed = evm.refreshFailed) {
+    EdtScaffold(vm, "Emploi du temps", failed = evm.refreshFailed, updatedAt = evm.data.updatedAt) {
         TimetableView(
             evm,
             onChangeTarget = null,
@@ -133,26 +130,22 @@ fun EdtSearchScreen(vm: MainViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EdtScaffold(vm: MainViewModel, title: String, failed: Boolean = false, content: @Composable () -> Unit) {
+fun EdtScaffold(vm: MainViewModel, title: String, failed: Boolean = false, updatedAt: Long? = null, content: @Composable () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Freshness(updatedAt, failed)
+                    }
+                },
                 navigationIcon = { IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
-                actions = { if (failed) RefreshFailed() },
             )
         },
     ) { pad ->
         EdtSurface(Modifier.padding(pad)) { content() }
     }
-}
-
-@Composable
-fun RefreshFailed() {
-    Text(
-        "Échec du refresh", color = if (LocalContentColor.current.luminance() > 0.5f) Color(0xFFFF4D45) else Color(0xFFC62020), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.End, maxLines = 2, modifier = Modifier.widthIn(max = 62.dp).padding(end = 4.dp),
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

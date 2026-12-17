@@ -30,6 +30,8 @@ import fr.scodocprime.app.edt.FlopError
 import fr.scodocprime.app.edt.addWeeks
 import fr.scodocprime.app.edt.displayWeekFor
 import fr.scodocprime.app.ui.edt.EdtViewModel
+import fr.scodocprime.app.mail.MailAccess
+import fr.scodocprime.app.mail.MailResult
 import fr.scodocprime.app.work.NotesWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -145,7 +147,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var theme by mutableStateOf(prefs.theme)
         private set
     init {
-        if (prefs.partageBase != null && prefs.partageBase != "https://mail.univ-tlse2.fr") prefs.partageBase = null
         val hosts = prefs.extraCasHosts
         val kept = hosts.filter { fr.scodocprime.app.ui.site.SiteRules.isUniversity(it) }.toSet()
         if (kept != hosts) prefs.extraCasHosts = kept
@@ -155,6 +156,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var irisRefreshTick by mutableStateOf(0)
     var edtRefreshTick by mutableStateOf(0)
     var edtRefreshFailed by mutableStateOf(false)
+    var edtUpdatedAt by mutableStateOf<Long?>(null)
+    var examLinks by mutableStateOf(prefs.examLinks)
+        private set
+
+    fun linkExam(key: String, code: String?) {
+        val next = if (code == null) examLinks - key else examLinks + (key to code)
+        prefs.examLinks = next
+        examLinks = next
+    }
 
     fun refreshEdt() {
         EdtViewModel.sharedClient(app).clearMemory()
@@ -177,7 +187,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun allReleves(): List<Releve> = withContext(Dispatchers.IO) {
-        (listOfNotNull(selected) + semestres.map { it.id }).distinct().mapNotNull { id ->
+        (semestres.map { it.id }.sortedByDescending { it.toLongOrNull() ?: 0L } + listOfNotNull(selected)).distinct().mapNotNull { id ->
             runCatching { prefs.cachedReleve(id)?.let { Parser.releve(JSONObject(it)) } }.getOrNull()
         }
     }
@@ -203,7 +213,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     init {
         loadCache()
         if (screen == Screen.Main) refresh()
-        if (prefs.notifEnabled) NotesWorker.schedule(app, prefs.freqMinutes)
+        if (prefs.notifEnabled || prefs.mailNotif) NotesWorker.schedule(app, prefs.freqMinutes)
     }
 
     fun open(r: Route) {
@@ -497,6 +507,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun logout() {
+        toggleMailNotif(false)
         CookieManager.getInstance().removeAllCookies(null)
         CookieManager.getInstance().flush()
         stack = emptyList()
@@ -515,6 +526,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun deleteCreds() {
         creds.clear()
         savedUser = null
+        toggleMailNotif(false)
         message = "Identifiants supprimés"
     }
 
@@ -522,12 +534,49 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun toggleNotif(v: Boolean) {
         prefs.notifEnabled = v; notifEnabled = v
-        if (v) NotesWorker.schedule(app, freq) else NotesWorker.cancel(app)
+        reschedule()
+    }
+
+    private fun reschedule() {
+        if (notifEnabled || mailNotif) NotesWorker.schedule(app, freq) else NotesWorker.cancel(app)
+    }
+
+    var mailNotif by mutableStateOf(prefs.mailNotif)
+        private set
+    var mailTesting by mutableStateOf(false)
+        private set
+    var mailProblem by mutableStateOf<MailResult?>(null)
+
+    fun toggleMailNotif(v: Boolean) {
+        if (mailTesting) return
+        if (!v) {
+            prefs.mailNotif = false; mailNotif = false
+            reschedule()
+            return
+        }
+        mailTesting = true
+        viewModelScope.launch {
+            try {
+                prefs.mailCredsRejected = false
+                val r = MailAccess.read(app, prefs, 20)
+                if (r is MailResult.Ok) {
+                    prefs.mailLastSeen = maxOf(System.currentTimeMillis(), r.mails.maxOfOrNull { it.date } ?: 0L)
+                    prefs.mailTroubleNotified = false
+                    prefs.mailNotif = true; mailNotif = true
+                    reschedule()
+                    message = "Notifs de mails activées"
+                } else {
+                    mailProblem = r
+                }
+            } finally {
+                mailTesting = false
+            }
+        }
     }
 
     fun setFrequency(m: Int) {
         prefs.freqMinutes = m; freq = m
-        if (notifEnabled) NotesWorker.schedule(app, m)
+        reschedule()
     }
 
     fun setQuiet(enabled: Boolean, start: Int = quietStart, end: Int = quietEnd) {
@@ -566,6 +615,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (host(u)?.lowercase() != host(prefs.baseUrl)?.lowercase()) {
             creds.clear()
             savedUser = null
+            toggleMailNotif(false)
             prefs.casHost = null
             prefs.extraCasHosts = emptySet()
             prefs.credsRejected = false

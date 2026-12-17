@@ -1,0 +1,58 @@
+package fr.scodocprime.app.mail
+
+import android.content.Context
+import fr.scodocprime.app.data.CasHttp
+import fr.scodocprime.app.data.CookieJar
+import fr.scodocprime.app.data.CredentialStore
+import fr.scodocprime.app.data.Credentials
+import fr.scodocprime.app.data.MemoryJar
+import fr.scodocprime.app.data.Prefs
+import fr.scodocprime.app.data.WebViewJar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+sealed interface MailResult {
+    data class Ok(val mails: List<Mail>) : MailResult
+    data object NoCredentials : MailResult
+    data object BadPassword : MailResult
+    data object Offline : MailResult
+    data class Blocked(val detail: String) : MailResult
+}
+
+object MailAccess {
+    suspend fun read(ctx: Context, prefs: Prefs, limit: Int): MailResult = withContext(Dispatchers.IO) {
+        val creds = CredentialStore(prefs).forAutoLogin() ?: return@withContext MailResult.NoCredentials
+        if (prefs.mailCredsRejected) return@withContext MailResult.BadPassword
+        val first = attempt(ctx, WebViewJar(), creds, limit)
+        val result = if (first is MailResult.Blocked) attempt(ctx, MemoryJar(), creds, limit) else first
+        if (result == MailResult.BadPassword) prefs.mailCredsRejected = true
+        result
+    }
+
+    private fun attempt(ctx: Context, jar: CookieJar, creds: Credentials, limit: Int): MailResult {
+        val steps = ArrayList<String>()
+        val http = CasHttp(ctx, null, jar, setOf(MailSso.MAIL_HOST)) { host, code -> steps += "$code $host" }
+        val web = object : MailSso.Web {
+            override fun get(url: String) = page(http.get(url))
+            override fun post(url: String, body: String, referer: String) = page(http.request(url, body, referer))
+            private fun page(r: CasHttp.Resp) = MailSso.Page(r.code, r.body, r.url)
+        }
+        fun blocked(why: String) = MailResult.Blocked((listOf(why) + steps).joinToString("\n"))
+        return try {
+            when (val r = MailSso.readInbox(web, creds.user, creds.pass, limit)) {
+                is MailSso.Inbox.Ok -> MailResult.Ok(parseInbox(r.json))
+                is MailSso.Inbox.Failed -> when (val o = r.outcome) {
+                    MailSso.Outcome.BadPassword -> MailResult.BadPassword
+                    is MailSso.Outcome.Refused -> blocked("Site non prévu : ${o.host}")
+                    is MailSso.Outcome.Unknown -> blocked("Étape inconnue : ${o.code} ${o.host}")
+                    MailSso.Outcome.Connected -> blocked("Boîte illisible")
+                }
+            }
+        } catch (e: IOException) {
+            if (steps.isEmpty()) MailResult.Offline else blocked("Connexion coupée")
+        } catch (e: Exception) {
+            blocked("Réponse illisible")
+        }
+    }
+}

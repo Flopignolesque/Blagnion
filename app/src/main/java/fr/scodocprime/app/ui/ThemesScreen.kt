@@ -92,7 +92,7 @@ private fun ThemeCell(t: ThemeSpec, equipped: Boolean, onClick: () -> Unit) {
             ThemePreview(t, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
             if (equipped) {
                 Icon(
-                    Icons.Default.Check, "Équipé", tint = Color.White,
+                    Icons.Default.Check, "Équipé", tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(20.dp)
                         .clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary).padding(2.dp),
                 )

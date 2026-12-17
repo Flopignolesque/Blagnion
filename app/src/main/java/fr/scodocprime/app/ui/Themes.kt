@@ -10,15 +10,15 @@ import androidx.compose.ui.text.font.FontWeight
 import fr.scodocprime.app.R
 import java.util.Locale
 
-enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower, Glitch, Bevel, PixelBox, Bubble, Gold, Holo }
+enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower, Glitch, Bevel, PixelBox, Bubble, Gold, Holo, Spectrum }
 
-enum class CardKind { Rounded, Square, Paper, Strong, Neon, Ticket, Pillow, Term }
+enum class CardKind { Rounded, Square, Paper, Strong, Neon, Ticket, Pillow, Term, Glass }
 
 enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch, Rainbow, Void, Divine, PixelGrid, Aurora, Vapor, Cosmos, Aquarium, Marble, Holo }
 
 class Vocab(
     val appTitle: String = "Blagnion",
-    val tabs: List<String> = listOf("Accueil", "Notes", "Nouveautés", "Absences"),
+    val tabs: List<String> = listOf("Accueil", "Notes", "Notes récentes", "Absences"),
     val edtTab: String = "EDT",
     val moyenne: String = "Moyenne générale",
     val rang: String = "Rang",
@@ -129,6 +129,15 @@ private val KAWAII_LIGHT = lightColorScheme(
     surfaceVariant = Color(0xFFFFE0F0), onSurfaceVariant = Color(0xFF8A3A66),
     surfaceContainer = Color(0xD9FFE6F3), surfaceContainerHigh = Color(0xF2FFDDEE),
     surfaceContainerHighest = Color(0xD9FFD3E9), surfaceContainerLow = Color(0xD9FFEEF7),
+)
+
+val RAINBOW_NEON = darkS(
+    bg = 0xFF0B0B12, surface = 0xFF0B0B12, primary = 0xFFFFFFFF, onPrimary = 0xFF0B0B12,
+    tertiary = 0xFFFF8AD8, onSurface = 0xFFFFFFFF, onVariant = 0xFFD6D6E6,
+    container = 0xFF1C1C28, outline = 0xFF8E8EA4, secondary = 0xFF4FD8FF,
+).copy(
+    surface = Color(0x000B0B12), surfaceContainerLow = Color(0xFF12121C),
+    secondaryContainer = Color(0xFF34344A), onSecondaryContainer = Color.White,
 )
 
 object Themes {
@@ -270,16 +279,21 @@ object Themes {
         ),
         ThemeSpec(
             id = "arcenciel", name = "Arc-en-ciel", emoji = "🌈",
-            description = "Toutes les couleurs à la fois, tout le temps",
+            description = "Pastel en clair, vif en sombre, ou néon",
+            light = lightS(
+                bg = 0xFFFBF7FF, surface = 0xFFFFFFFF, primary = 0xFF5B3FC4, onPrimary = 0xFFFFFFFF,
+                tertiary = 0xFFC2185B, onSurface = 0xFF2A2440, onVariant = 0xFF574F70,
+                container = 0xFFF6F0FF, outline = 0xFF8A82A6, secondary = 0xFF0B6FA8, primaryContainer = 0xFFF6F0FF,
+            ).copy(surface = Color(0x00FFFFFF), surfaceContainerLow = Color(0xFFFBF7FF), secondaryContainer = Color(0xFFE6DBFF), onSecondaryContainer = Color(0xFF2A2440)),
             dark = darkS(
-                bg = 0xFF0B0B12, surface = 0xCC15151F, primary = 0xFFFFFFFF, onPrimary = 0xFF0B0B12,
-                tertiary = 0xFFFF4FD8, onSurface = 0xFFFFFFFF, onVariant = 0xFFD6D6E6,
-                container = 0xCC1C1C28, outline = 0xFFFFFFFF, secondary = 0xFF4FD8FF,
-            ),
-            force = true, pill = Pill.Holo, card = CardKind.Neon, deco = Deco.Rainbow,
-            preview = listOf(Color(0xFFFF4F4F), Color(0xFFFFD84F), Color(0xFF4FFF8A), Color(0xFF4FB4FF), Color(0xFFD84FFF)),
+                bg = 0xFF000000, surface = 0xFF000000, primary = 0xFFFFFFFF, onPrimary = 0xFF000000,
+                tertiary = 0xFFFF8AD8, onSurface = 0xFFFFFFFF, onVariant = 0xFFD2D2DE,
+                container = 0xFF17171D, outline = 0xFF8E8E9C, secondary = 0xFF46BDF5,
+            ).copy(surfaceContainerLow = Color(0xFF0C0C10), secondaryContainer = Color(0xFF2E2E38), onSecondaryContainer = Color.White),
+            pill = Pill.Spectrum, card = CardKind.Glass, deco = Deco.Rainbow,
+            preview = listOf(Color(0xFFFF5C5C), Color(0xFFFFE14D), Color(0xFF4DDF86), Color(0xFF46BDF5), Color(0xFFD077FF)),
             vocab = Vocab(
-                appTitle = "✦ Blagnion ✦", newBadge = "✦ NEW ✦",
+                newBadge = "✦ NEW ✦",
                 comment = { m ->
                     when {
                         m == null -> "Le prisme attend la lumière."

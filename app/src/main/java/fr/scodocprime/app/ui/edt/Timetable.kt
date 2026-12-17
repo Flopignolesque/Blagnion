@@ -45,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -148,15 +147,6 @@ fun TimetableView(
         if (!isGroup) {
             OutlinedButton(onClick = { onOpenLister(target) }, modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("Lister les prochains cours")
-            }
-        }
-        evm.data.updatedAt?.let {
-            key(now) {
-                Text(
-                    "Mis à jour ${fr.scodocprime.app.ui.relTime(it)}",
-                    color = EdtPalette.muted(dark), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
         if (!compact && !error) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,16 +39,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.scodocprime.app.data.Module
 import fr.scodocprime.app.data.Releve
+import fr.scodocprime.app.edt.CoefMatch
 import fr.scodocprime.app.edt.Course
 import fr.scodocprime.app.edt.Filter
 import fr.scodocprime.app.edt.FlopError
 import fr.scodocprime.app.edt.GroupIndex
 import fr.scodocprime.app.edt.Target
 import fr.scodocprime.app.edt.Tutor
-import fr.scodocprime.app.edt.UeCoef
 import fr.scodocprime.app.edt.addWeeks
 import fr.scodocprime.app.edt.countdown
 import fr.scodocprime.app.edt.examCoefs
@@ -54,6 +60,7 @@ import fr.scodocprime.app.edt.formatGap
 import fr.scodocprime.app.edt.formatLongDay
 import fr.scodocprime.app.edt.formatTime
 import fr.scodocprime.app.edt.isoWeekOf
+import fr.scodocprime.app.edt.modulesWithCoef
 import fr.scodocprime.app.edt.targetTitle
 import fr.scodocprime.app.edt.tutorName
 import fr.scodocprime.app.edt.upcomingExams
@@ -61,8 +68,10 @@ import fr.scodocprime.app.ui.MainViewModel
 import fr.scodocprime.app.ui.Route
 import fr.scodocprime.app.ui.Tab
 import fr.scodocprime.app.ui.fmt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 const val EXAM_WEEKS = 6
@@ -81,10 +90,11 @@ fun ExamsTab(vm: MainViewModel) {
     var busy by remember { mutableStateOf(true) }
     var pulled by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Course?>(null) }
+    var picking by remember { mutableStateOf<Course?>(null) }
     val releves by produceState(emptyList<Releve>(), vm.releve) { value = vm.allReleves() }
     val start = isoWeekOf(now.toLocalDate())
 
-    DisposableEffect(Unit) { onDispose { vm.edtRefreshFailed = false } }
+    DisposableEffect(Unit) { onDispose { vm.edtRefreshFailed = false; vm.edtUpdatedAt = null } }
     LaunchedEffect(weeks, vm.edtRefreshTick, start) {
         if (dept == null || key == null) return@LaunchedEffect
         busy = true
@@ -105,6 +115,7 @@ fun ExamsTab(vm: MainViewModel) {
             }.forEach { if (it.await()) failed = true }
         }
         vm.edtRefreshFailed = failed
+        vm.edtUpdatedAt = withContext(Dispatchers.IO) { client.fetchedAt(dept, start) }
         busy = false
         pulled = false
     }
@@ -123,8 +134,16 @@ fun ExamsTab(vm: MainViewModel) {
         PullBox(pulled, onRefresh = { pulled = true; vm.refreshEdt() }) {
             ExamList(
                 exams, targetTitle(Target.Group(key), idx, tutors, emptyList()), weeks, busy, now.toLocalDate(), tutors,
-                coefs = { examCoefs(it, releves) },
+                coefs = { examCoefs(it.moduleAbbrev, it.moduleName, releves, vm.examLinks["$dept|${it.moduleAbbrev}"]) },
+                onPick = { picking = it },
                 onOpen = { open = it }, onMore = { weeks += EXAM_WEEKS },
+            )
+        }
+        picking?.let { c ->
+            ModulePicker(
+                c.moduleName.ifEmpty { c.moduleAbbrev }, releves.firstOrNull()?.let { modulesWithCoef(it) } ?: emptyList(),
+                current = vm.examLinks["$dept|${c.moduleAbbrev}"],
+                onPick = { vm.linkExam("$dept|${c.moduleAbbrev}", it); picking = null }, onClose = { picking = null },
             )
         }
         open?.let { c ->
@@ -140,7 +159,7 @@ fun ExamsTab(vm: MainViewModel) {
 @Composable
 fun ExamList(
     exams: List<Course>, group: String, weeks: Int, busy: Boolean, today: LocalDate, tutors: Map<String, Tutor>,
-    coefs: (String) -> List<UeCoef>, onOpen: (Course) -> Unit, onMore: () -> Unit,
+    coefs: (Course) -> CoefMatch?, onPick: (Course) -> Unit, onOpen: (Course) -> Unit, onMore: () -> Unit,
 ) {
     val muted = EdtPalette.muted(LocalEdtDark.current)
     Column(
@@ -158,7 +177,7 @@ fun ExamList(
         )
         if (exams.isEmpty() && busy) Skeletons()
         if (exams.isEmpty() && !busy) Text("Aucun examen annoncé dans l'emploi du temps pour l'instant.", fontWeight = FontWeight.Bold)
-        for (c in exams) ExamCard(c, today, tutors, coefs(c.moduleAbbrev)) { onOpen(c) }
+        for (c in exams) ExamCard(c, today, tutors, coefs(c), onPick = { onPick(c) }) { onOpen(c) }
         if (exams.isNotEmpty()) {
             Text("Le coef est celui de la ressource entière : l'examen n'en est souvent qu'une partie.", color = muted, fontSize = 13.sp)
         }
@@ -167,7 +186,37 @@ fun ExamList(
 }
 
 @Composable
-private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, coefs: List<UeCoef>, onOpen: () -> Unit) {
+private fun PickLink(text: String, color: Color, onClick: () -> Unit) {
+    Text(
+        text, color = color, fontWeight = FontWeight.Bold, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
+        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
+    )
+}
+
+@Composable
+private fun ModulePicker(name: String, modules: List<Module>, current: String?, onPick: (String?) -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(name) },
+        text = {
+            if (modules.isEmpty()) Text("Aucune matière avec des coefs dans ton relevé ScoDoc pour l'instant.")
+            else Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("À quelle matière de ton relevé correspond cet examen ? Ton choix est retenu.", fontSize = 14.sp)
+                for (m in modules) {
+                    Text(
+                        "${m.code}  ${m.titre}", fontSize = 15.sp, fontWeight = if (m.code == current) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(m.code) }.padding(vertical = 11.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Annuler") } },
+        dismissButton = { if (current != null) TextButton(onClick = { onPick(null) }) { Text("Oublier ce choix") } },
+    )
+}
+
+@Composable
+private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, match: CoefMatch?, onPick: () -> Unit, onOpen: () -> Unit) {
     val col = EdtPalette.exam(LocalEdtDark.current)
     val fg = Color(col.fg)
     val accent = Color(col.accent)
@@ -182,11 +231,21 @@ private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, co
             Text("${c.moduleAbbrev} · ${c.moduleName.ifEmpty { c.moduleAbbrev }}", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("${formatTime(c.start)}–${formatTime(c.end)} (${formatGap(c.end - c.start)}) · ${examLabel(c.type)} · ${c.room ?: "salle non précisée"}", color = soft, fontSize = 14.sp)
             if (c.tutors.isNotEmpty()) Text(c.tutors.joinToString(", ") { tutorName(tutors[it], it) }, color = soft, fontSize = 14.sp)
-            Text(
-                if (coefs.isEmpty()) "Coef de la ressource introuvable"
-                else "Coef ressource : " + coefs.joinToString(" · ") { "${it.ue} ×${fmt(it.coef)}" },
-                color = if (coefs.isEmpty()) soft else accent, fontWeight = if (coefs.isEmpty()) FontWeight.Normal else FontWeight.SemiBold, fontSize = 14.sp,
-            )
+            Spacer(Modifier.height(6.dp))
+            if (match != null) {
+                Text(if (match.chosen) "Coefs de ${match.code}" else "Coefs de la ressource", color = soft, fontSize = 13.sp)
+                for (u in match.coefs) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(u.ue, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.width(58.dp))
+                        Text(u.title, color = soft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(fmt(u.coef), color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                if (match.chosen) PickLink("Changer de matière", accent, onPick)
+            } else {
+                Text("Coefs introuvables : flop et ScoDoc ne donnent pas le même nom.", color = soft, fontSize = 13.sp)
+                PickLink("Choisir la matière", accent, onPick)
+            }
         }
     }
 }

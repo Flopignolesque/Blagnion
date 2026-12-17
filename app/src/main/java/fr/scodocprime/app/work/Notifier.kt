@@ -26,6 +26,7 @@ object Notifier {
     private const val ID_SUMMARY = 2
     private const val CHANNEL_MAIL = "mails"
     private const val ID_MAIL_SUMMARY = 3
+    private const val ID_MAIL_TROUBLE = 4
     private const val CHANNEL_DL = "downloads"
     const val EXTRA_OPEN_NEWS = "open_news"
     const val EXTRA_OPEN_MAIL = "open_mail"
@@ -74,31 +75,41 @@ object Notifier {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    fun mailNotification(ctx: Context, title: String, text: String?): NotificationCompat.Builder {
+        fun base(t: String) = NotificationCompat.Builder(ctx, CHANNEL_MAIL)
+            .setSmallIcon(R.drawable.ic_stat_note)
+            .setContentTitle(t)
+            .setAutoCancel(true)
+            .setContentIntent(openMail(ctx))
+        return base(title)
+            .setContentText(text)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(base("Nouveau mail").build())
+    }
+
     @SuppressLint("MissingPermission")
-    fun notifyMails(ctx: Context, mails: List<fr.scodocprime.app.mail.Mail>) {
+    fun notifyMails(ctx: Context, mails: List<fr.scodocprime.app.mail.Mail>, hidden: Boolean) {
         if (!canPost(ctx) || mails.isEmpty()) return
         ensureChannels(ctx)
         val nm = NotificationManagerCompat.from(ctx)
-        if (mails.size <= 3) {
-            mails.forEach { m ->
-                nm.notify("mail-${m.id}".hashCode(), NotificationCompat.Builder(ctx, CHANNEL_MAIL)
-                    .setSmallIcon(R.drawable.ic_stat_note)
-                    .setContentTitle("✉️ ${m.from}")
-                    .setContentText(m.subject)
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(m.subject + if (m.preview.isNotEmpty()) "\n" + m.preview else ""))
-                    .setAutoCancel(true)
-                    .setContentIntent(openMail(ctx))
-                    .build())
-            }
-        } else {
-            nm.notify(ID_MAIL_SUMMARY, NotificationCompat.Builder(ctx, CHANNEL_MAIL)
-                .setSmallIcon(R.drawable.ic_stat_note)
-                .setContentTitle("✉️ ${mails.size} nouveaux mails")
-                .setContentText(mails.take(4).joinToString(", ") { it.from })
-                .setAutoCancel(true)
-                .setContentIntent(openMail(ctx))
-                .build())
+        when {
+            hidden -> nm.notify(ID_MAIL_SUMMARY, mailNotification(ctx, if (mails.size == 1) "Nouveau mail" else "${mails.size} nouveaux mails", null).build())
+            mails.size <= 3 -> mails.forEach { nm.notify("mail-${it.id}".hashCode(), mailNotification(ctx, it.from, it.subject).build()) }
+            else -> nm.notify(ID_MAIL_SUMMARY, mailNotification(ctx, "${mails.size} nouveaux mails", mails.map { it.from }.distinct().take(4).joinToString(", ")).build())
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun notifyMailTrouble(ctx: Context) {
+        if (!canPost(ctx)) return
+        ensureChannels(ctx)
+        NotificationManagerCompat.from(ctx).notify(ID_MAIL_TROUBLE, NotificationCompat.Builder(ctx, CHANNEL_INFO)
+            .setSmallIcon(R.drawable.ic_stat_note)
+            .setContentTitle("Notifs de mails interrompues")
+            .setContentText("La messagerie refuse la connexion. Désactive puis réactive l'option dans les paramètres.")
+            .setAutoCancel(true)
+            .setContentIntent(openApp(ctx, false))
+            .build())
     }
 
     @SuppressLint("MissingPermission")
