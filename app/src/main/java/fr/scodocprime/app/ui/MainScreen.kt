@@ -75,6 +75,7 @@ fun MainScreen(vm: MainViewModel) {
         contentKey = { it.lastOrNull() },
         label = "pages",
     ) { stack ->
+    androidx.compose.runtime.CompositionLocalProvider(LocalSpectrumOrder provides remember { SpectrumOrder() }) {
     when (val r = stack.lastOrNull()) {
         is Route.ModuleDetail -> ModuleDetailScreen(vm, r.code)
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
@@ -86,6 +87,7 @@ fun MainScreen(vm: MainViewModel) {
         is Route.Menu -> fr.scodocprime.app.ui.edt.MenuScreen(vm, r.date)
         Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
         null -> Tabs(vm, sites)
+    }
     }
     }
 
@@ -217,7 +219,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 ThemedRefreshIndicator(vm.loading, prState.distanceFraction, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
             },
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalRainbowStart provides if (tab == Tab.Home) 0.36f else 0.10f) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSpectrumOrder provides remember { SpectrumOrder(if (tab == Tab.Home) 1 else 0) }) {
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

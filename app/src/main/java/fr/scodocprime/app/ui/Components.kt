@@ -90,14 +90,19 @@ fun AppCard(
     modifier: Modifier = Modifier,
     colors: androidx.compose.material3.CardColors = CardDefaults.cardColors(),
     border: androidx.compose.foundation.BorderStroke? = null,
+    spectrum: Int? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val spec = LocalAppTheme.current
     if (spec.card == CardKind.Glass && MaterialTheme.colorScheme.run { colors.containerColor == surfaceContainerHighest || colors.containerColor == secondaryContainer }) {
-        Card(
-            modifier = modifier.then(legendCardModifier(spec.id)),
-            colors = colors.copy(containerColor = androidx.compose.ui.graphics.Color.Transparent), border = border, content = content,
-        )
+        val order = LocalSpectrumOrder.current
+        val index = spectrum ?: androidx.compose.runtime.saveable.rememberSaveable { order.next++ }
+        androidx.compose.runtime.CompositionLocalProvider(LocalCardColor provides cardColor(index)) {
+            Card(
+                modifier = modifier.then(legendCardModifier(spec.id)),
+                colors = colors.copy(containerColor = androidx.compose.ui.graphics.Color.Transparent), border = border, content = content,
+            )
+        }
         return
     }
     val fx = if (spec.legendary && spec.card != CardKind.Glass) legendCardModifier(spec.id) else Modifier

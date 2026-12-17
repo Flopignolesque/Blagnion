@@ -368,7 +368,7 @@ fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: I
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                             ) {
-                                AppCard(Modifier.size(64.dp)) {
+                                AppCard(Modifier.size(64.dp), spectrum = item.ordinal) {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { NavIcon(item, unread, Modifier.size(28.dp)) }
                                 }
                                 Text(
