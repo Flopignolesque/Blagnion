@@ -301,13 +301,14 @@ private fun NavIcon(item: NavItem, unread: Int, modifier: Modifier = Modifier) {
 fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, editing: Boolean, unread: Int, onOpen: (NavItem) -> Unit, onMore: () -> Unit) {
     val shown = state.preview ?: layout
     NavigationBar(Modifier.onGloballyPositioned { state.bar = it }, containerColor = navBarColor()) {
-        shown.bar.forEach { item ->
+        shown.bar.forEachIndexed { i, item ->
             key(item) {
                 NavigationBarItem(
                     selected = !editing && item.tab == tab,
                     onClick = { if (!editing) onOpen(item) },
                     icon = { Box(wiggle(editing, item.ordinal)) { NavIcon(item, unread) } },
                     label = { Text(item.barLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = navItemColors(i, shown.bar.size + 1),
                     modifier = Modifier
                         .testTag("bar-${item.id}")
                         .onGloballyPositioned { state.items[item] = it }
@@ -320,6 +321,7 @@ fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, editing: Boolea
             onClick = onMore,
             icon = { Icon(Icons.Default.Menu, null) },
             label = { Text("Plus", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            colors = navItemColors(shown.bar.size, shown.bar.size + 1),
         )
     }
 }
@@ -366,8 +368,10 @@ fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: I
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
                             ) {
-                                AppCard(Modifier.size(64.dp), spectrum = item.ordinal) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { NavIcon(item, unread, Modifier.size(28.dp)) }
+                                androidx.compose.runtime.CompositionLocalProvider(LocalAppTile provides true) {
+                                    AppCard(Modifier.size(64.dp), spectrum = item.ordinal) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { NavIcon(item, unread, Modifier.size(28.dp)) }
+                                    }
                                 }
                                 Text(
                                     item.label, style = MaterialTheme.typography.labelMedium, lineHeight = 14.sp, textAlign = TextAlign.Center,
