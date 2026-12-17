@@ -96,13 +96,15 @@ class EdtScreenTest {
         waitFor("Impossible de joindre flopEDT")
     }
 
-    @Test fun courseSheetTakesAboutAThird() {
+    @Test fun courseSheetLeavesTheTimetableVisibleAndOpensTheGroupList() {
         start(Tab.Edt)
-        waitFor("E104")
-        rule.onAllNodesWithText("E104", substring = true).onFirst().performClick()
+        waitFor("Mis à jour")
+        rule.onNodeWithText("Mar").performClick()
+        waitFor("Saadia Albane")
+        rule.onNodeWithText("Saadia Albane").performClick()
         waitFor("Prochains cours")
-        val top = rule.onNodeWithText("Prochains cours").fetchSemanticsNode().boundsInRoot
-        assertTrue(top.height > 0)
+        val top = rule.onNodeWithText("TP · R101").fetchSemanticsNode().let { it.positionOnScreen.y }
+        assertTrue(top > 1600 * 0.55f, "haut de la fiche à $top")
         rule.onNodeWithText("Prochains cours").performClick()
         waitFor("Ton groupe")
         rule.onNodeWithText("Voir").assertExists()

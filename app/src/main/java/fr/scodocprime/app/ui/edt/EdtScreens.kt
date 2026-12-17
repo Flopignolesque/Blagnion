@@ -8,7 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.IconButton
@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -148,7 +150,7 @@ fun EdtScaffold(vm: MainViewModel, title: String, failed: Boolean = false, conte
 @Composable
 fun RefreshFailed() {
     Text(
-        "Échec du refresh", color = MaterialTheme.colorScheme.error, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold,
+        "Échec du refresh", color = if (LocalContentColor.current.luminance() > 0.5f) Color(0xFFFF4D45) else Color(0xFFC62020), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold,
         textAlign = TextAlign.End, maxLines = 2, modifier = Modifier.widthIn(max = 62.dp).padding(end = 4.dp),
     )
 }
