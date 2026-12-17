@@ -63,6 +63,9 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             locked = lockActive()
             intro = true
+        } else {
+            locked = lockActive() && savedInstanceState.getBoolean(KEY_LOCKED, true)
+            stoppedAt = savedInstanceState.getLong(KEY_STOPPED_AT, 0L)
         }
         applySecure(prefs.lockEnabled)
         handleIntent(intent)
@@ -152,6 +155,12 @@ class MainActivity : FragmentActivity() {
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_LOCKED, locked)
+        outState.putLong(KEY_STOPPED_AT, stoppedAt)
+    }
+
     override fun onStop() {
         super.onStop()
         if (!authInProgress && !isChangingConfigurations) stoppedAt = SystemClock.elapsedRealtime()
@@ -179,5 +188,10 @@ class MainActivity : FragmentActivity() {
             vm.openMail()
             intent.removeExtra(Notifier.EXTRA_OPEN_MAIL)
         }
+    }
+
+    private companion object {
+        const val KEY_LOCKED = "lock.locked"
+        const val KEY_STOPPED_AT = "lock.stoppedAt"
     }
 }

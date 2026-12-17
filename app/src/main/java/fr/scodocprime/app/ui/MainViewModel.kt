@@ -126,6 +126,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     init {
         if (prefs.partageBase != null && prefs.partageBase != "https://mail.univ-tlse2.fr") prefs.partageBase = null
+        val hosts = prefs.extraCasHosts
+        val kept = hosts.filter { fr.scodocprime.app.ui.site.SiteRules.isUniversity(it) }.toSet()
+        if (kept != hosts) prefs.extraCasHosts = kept
     }
 
     var mailRefreshTick by mutableStateOf(0)
@@ -486,6 +489,14 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         u = "https://$u"
         u = u.trimEnd('/').substringBefore("/services/").removeSuffix("/index.php").removeSuffix("/index.html")
         if (u == prefs.baseUrl) return
+        if (host(u)?.lowercase() != host(prefs.baseUrl)?.lowercase()) {
+            creds.clear()
+            savedUser = null
+            prefs.casHost = null
+            prefs.extraCasHosts = emptySet()
+            prefs.credsRejected = false
+            message = "Nouvelle adresse : identifiants enregistrés et sites de confiance effacés"
+        }
         prefs.baseUrl = u
         baseUrl = u
         prefs.selectedSem = null

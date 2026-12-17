@@ -1,13 +1,17 @@
 package fr.scodocprime.app.ui.site
 
 object SiteRules {
-    private val DOMAINS = listOf("univ-tlse2.fr", "partage.renater.fr")
+    private val DOMAINS = listOf("univ-tlse2.fr", "univ-toulouse.fr", "partage.renater.fr")
+
+    fun isUniversity(host: String): Boolean = DOMAINS.any { host == it || host.endsWith(".$it") }
 
     fun isInside(host: String, startHost: String, trusted: Set<String>): Boolean =
-        host == startHost || host in trusted || DOMAINS.any { host == it || host.endsWith(".$it") }
+        host == startHost || host in trusted || isUniversity(host)
 
-    fun openExternally(host: String, startHost: String, trusted: Set<String>, hasGesture: Boolean, isRedirect: Boolean, isMainFrame: Boolean): Boolean =
-        hasGesture && !isRedirect && isMainFrame && !isInside(host, startHost, trusted)
+    fun openExternally(host: String, startHost: String, trusted: Set<String>, isMainFrame: Boolean): Boolean =
+        isMainFrame && !isInside(host, startHost, trusted)
+
+    fun mayOfferFill(host: String, declined: Set<String>): Boolean = host !in declined && isUniversity(host)
 
     fun backTarget(hosts: List<String>, current: Int, trusted: Set<String>): Int? {
         for (i in current - 1 downTo 0) if (hosts[i] !in trusted) return i

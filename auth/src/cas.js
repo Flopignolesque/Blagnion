@@ -65,7 +65,7 @@ export class CasSession {
         const val = v.join("=");
         if (key === "domain" && val) {
           const d = val.replace(/^\./, "").toLowerCase();
-          if (host === d || host.endsWith("." + d)) domain = d;
+          if (d.includes(".") && (host === d || host.endsWith("." + d))) domain = d;
         } else if (key === "max-age" && Number(val) <= 0) expired = true;
         else if (key === "expires" && Date.parse(val) < Date.now()) expired = true;
       }
@@ -122,11 +122,14 @@ export class CasSession {
         const loc = resp.headers.get("location");
         await resp.body?.cancel();
         if (!loc) return { code, body: "", url: p.href };
-        url = new URL(loc, p.href).href;
+        const next = new URL(loc, p.href);
         if (code !== 307 && code !== 308) {
           method = "GET";
           body = null;
+        } else if (body != null && next.hostname !== p.hostname) {
+          throw new AuthError("blocked");
         }
+        url = next.href;
         continue;
       }
       const text = await readLimited(resp);

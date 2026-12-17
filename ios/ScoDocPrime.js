@@ -97,6 +97,7 @@ async function request(url, opts = {}) {
   let method = opts.method || "GET";
   let body = opts.body || null;
   for (let i = 0; i < 20; i++) {
+    if (!isHttps(url)) throw new Error("Connexion non sécurisée refusée");
     const r = new Request(url);
     r.method = method;
     r.timeoutInterval = 25;
@@ -130,11 +131,14 @@ async function request(url, opts = {}) {
       const h = resp.headers || {};
       const loc = h["Location"] || h["location"];
       if (!loc) return { code, body: text || "", url };
-      url = resolveUrl(loc, url);
+      const next = resolveUrl(loc, url);
       if (code !== 307 && code !== 308) {
         method = "GET";
         body = null;
+      } else if (body != null && hostOf(next) !== hostOf(url)) {
+        throw new Error("Redirection refusée : formulaire renvoyé vers un autre site");
       }
+      url = next;
       continue;
     }
     writeJSON(F_JAR, jar);
@@ -202,7 +206,8 @@ async function login(page, creds, interactive) {
   const pageHost = hostOf(page.url);
   const known = Keychain.contains(KC_CAS) ? Keychain.get(KC_CAS) : null;
   const sameOrigin = isHttps(page.url) && isHttps(form.action) && hostOf(form.action) === pageHost && pageHost;
-  const trusted = pageHost === known || pageHost === hostOf(BASE) || interactive || known == null;
+  const university = ["univ-toulouse.fr", "univ-tlse2.fr", "iut-blagnac.fr"].some((d) => pageHost === d || pageHost.endsWith("." + d));
+  const trusted = pageHost === known || pageHost === hostOf(BASE) || ((interactive || known == null) && university);
   if (!isHttps(BASE) || !sameOrigin || !trusted) {
     throw new AuthError(`Page de connexion non reconnue (${pageHost}) : mot de passe non envoyé`);
   }
@@ -537,7 +542,7 @@ function pageHtml(data, err) {
   };
   const ues = data.ues
     .map(
-      (u) => `<div class="card ue" style="border-left:6px solid ${esc(u.color || "#3355CC")}">
+      (u) => `<div class="card ue" style="border-left:6px solid ${/^#[0-9a-fA-F]{3,8}$/.test(u.color || "") ? u.color : "#3355CC"}">
         <div><div class="code">${esc(u.code)}</div><div>${esc(u.titre)}</div>${u.rang ? `<div class="meta">Rang ${esc(u.rang)}</div>` : ""}</div>
         <div class="big" style="color:${cssColor(num(u.moy))}">${esc(fmt(u.moy))}</div></div>`,
     )

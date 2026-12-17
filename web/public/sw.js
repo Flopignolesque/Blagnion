@@ -1,4 +1,4 @@
-const VERSION = "sp-v8";
+const VERSION = "sp-v9";
 const SHELL = [
   "/", "/index.html", "/css/app.css", "/manifest.webmanifest", "/fonts/bricolage.woff2",
   "/js/app.js", "/js/api.js", "/js/dom.js", "/js/envelope.js", "/js/vault.js", "/js/state.js", "/js/notes.js",
@@ -43,7 +43,7 @@ self.addEventListener("push", (ev) => {
   } catch {
     d = {};
   }
-  const url = typeof d.url === "string" && /^\/[a-z0-9/#-]*$/i.test(d.url) ? d.url : "/";
+  const url = typeof d.url === "string" && /^\/(?!\/)[a-z0-9/#-]*$/i.test(d.url) ? d.url : "/";
   ev.waitUntil(
     self.registration.showNotification(String(d.title || "Blagnion").slice(0, 80), {
       body: String(d.body || "").slice(0, 180),

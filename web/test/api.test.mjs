@@ -180,7 +180,28 @@ export default async function (ctx) {
     ok(r.status === 429, "6e essai depuis la même IP bloqué, même avec le bon mot de passe");
     x = await newClient();
     r = await login(x, { user: "limite.test", pass: CANARY });
-    ok(r.status === 429, "même identifiant depuis une autre IP : bloqué aussi");
+    ok(r.status === 200, "même identifiant depuis une autre IP : le vrai propriétaire n'est pas bloqué par 5 échecs d'un autre");
+    for (let k = 0; k < 2; k++) {
+      const other = freshIp();
+      for (let i = 0; i < 5; i++) {
+        const y = await newClient();
+        y.ip = other;
+        await login(y, { user: "limite.test", pass: "encore" + k + i });
+      }
+    }
+    x = await newClient();
+    r = await login(x, { user: "limite.test", pass: CANARY });
+    ok(r.status === 429, "15 échecs sur un identifiant, toutes IP confondues : bloqué partout");
+    const v6 = "2001:db8:42:7::";
+    for (let i = 1; i <= 5; i++) {
+      const y = await newClient();
+      y.ip = v6 + i.toString(16);
+      await login(y, { user: "v6.test" + i, pass: "faux" });
+    }
+    x = await newClient();
+    x.ip = v6 + "beef";
+    r = await login(x, { user: "v6.autre", pass: CANARY });
+    ok(r.status === 429, "IPv6 : 5 échecs depuis des adresses du même /64 bloquent tout le /64");
     useUser("autre.compte");
     x = await newClient();
     r = await login(x, { user: "autre.compte", pass: CANARY });

@@ -1,0 +1,2 @@
+ALTER TABLE notify ADD COLUMN uh TEXT;
+CREATE INDEX IF NOT EXISTS notify_uh ON notify(uh);

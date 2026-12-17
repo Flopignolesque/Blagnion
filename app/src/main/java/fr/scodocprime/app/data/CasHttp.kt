@@ -55,6 +55,7 @@ class CasHttp(context: Context, private val creds: Credentials?) {
         var url = startUrl
         var body = postBody
         repeat(20) {
+            if (!https(url)) throw IOException("Connexion non sécurisée refusée")
             val c = URL(url).openConnection() as HttpURLConnection
             try {
                 c.instanceFollowRedirects = false
@@ -82,8 +83,10 @@ class CasHttp(context: Context, private val creds: Credentials?) {
                 }
                 if (code in 300..399) {
                     val loc = c.getHeaderField("Location") ?: return Resp(code, ByteArray(0), url)
-                    url = URL(URL(url), loc).toString()
+                    val next = URL(URL(url), loc).toString()
                     if (code != 307 && code != 308) body = null
+                    else if (body != null && host(next) != host(url)) throw IOException("Redirection refusée : formulaire renvoyé vers un autre site")
+                    url = next
                     return@repeat
                 }
                 val stream = if (code >= 400) c.errorStream else c.inputStream

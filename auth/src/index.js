@@ -2,6 +2,7 @@ import { AuthError, CasSession, getData } from "./cas.js";
 import { CryptoError, hmacHex, openEnvelope, publicKey, seal, unseal } from "./crypto.js";
 import { current, releve, semestres } from "./releve.js";
 import { NotifyError, noteHashes, rewrap, unwrapCreds, wrapCreds } from "./notify.js";
+import { ipBucket } from "../../web/src/ip.js";
 
 const MIN = 60 * 1000;
 const SEAL_TTL = 30 * 24 * 60 * MIN;
@@ -10,11 +11,15 @@ const MAX_BODY = 16 * 1024;
 const LIMITS = {
   ipTry: { max: 30, win: 10 * MIN },
   userTry: { max: 10, win: 10 * MIN },
+  userTryAll: { max: 30, win: 10 * MIN },
   sessTry: { max: 30, win: 60 * MIN },
   ipFail: { max: 5, win: 10 * MIN },
   userFail: { max: 5, win: 10 * MIN },
+  userFailAll: { max: 15, win: 10 * MIN },
 };
 const ALERT_FAILS = 20;
+const BLOCK_FAILS = 50;
+const NOTIFY_PER_ACCOUNT = 3;
 
 class HttpError extends Error {
   constructor(status, msg, extra) {
@@ -28,6 +33,7 @@ const MSG = {
   invalid: "Requête invalide",
   expired: "Requête expirée, réessaie",
   rate: "Trop de tentatives, réessaie dans quelques minutes",
+  busy: "Trop d'échecs de connexion sur le service, réessaie dans quelques minutes",
   badcreds: "Identifiant ou mot de passe incorrect",
   upstream: "Connexion à ScoDoc impossible pour le moment",
   relogin: "Reconnecte-toi",
@@ -70,9 +76,15 @@ async function purge(env, now) {
   ]);
 }
 
+async function globalFails(env, now) {
+  const row = await env.AUTH_DB.prepare("SELECT fails FROM alerts WHERE bucket = ?").bind(Math.floor(now / (10 * MIN))).first();
+  return row ? row.fails : 0;
+}
+
 async function recordFailure(env, keys, now) {
   await bump(env, keys.ipFail, LIMITS.ipFail, now);
   if (keys.userFail) await bump(env, keys.userFail, LIMITS.userFail, now);
+  if (keys.userFailAll) await bump(env, keys.userFailAll, LIMITS.userFailAll, now);
   const b = Math.floor(now / (10 * MIN));
   await env.AUTH_DB.prepare(
     "INSERT INTO alerts(bucket, fails) VALUES(?, 1) ON CONFLICT(bucket) DO UPDATE SET fails = fails + 1",
@@ -135,7 +147,7 @@ function sessionInfo(req) {
   const pub = req.headers.get("x-sp-pub") || "";
   const ip = req.headers.get("x-sp-ip") || "";
   if (!/^[A-Za-z0-9_-]{22,64}$/.test(pub)) throw new HttpError(400, MSG.invalid);
-  return { pub, ip };
+  return { pub, ip: ipBucket(ip) };
 }
 
 async function loginOrRefresh(req, env, now, purpose) {
@@ -146,6 +158,7 @@ async function loginOrRefresh(req, env, now, purpose) {
   if ((await peek(env, ipKey + ":f", LIMITS.ipFail, now)) >= LIMITS.ipFail.max) throw new HttpError(429, MSG.rate);
   if ((await bump(env, ipKey, LIMITS.ipTry, now)) > LIMITS.ipTry.max) throw new HttpError(429, MSG.rate);
   if ((await bump(env, "s:" + pub, LIMITS.sessTry, now)) > LIMITS.sessTry.max) throw new HttpError(429, MSG.rate);
+  if (purpose === "login" && (await globalFails(env, now)) >= BLOCK_FAILS) throw new HttpError(429, MSG.busy);
 
   let payload;
   try {
@@ -173,8 +186,11 @@ async function loginOrRefresh(req, env, now, purpose) {
     payload.sealed = null;
 
     const userKey = "u:" + (await hmacHex(env, "user", creds.user.toLowerCase()));
-    if ((await peek(env, userKey + ":f", LIMITS.userFail, now)) >= LIMITS.userFail.max) throw new HttpError(429, MSG.rate);
-    if ((await bump(env, userKey, LIMITS.userTry, now)) > LIMITS.userTry.max) throw new HttpError(429, MSG.rate);
+    const userIpFail = userKey + ":f:" + ipKey;
+    if ((await peek(env, userIpFail, LIMITS.userFail, now)) >= LIMITS.userFail.max) throw new HttpError(429, MSG.rate);
+    if ((await peek(env, userKey + ":fa", LIMITS.userFailAll, now)) >= LIMITS.userFailAll.max) throw new HttpError(429, MSG.rate);
+    if ((await bump(env, userKey + ":" + ipKey, LIMITS.userTry, now)) > LIMITS.userTry.max) throw new HttpError(429, MSG.rate);
+    if ((await bump(env, userKey, LIMITS.userTryAll, now)) > LIMITS.userTryAll.max) throw new HttpError(429, MSG.rate);
 
     const wantSeal = purpose === "refresh" || payload.remember === true;
     const sealed = wantSeal ? await seal(env, creds, pub, now + SEAL_TTL) : null;
@@ -188,7 +204,7 @@ async function loginOrRefresh(req, env, now, purpose) {
       data = await fetchReleve(env, creds, semId, distIds);
     } catch (e) {
       if (e instanceof AuthError && e.code === "badcreds") {
-        await recordFailure(env, { ipFail: ipKey + ":f", userFail: userKey + ":f" }, now);
+        await recordFailure(env, { ipFail: ipKey + ":f", userFail: userIpFail, userFailAll: userKey + ":fa" }, now);
         throw new HttpError(401, MSG.badcreds, { relogin: purpose === "refresh" });
       }
       throw new HttpError(502, MSG.upstream);
@@ -235,10 +251,14 @@ async function notifyEnable(req, env, now) {
       throw new HttpError(502, MSG.upstream);
     }
     const seen = (await noteHashes(env, pub, data)).map((x) => x.h);
+    const uh = await hmacHex(env, "notify-user", creds.user.toLowerCase());
     await env.AUTH_DB.prepare(
-      "INSERT INTO notify(pub, kv, wdek, creds, seen, created, last_ok) VALUES(?, ?, ?, ?, ?, ?, ?) " +
-        "ON CONFLICT(pub) DO UPDATE SET kv = excluded.kv, wdek = excluded.wdek, creds = excluded.creds, seen = excluded.seen, last_ok = excluded.last_ok",
-    ).bind(pub, stored.kv, stored.wdek, stored.creds, JSON.stringify(seen), now, now).run();
+      "INSERT INTO notify(pub, kv, wdek, creds, seen, created, last_ok, uh) VALUES(?, ?, ?, ?, ?, ?, ?, ?) " +
+        "ON CONFLICT(pub) DO UPDATE SET kv = excluded.kv, wdek = excluded.wdek, creds = excluded.creds, seen = excluded.seen, last_ok = excluded.last_ok, uh = excluded.uh",
+    ).bind(pub, stored.kv, stored.wdek, stored.creds, JSON.stringify(seen), now, now, uh).run();
+    await env.AUTH_DB.prepare(
+      "DELETE FROM notify WHERE uh = ? AND pub NOT IN (SELECT pub FROM notify WHERE uh = ? ORDER BY last_ok DESC LIMIT ?)",
+    ).bind(uh, uh, NOTIFY_PER_ACCOUNT).run();
     return { ok: true, enabled: true };
   } catch (e) {
     if (e instanceof NotifyError) throw new HttpError(500, MSG.server);
