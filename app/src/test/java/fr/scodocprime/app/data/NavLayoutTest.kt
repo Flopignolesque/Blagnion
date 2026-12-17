@@ -2,6 +2,7 @@ package fr.scodocprime.app.data
 
 import fr.scodocprime.app.data.NavItem.Absences
 import fr.scodocprime.app.data.NavItem.Edt
+import fr.scodocprime.app.data.NavItem.Exams
 import fr.scodocprime.app.data.NavItem.Home
 import fr.scodocprime.app.data.NavItem.Iris
 import fr.scodocprime.app.data.NavItem.Mail
@@ -24,7 +25,7 @@ class NavLayoutTest {
     @Test fun fullBarSwapsWithTheCoveredIcon() {
         val l = d.move(Iris, NavSlot.Bar(1))
         assertEquals(listOf(Home, Iris, Edt, Mail), l.bar)
-        assertEquals(listOf(Absences, Notes, News, Settings), l.grid)
+        assertEquals(listOf(Absences, Notes, News, Settings, Exams), l.grid)
     }
 
     @Test fun homeStaysInTheBar() {
@@ -35,13 +36,13 @@ class NavLayoutTest {
     @Test fun removedIconLandsWhereItIsDropped() {
         val l = d.move(Mail, NavSlot.Grid(1))
         assertEquals(listOf(Home, Notes, Edt), l.bar)
-        assertEquals(listOf(Absences, Mail, Iris, News, Settings), l.grid)
+        assertEquals(listOf(Absences, Mail, Iris, News, Settings, Exams), l.grid)
         assertEquals(Mail, d.move(Mail, NavSlot.Grid(99)).grid.last())
         assertEquals(listOf(Home, Absences, Notes, Edt), l.move(Absences, NavSlot.Bar(1)).bar)
     }
 
     @Test fun reordersInsideTheGrid() {
-        assertEquals(listOf(Iris, News, Absences, Settings), d.move(Absences, NavSlot.Grid(2)).grid)
+        assertEquals(listOf(Iris, News, Absences, Settings, Exams), d.move(Absences, NavSlot.Grid(2)).grid)
     }
 
     @Test fun everyMoveKeepsEveryIconOnce() {
@@ -64,6 +65,7 @@ class NavLayoutTest {
         assertEquals(l, NavLayout.parse(l.serialize()))
         assertEquals(d, NavLayout.parse(null))
         assertEquals(d, NavLayout.parse("n'importe quoi"))
+        assertEquals(Exams, NavLayout.parse("home,notes,edt,mail|iris,absences,news,settings").grid.last())
         val fixed = NavLayout.parse("notes,notes,inconnu,edt,mail,iris,home|")
         assertEquals(listOf(Home, Notes, Edt, Mail), fixed.bar)
         assertEquals(NavItem.entries.toSet(), (fixed.bar + fixed.grid).toSet())

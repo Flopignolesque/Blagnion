@@ -29,13 +29,13 @@ object EdtPalette {
 fun edtColors(abbrev: String): ModuleColors = moduleColor(abbrev, LocalEdtDark.current)
 
 @Composable
-fun EdtSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun EdtSurface(modifier: Modifier = Modifier, fill: Boolean = true, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val bg = cs.surfaceContainerLow.copy(alpha = 1f)
     val dark = bg.luminance() < 0.5f
     MaterialTheme(colorScheme = cs.copy(background = bg), typography = Typography(), shapes = MaterialTheme.shapes) {
         CompositionLocalProvider(LocalEdtDark provides dark, LocalContentColor provides cs.onSurface) {
-            Box(modifier.fillMaxSize().background(bg)) {
+            Box((if (fill) modifier.fillMaxSize() else modifier).background(bg)) {
                 content()
                 EdtTouchFx(LocalAppTheme.current.id, Modifier.matchParentSize())
             }

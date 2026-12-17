@@ -65,13 +65,42 @@ class FlopClientTest {
     }
 
     @Test
-    fun httpErrorDoesNotUseCopy() = runTest {
-        client.groupIndex("RT")
+    fun brokenServerServesTheSavedCopy() = runTest {
+        val savedAt = now
+        val first = client.courses("RT", w48)
         client.clearMemory()
+        now += 3_600_000
         fake.fail = FlopError(FlopError.Kind.Http, 500)
-        val e = assertFailsWith<FlopError> { client.groupIndex("RT") }
-        assertEquals(FlopError.Kind.Http, e.kind)
-        assertEquals(500, e.status)
+        assertEquals(first, client.courses("RT", w48))
+        assertEquals(savedAt, client.offlineSince(client.scheduledCoursesPath("RT", w48)))
+        val garbage = FlopClient({ "<html>maintenance</html>" }, dir) { now }
+        assertEquals(first, garbage.courses("RT", w48))
+        assertEquals(savedAt, garbage.offlineSince(garbage.scheduledCoursesPath("RT", w48)))
+    }
+
+    @Test
+    fun savedCopyIsReadableWithoutNetworkAfterRestart() = runTest {
+        val first = client.courses("RT", w48)
+        val index = client.groupIndex("RT")
+        val restarted = FlopClient({ throw AssertionError("réseau appelé") }, dir) { now }
+        assertEquals(Stored(now, first), restarted.storedCourses("RT", w48))
+        assertEquals(index.nodes.keys, restarted.storedGroupIndex("RT")!!.nodes.keys)
+        assertNull(restarted.storedCourses("RT", IsoWeek(2026, 49)))
+        assertEquals(now, restarted.fetchedAt("RT", w48))
+    }
+
+    @Test
+    fun successAfterAFailureClearsTheOfflineMark() = runTest {
+        client.courses("RT", w48)
+        client.clearMemory()
+        fake.fail = FlopError(FlopError.Kind.Network)
+        client.courses("RT", w48)
+        fake.fail = null
+        now += 60_000
+        client.clearMemory()
+        client.courses("RT", w48)
+        assertNull(client.offlineSince(client.scheduledCoursesPath("RT", w48)))
+        assertEquals(now, client.fetchedAt("RT", w48))
     }
 
     @Test

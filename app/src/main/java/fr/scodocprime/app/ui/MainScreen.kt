@@ -62,6 +62,7 @@ fun MainScreen(vm: MainViewModel) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sites.destroyAll() } }
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled)
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.prefetchEdt() }
 
     val trans = LocalAppTheme.current.transition
     androidx.compose.animation.AnimatedContent(
@@ -131,6 +132,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                             Tab.Edt -> v.edtTab
                             Tab.Mail -> "Mails"
                             Tab.Iris -> "Iris"
+                            Tab.Exams -> "Prochains examens"
                             Tab.More -> if (vm.navEditing) "Personnaliser" else "Plus"
                         },
                         fontWeight = FontWeight.Bold, maxLines = 1,
@@ -141,6 +143,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     if (vm.tab == Tab.News && vm.unreadCount > 0) {
                         IconButton(onClick = { vm.markAllRead() }) { Icon(Icons.Default.Done, "Tout marquer comme lu") }
                     }
+                    if (vm.edtRefreshFailed && (vm.tab == Tab.Edt || vm.tab == Tab.Exams)) fr.scodocprime.app.ui.edt.RefreshFailed()
                     if (vm.tab != Tab.News) IconButton(onClick = { vm.tab = Tab.News }) {
                         BadgedBox(badge = {
                             val n = vm.unreadCount
@@ -149,7 +152,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     }
                     IconButton(onClick = {
                         when (vm.tab) {
-                            Tab.Edt -> vm.edtRefreshTick++
+                            Tab.Edt, Tab.Exams -> vm.refreshEdt()
                             Tab.Mail -> vm.mailRefreshTick++
                             Tab.Iris -> vm.irisRefreshTick++
                             else -> vm.refresh()
@@ -171,6 +174,10 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
         ) { tab ->
         if (tab == Tab.Edt) {
             fr.scodocprime.app.ui.edt.EdtTab(vm)
+            return@AnimatedContent
+        }
+        if (tab == Tab.Exams) {
+            fr.scodocprime.app.ui.edt.ExamsTab(vm)
             return@AnimatedContent
         }
         if (tab == Tab.More) {
@@ -209,7 +216,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     Tab.Notes -> notesTab(vm)
                     Tab.News -> newsTab(vm)
                     Tab.Absences -> absencesTab(vm)
-                    Tab.Edt, Tab.Mail, Tab.Iris, Tab.More -> {}
+                    Tab.Edt, Tab.Mail, Tab.Iris, Tab.Exams, Tab.More -> {}
                 }
             }
         }
