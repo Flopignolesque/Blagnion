@@ -47,6 +47,8 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             prefs.lastCheck = System.currentTimeMillis()
             flushPending(ctx, prefs)
             Result.success()
+        } catch (e: fr.scodocprime.app.data.ServerDownException) {
+            Result.retry()
         } catch (e: AuthRequiredException) {
             if (!prefs.authExpiredNotified) {
                 Notifier.notifyAuth(ctx, e is BadCredentialsException)

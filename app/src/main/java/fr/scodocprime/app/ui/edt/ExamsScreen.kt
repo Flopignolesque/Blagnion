@@ -237,8 +237,7 @@ private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, ma
                 for (u in match.coefs) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(u.ue, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.width(58.dp))
-                        Text(u.title, color = soft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(fmt(u.coef), color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.padding(start = 8.dp))
+                        Text(fmt(u.coef), color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
                 }
                 if (match.chosen) PickLink("Changer de matière", accent, onPick)

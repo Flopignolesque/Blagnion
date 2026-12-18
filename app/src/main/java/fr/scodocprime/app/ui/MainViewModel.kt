@@ -13,6 +13,7 @@ import fr.scodocprime.app.BuildConfig
 import fr.scodocprime.app.data.AppUpdate
 import fr.scodocprime.app.data.AuthRequiredException
 import fr.scodocprime.app.data.BadCredentialsException
+import fr.scodocprime.app.data.ServerDownException
 import fr.scodocprime.app.data.CredentialStore
 import fr.scodocprime.app.data.Credentials
 import fr.scodocprime.app.data.DEFAULT_URL
@@ -331,6 +332,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 prefs.lastCheck = System.currentTimeMillis()
                 prefs.authExpiredNotified = false
                 screen = Screen.Main
+            } catch (e: ServerDownException) {
+                error = "${e.message}. ScoDoc semble en panne, affichage des dernières données."
             } catch (e: BadCredentialsException) {
                 loginMessage = "Le mot de passe enregistré a été refusé. Reconnecte-toi puis mets-le à jour."
                 screen = Screen.Login
@@ -465,6 +468,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (c != null && creds.load() != c) askSaveCreds = c
                 captured = null
                 refresh()
+            } catch (e: ServerDownException) {
+                if (manual) loginMessage = serverDown(e)
             } catch (e: AuthRequiredException) {
                 if (manual) loginMessage = "Pas encore connecté : termine la connexion dans la page."
             } catch (e: Exception) {
@@ -494,6 +499,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 prefs.authExpiredNotified = false
                 if (creds.load() != c) askSaveCreds = c
                 refresh()
+            } catch (e: ServerDownException) {
+                loginError = serverDown(e)
             } catch (e: BadCredentialsException) {
                 loginError = "Identifiant ou mot de passe incorrect."
             } catch (e: AuthRequiredException) {
@@ -505,6 +512,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    private fun serverDown(e: ServerDownException) =
+        "${e.message}. ScoDoc semble en panne, ton identifiant n'est pas en cause. Réessaie plus tard."
 
     fun loginWithSaved() {
         val c = creds.load()
