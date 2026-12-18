@@ -249,7 +249,7 @@ fun SettingsScreen(vm: MainViewModel) {
                                 if (vm.lockEnabled) "Impossible tant que l'appli est verrouillée" else "Sinon, « Nouvelle note » s'affiche jusqu'au déverrouillage",
                                 vm.notesOnLockScreen && !vm.lockEnabled,
                                 enabled = !vm.lockEnabled,
-                            ) { vm.setNotesOnLockScreen(it) }
+                            ) { vm.changeNotesOnLockScreen(it) }
                         }
                         if (vm.notifEnabled || vm.mailNotif) {
                             ChoiceRow("Vérifier toutes les", listOf(15 to "15 min", 30 to "30 min", 60 to "1 h"), vm.freq) {
@@ -330,7 +330,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         if (vm.devMode) ListItem(
                             headlineContent = { Text("Quitter le mode développeur") },
                             leadingContent = { Icon(Icons.Default.Close, null) },
-                            modifier = Modifier.clickable { vm.setDevMode(false) },
+                            modifier = Modifier.clickable { vm.changeDevMode(false) },
                             colors = transparent(),
                         )
                         ListItem(
@@ -355,7 +355,7 @@ fun SettingsScreen(vm: MainViewModel) {
                                 devTaps++
                                 if (devTaps >= 7) {
                                     devTaps = 0
-                                    vm.setDevMode(true)
+                                    vm.changeDevMode(true)
                                 }
                             },
                             colors = transparent(),

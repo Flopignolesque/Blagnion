@@ -700,14 +700,14 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var notesOnLockScreen by mutableStateOf(prefs.notesOnLockScreen)
         private set
 
-    fun setNotesOnLockScreen(v: Boolean) {
+    fun changeNotesOnLockScreen(v: Boolean) {
         prefs.notesOnLockScreen = v; notesOnLockScreen = v
     }
 
     var devMode by mutableStateOf(prefs.devMode)
         private set
 
-    fun setDevMode(v: Boolean) {
+    fun changeDevMode(v: Boolean) {
         prefs.devMode = v; devMode = v
         message = if (v) "Mode développeur activé" else "Mode développeur désactivé"
     }
