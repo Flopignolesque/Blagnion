@@ -12,6 +12,7 @@ import java.net.URLEncoder
 
 open class AuthRequiredException(msg: String = "Connexion requise") : Exception(msg)
 class BadCredentialsException : AuthRequiredException("Identifiants refusés par le CAS")
+class LoginRetryException(msg: String) : AuthRequiredException(msg)
 class ServerDownException(msg: String) : IOException(msg)
 
 object ScodocReply {

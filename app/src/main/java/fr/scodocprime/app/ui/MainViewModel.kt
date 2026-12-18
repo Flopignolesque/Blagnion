@@ -67,7 +67,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private val creds = CredentialStore(prefs)
 
     var screen by mutableStateOf(
-        if (prefs.cachedSemestres() != null || creds.has()) Screen.Main else Screen.Login
+        if (!prefs.loggedOut && (prefs.cachedSemestres() != null || creds.has())) Screen.Main else Screen.Login
     )
         private set
     private var currentTab by mutableStateOf(Tab.Home)
@@ -86,8 +86,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     var semestres by mutableStateOf<List<Semestre>>(emptyList())
         private set
-    var selected by mutableStateOf(prefs.selectedSem)
+    var selected by mutableStateOf<String?>(null)
         private set
+    private var userPickedSem = false
     var releve by mutableStateOf<Releve?>(null)
         private set
 
@@ -99,6 +100,22 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var error by mutableStateOf<String?>(null)
         private set
     var message by mutableStateOf<String?>(null)
+    var sessionProblem by mutableStateOf<String?>(null)
+        private set
+
+    val canLeaveLogin: Boolean get() = !prefs.loggedOut && (releve != null || semestres.isNotEmpty())
+
+    fun reconnect() {
+        loginMessage = sessionProblem?.let { "$it. Reconnecte-toi pour mettre tes notes à jour." }
+        screen = Screen.Login
+    }
+
+    fun leaveLogin() {
+        if (!canLeaveLogin) return
+        webLogin = false
+        loginError = null
+        screen = Screen.Main
+    }
 
     val unreadCount: Int get() = events.count { !it.read && it.semId == selected }
     val highlights: Set<String> get() = events.filter { !it.read }.map { it.key }.toSet()
@@ -216,9 +233,14 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
 
     init {
-        loadCache()
-        if (screen == Screen.Main) refresh()
-        if (prefs.notifEnabled || prefs.mailNotif) NotesWorker.schedule(app, prefs.freqMinutes)
+        runCatching { File(app.cacheDir, "export").deleteRecursively() }
+        if (prefs.loggedOut) {
+            wipe(keepUser = prefs.credPass == null && prefs.credUser != null)
+        } else {
+            loadCache()
+            if (screen == Screen.Main) refresh()
+            if (prefs.notifEnabled || prefs.mailNotif) NotesWorker.schedule(app, prefs.freqMinutes)
+        }
     }
 
     fun open(r: Route) {
@@ -307,7 +329,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
-        if (loading) return
+        if (loading || prefs.loggedOut) return
         loading = true
         error = null
         viewModelScope.launch {
@@ -315,6 +337,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 val client = ScodocClient(app, prefs.baseUrl, creds.forAutoLogin())
                 val (sems, raw) = client.semestres()
                 prefs.cacheSemestres(raw)
+                val known = semestres.map { it.id }.toSet()
+                val now = Parser.current(sems)
+                if (!userPickedSem) selected = null
+                if (known.isNotEmpty() && now != null && now.id !in known && !userPickedSem) {
+                    message = "Ton semestre « ${now.titre} » est ouvert"
+                }
                 semestres = sems
                 val semId = selected?.takeIf { s -> sems.any { it.id == s } } ?: Parser.current(sems)?.id
                 selected = semId
@@ -331,15 +359,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 events = prefs.events()
                 prefs.lastCheck = System.currentTimeMillis()
                 prefs.authExpiredNotified = false
-                screen = Screen.Main
+                loggedIn()
             } catch (e: ServerDownException) {
                 error = "${e.message}. ScoDoc semble en panne, affichage des dernières données."
             } catch (e: BadCredentialsException) {
-                loginMessage = "Le mot de passe enregistré a été refusé. Reconnecte-toi puis mets-le à jour."
-                screen = Screen.Login
+                sessionProblem = "Mot de passe enregistré refusé"
+            } catch (e: fr.scodocprime.app.data.LoginRetryException) {
+                error = "${e.message}. Affichage des dernières données."
             } catch (e: AuthRequiredException) {
-                loginMessage = "Session expirée, reconnecte-toi."
-                screen = Screen.Login
+                sessionProblem = "Session expirée"
             } catch (e: Exception) {
                 error = "${Themes.byId(activeTheme).vocab.offline} (${e.message ?: "erreur réseau"}). Affichage des dernières données."
             } finally {
@@ -350,8 +378,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun selectSemestre(id: String) {
         if (id == selected) return
+        userPickedSem = true
         selected = id
-        prefs.selectedSem = id
         stack = emptyList()
         simNotes.clear()
         releve = try {
@@ -382,9 +410,28 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         events = l
     }
 
+    private var clearJob: Job? = null
+    var historyCleared by mutableStateOf(false)
+        private set
+
     fun clearHistory() {
-        prefs.saveEvents(emptyList())
+        if (events.isEmpty()) return
+        val before = events
         events = emptyList()
+        historyCleared = true
+        clearJob?.cancel()
+        clearJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(5000)
+            if (prefs.events() == before) prefs.saveEvents(emptyList())
+            historyCleared = false
+        }
+    }
+
+    fun undoClearHistory() {
+        clearJob?.cancel()
+        clearJob = null
+        historyCleared = false
+        events = prefs.events()
     }
 
     fun openEvent(e: NoteEvent) {
@@ -461,6 +508,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 loginMessage = null
                 webLogin = false
                 if (prefs.casHost == null) pendingCasHost?.takeIf { it != host(prefs.baseUrl) }?.let { prefs.casHost = it }
+                loggedIn()
                 screen = Screen.Main
                 stack = emptyList()
                 prefs.authExpiredNotified = false
@@ -489,11 +537,14 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
         loginBusy = true
         loginError = null
+        prefs.credsRejected = false
+        prefs.casFails = 0
         viewModelScope.launch {
             try {
                 ScodocClient(app, prefs.baseUrl, c, interactive = true).semestres()
                 loginMessage = null
                 webLogin = false
+                loggedIn()
                 screen = Screen.Main
                 stack = emptyList()
                 prefs.authExpiredNotified = false
@@ -503,6 +554,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 loginError = serverDown(e)
             } catch (e: BadCredentialsException) {
                 loginError = "Identifiant ou mot de passe incorrect."
+            } catch (e: fr.scodocprime.app.data.LoginRetryException) {
+                loginError = "Connexion non aboutie. Vérifie ton identifiant et ton mot de passe, puis réessaie."
             } catch (e: AuthRequiredException) {
                 loginError = "Le CAS demande une étape en plus. Utilise « Se connecter via le site » ci-dessous."
             } catch (e: Exception) {
@@ -530,14 +583,46 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         askSaveCreds = null
     }
 
-    fun logout() {
-        toggleMailNotif(false)
-        CookieManager.getInstance().removeAllCookies(null)
-        CookieManager.getInstance().flush()
+    fun logout(keepUser: Boolean = false) {
+        prefs.loggedOut = true
+        wipe(keepUser)
+        semestres = emptyList()
+        selected = null
+        releve = null
+        simNotes.clear()
+        repartitions.clear()
+        events = emptyList()
+        examLinks = emptyMap()
+        mailNotif = false
+        savedUser = creds.user()
+        error = null
+        sessionProblem = null
         stack = emptyList()
         tab = Tab.Home
         loginMessage = null
         screen = Screen.Login
+    }
+
+    private fun wipe(keepUser: Boolean) {
+        NotesWorker.cancel(app)
+        runCatching { androidx.core.app.NotificationManagerCompat.from(app).cancelAll() }
+        runCatching {
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+        }
+        runCatching { android.webkit.WebStorage.getInstance().deleteAllData() }
+        prefs.wipePersonal(keepUser)
+        listOf("export", "docs", "WebView").forEach { runCatching { File(app.cacheDir, it).deleteRecursively() } }
+    }
+
+    private fun loggedIn() {
+        if (prefs.loggedOut) {
+            prefs.loggedOut = false
+            reschedule()
+        }
+        prefs.credsRejected = false
+        prefs.casFails = 0
+        sessionProblem = null
     }
 
     fun saveCreds(user: String, pass: String) {
@@ -612,6 +697,40 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         prefs.autoLogin = v; autoLogin = v
     }
 
+    var notesOnLockScreen by mutableStateOf(prefs.notesOnLockScreen)
+        private set
+
+    fun setNotesOnLockScreen(v: Boolean) {
+        prefs.notesOnLockScreen = v; notesOnLockScreen = v
+    }
+
+    var devMode by mutableStateOf(prefs.devMode)
+        private set
+
+    fun setDevMode(v: Boolean) {
+        prefs.devMode = v; devMode = v
+        message = if (v) "Mode développeur activé" else "Mode développeur désactivé"
+    }
+
+    var lockTries by mutableStateOf(prefs.lockTries)
+        private set
+    val canUnlockWithPassword: Boolean get() = creds.has() && lockTries < MAX_LOCK_TRIES
+
+    fun unlockWithPassword(p: String): Boolean {
+        if (!canUnlockWithPassword) return false
+        val saved = creds.load()?.pass
+        val ok = saved != null && java.security.MessageDigest.isEqual(saved.toByteArray(), p.toByteArray())
+        lockTries = if (ok) 0 else lockTries + 1
+        prefs.lockTries = lockTries
+        return ok
+    }
+
+    fun wipeFromLock() {
+        setLock(false)
+        logout(keepUser = false)
+        lockTries = 0
+    }
+
     fun setLock(v: Boolean) {
         prefs.lockEnabled = v; lockEnabled = v
     }
@@ -636,23 +755,26 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         u = "https://$u"
         u = u.trimEnd('/').substringBefore("/services/").removeSuffix("/index.php").removeSuffix("/index.html")
         if (u == prefs.baseUrl) return
-        if (host(u)?.lowercase() != host(prefs.baseUrl)?.lowercase()) {
-            creds.clear()
-            savedUser = null
-            toggleMailNotif(false)
+        val otherHost = host(u)?.lowercase() != host(prefs.baseUrl)?.lowercase()
+        if (otherHost) {
             prefs.casHost = null
             prefs.extraCasHosts = emptySet()
-            prefs.credsRejected = false
-            message = "Nouvelle adresse : identifiants enregistrés et sites de confiance effacés"
         }
         prefs.baseUrl = u
         baseUrl = u
-        prefs.selectedSem = null
-        selected = null
-        semestres = emptyList()
-        releve = null
-        simNotes.clear()
-        logout()
+        userPickedSem = false
+        if (!otherHost) {
+            selected = null
+            semestres = emptyList()
+            releve = null
+            simNotes.clear()
+            refresh()
+            return
+        }
+        logout(keepUser = false)
+        creds.clear()
+        savedUser = null
+        loginMessage = "Nouvelle adresse : identifiants et sites de confiance effacés. Connecte-toi."
     }
 
     fun checkNow() {
@@ -760,6 +882,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         File(dir, "scodoc-donnees.json").apply { writeText(o.toString(2)) }
     }
 }
+
+const val MAX_LOCK_TRIES = 5
 
 sealed interface Repart {
     data object Loading : Repart

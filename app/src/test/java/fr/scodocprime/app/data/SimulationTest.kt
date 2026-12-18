@@ -56,6 +56,14 @@ class SimulationTest {
         assertEquals(expected, actual, 1e-9)
     }
 
+    @Test fun moduleAveragesComeFromScodocPerUe() {
+        val r = releve()
+        assertEquals(listOf("UE1.1" to 16.0, "UE1.2" to 12.0), r.moyennesUe("R1.01"))
+        assertEquals(15.0, r.moyenneTri("R1.01")!!, 1e-9)
+        assertEquals(listOf("UE1.1" to 7.0, "UE1.2" to 7.0), r.moyennesUe("SAE1.01"))
+        assertNull(r.moyenneTri("R9.99"))
+    }
+
     @Test fun parsesWeightsAndType() {
         val e = releve().module("R1.01")!!.evaluations
         assertEquals(mapOf("UE1.1" to 1.0, "UE1.2" to 0.0), e[0].poids)

@@ -86,9 +86,15 @@ class CasHttp(
         val post = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
         val res = request(form.action, post, referer = page.url)
         if (CasLogin.findForm(res.body, res.url) != null) {
-            prefs.credsRejected = true
-            throw BadCredentialsException()
+            val fails = prefs.casFails + 1
+            prefs.casFails = fails
+            if (CasLogin.saysWrongPassword(res.body) || fails >= 2) {
+                prefs.credsRejected = true
+                throw BadCredentialsException()
+            }
+            throw LoginRetryException("Connexion au CAS non aboutie, nouvel essai à la prochaine mise à jour")
         }
+        prefs.casFails = 0
         if (pageHost != host(base) && allowLearnCas) prefs.casHost = pageHost
     }
 

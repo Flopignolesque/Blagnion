@@ -129,6 +129,11 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             vm.message = null
         }
     }
+    LaunchedEffect(vm.historyCleared) {
+        if (!vm.historyCleared) return@LaunchedEffect
+        val r = snackbar.showSnackbar("Historique effacé", actionLabel = "Annuler", duration = androidx.compose.material3.SnackbarDuration.Short)
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.undoClearHistory()
+    }
     val drag = remember { NavDragState() }
     NavCustomizer(
         drag, vm.navLayout, vm.navEditing,
@@ -159,7 +164,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     when (vm.tab) {
-                        Tab.Home -> Freshness(androidx.compose.runtime.remember(vm.loading, vm.error) { vm.prefs.lastCheck.takeIf { it > 0 } }, vm.error != null)
+                        Tab.Home, Tab.Notes, Tab.Absences -> Freshness(androidx.compose.runtime.remember(vm.loading, vm.error) { vm.prefs.lastCheck.takeIf { it > 0 } }, vm.error != null, vm.loading)
                         Tab.Edt, Tab.Exams -> Freshness(vm.edtUpdatedAt, vm.edtRefreshFailed)
                         else -> {}
                     }
@@ -173,7 +178,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     if (vm.tab == Tab.News && vm.unreadCount > 0) {
                         IconButton(onClick = { vm.markAllRead() }) { Icon(Icons.Default.Done, "Tout marquer comme lu") }
                     }
-                    if (vm.tab != Tab.News) IconButton(onClick = { vm.tab = Tab.News }) {
+                    if (vm.tab != Tab.News) IconButton(onClick = { vm.openNews() }) {
                         BadgedBox(badge = {
                             val n = vm.unreadCount
                             if (n > 0) Badge { Text(if (n > 99) "99+" else "$n") }
@@ -223,12 +228,12 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
         }
         val prState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
         PullToRefreshBox(
-            isRefreshing = vm.loading,
+            isRefreshing = false,
             onRefresh = { vm.refresh() },
             modifier = Modifier.fillMaxSize(),
             state = prState,
             indicator = {
-                ThemedRefreshIndicator(vm.loading, prState.distanceFraction, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
+                ThemedRefreshIndicator(false, prState.distanceFraction, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
             },
         ) {
             androidx.compose.runtime.CompositionLocalProvider(LocalSpectrumOrder provides remember { SpectrumOrder(if (tab == Tab.Home) 1 else 0) }) {
@@ -240,6 +245,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 if (tab == Tab.Home) vm.updateCard?.let { u ->
                     item(key = "update") { CardSlot(6) { UpdateCard(u, onDownload = { vm.startUpdate(u) }, onLater = { vm.snoozeUpdate() }) } }
                 }
+                vm.sessionProblem?.let { p -> item(key = "session") { SessionBanner(p) { vm.reconnect() } } }
                 vm.error?.let { msg -> item { ErrorCard(msg) } }
                 if (tab != Tab.News) semestreChips(vm)
                 when (tab) {

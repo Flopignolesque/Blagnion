@@ -3,6 +3,8 @@ package fr.scodocprime.app.ui
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.biometric.BiometricManager
+import android.os.Build
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -10,7 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 
 object Biometric {
-    private const val AUTH = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+    private val AUTH = if (Build.VERSION.SDK_INT in 26..29) BIOMETRIC_WEAK or DEVICE_CREDENTIAL else BIOMETRIC_STRONG or DEVICE_CREDENTIAL
 
     fun available(ctx: Context): Boolean =
         BiometricManager.from(ctx).canAuthenticate(AUTH) == BiometricManager.BIOMETRIC_SUCCESS

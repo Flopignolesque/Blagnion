@@ -54,6 +54,7 @@ private const val HOOK_JS = """
 })();
 """
 
+internal const val PAGE_TEXT_JS = "(function(){return ((document.body&&document.body.innerText)||'').slice(0,6000);})();"
 internal const val HAS_PASSWORD_JS = "(function(){return !!document.querySelector('input[type=password]');})();"
 
 @SuppressLint("SetJavaScriptEnabled")

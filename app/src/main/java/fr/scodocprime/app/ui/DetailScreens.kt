@@ -100,10 +100,10 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
                             Text("${m.graded} / ${m.evaluations.size} notes", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
-                        m.moyenneIndicative?.let { avg ->
+                        r.moyennesUe(code).singleOrNull()?.let { (_, avg) ->
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(fmt(avg), fontSize = 34.sp, fontWeight = FontWeight.Black, color = onCard(noteColor(avg)))
-                                Text("moy. indicative", style = MaterialTheme.typography.labelSmall,
+                                Text("moyenne", style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }

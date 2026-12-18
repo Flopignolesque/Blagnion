@@ -235,7 +235,7 @@ private fun Objectives(
                 return@Column
             }
             Text(
-                "Note minimum à avoir PARTOUT sur les $n éval${if (n > 1) "s" else ""} restante${if (n > 1) "s" else ""}",
+                if (n == 1) "Note minimale à la dernière évaluation" else "Note minimale à chaque évaluation restante ($n)",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )

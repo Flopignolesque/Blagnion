@@ -36,6 +36,18 @@ object CasLogin {
         return null
     }
 
+    private val tagRe = Regex("""<script\b.*?</script>|<style\b.*?</style>|<[^>]+>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val wrongRe = Regex(
+        """(identifiants?|mot de passe|password|credentials|username|login)[^.\n]{0,60}(incorrect|invalide|erron|refus|invalid|wrong|faux|mauvais)""" +
+            """|(mauvais|incorrect|invalide|invalid|wrong|erron)[^.\n]{0,40}(identifiant|mot de passe|password|credentials|username)""" +
+            """|authentication failed|[ée]chec de l.authentification""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun saysWrongPassword(html: String): Boolean = saysWrongPasswordText(decode(tagRe.replace(html, " ")))
+
+    fun saysWrongPasswordText(text: String): Boolean = wrongRe.containsMatchIn(text)
+
     fun findSamlForm(html: String, pageUrl: String): HiddenForm? {
         if (!html.contains("SAMLRe")) return null
         for (f in formRe.findAll(html)) {

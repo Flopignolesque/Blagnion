@@ -78,27 +78,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
-      - name: Clé de signature
+      - name: Tests et compilation, sans aucun secret
         env:
-          KS: ${{ secrets.SIGNING_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$KS" ]; then echo "::error::Secret SIGNING_KEYSTORE_B64 manquant"; exit 1; fi
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-      - name: Build
-        env:
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: blagnion
+          MAIN: ${{ github.ref_name == github.event.repository.default_branch }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease
-          mv app/build/outputs/apk/release/app-release.apk Blagnion.apk
+          if [ "$MAIN" = true ]; then
+            ./gradlew --no-daemon testDebugUnitTest assembleRelease
+            mv app/build/outputs/apk/release/app-release-unsigned.apk Blagnion-non-signe.apk
+          else
+            ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pessai
+            mv app/build/outputs/apk/release/app-release.apk Blagnion-essai.apk
+          fi
       - name: Rapports de tests
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -107,12 +105,58 @@ jobs:
           path: app/build/reports/tests/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Blagnion-apk
+          name: apk
           path: |
-            Blagnion.apk
+            Blagnion-*.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
+
+  emulateur:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: apk
+      - name: Lancement sur un téléphone virtuel, avec une clé d'essai
+        run: bash ci/essai-emulateur.sh
+
+  signature:
+    needs: emulateur
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment: publication
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: apk
+      - name: Signature avec la vraie clé
+        env:
+          KS: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ]; then echo "::error::Secret SIGNING_KEYSTORE_B64 manquant"; exit 1; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -p -f 4 Blagnion-non-signe.apk aligne.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias blagnion \
+            --ks-pass env:SIGNING_STORE_PASSWORD --key-pass env:SIGNING_STORE_PASSWORD --out Blagnion.apk aligne.apk
+          rm -f "$RUNNER_TEMP/release.jks"
+          "$BT/apksigner" verify --print-certs Blagnion.apk | head -3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Blagnion-apk
+          path: Blagnion.apk
 
   release:
-    needs: build
+    needs: signature
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     permissions:
@@ -120,17 +164,34 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          sparse-checkout: ios
+          fetch-depth: 0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: Blagnion-apk
-      - name: Release
+      - name: Numéro et note de version
+        id: v
+        run: |
+          N=$(( $(git rev-list --count --first-parent HEAD) + 70 ))
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=$("$BT/aapt2" dump badging Blagnion.apk | grep -o "versionCode='[0-9]*'" | grep -o "[0-9]*")
+          if [ "$APK" != "$N" ]; then echo "::error::Numéro de l'APK ($APK) différent du numéro attendu ($N)"; exit 1; fi
+          PREV=$(git tag -l 'v1.0.*' | sed 's/^v1\.0\.//' | grep -E '^[0-9]+$' | sort -n | tail -1)
+          if [ -n "$PREV" ] && [ "$N" -le "$PREV" ]; then echo "::error::1.0.$N ne dépasse pas 1.0.$PREV, publication refusée"; exit 1; fi
+          echo "n=$N" >> "$GITHUB_OUTPUT"
+          {
+            echo "Nouveautés depuis la version 1.0.$PREV :"
+            echo
+            git log --no-merges --format='- %s' "v1.0.$PREV..HEAD" -- . ':!web' ':!auth' ':!ios' | grep -v '^- Essai' || true
+          } > notes.md
+          cat notes.md
+      - name: Pré-version
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Blagnion v1.0.${{ github.run_number }}
+          tag_name: v1.0.${{ steps.v.outputs.n }}
+          name: Blagnion v1.0.${{ steps.v.outputs.n }}
           target_commitish: ${{ github.sha }}
+          prerelease: true
+          body_path: notes.md
           files: |
             Blagnion.apk
             ios/ScoDocPrime.js
-          body: "Télécharge Blagnion.apk depuis ton téléphone et installe-le. Si Android refuse (« conflit avec un paquet existant »), désinstalle l'ancienne Blagnion puis réinstalle : à faire une seule fois, à cause du passage à la clé de signature privée."

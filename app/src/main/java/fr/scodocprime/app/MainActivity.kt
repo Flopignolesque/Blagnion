@@ -43,6 +43,7 @@ import fr.scodocprime.app.ui.Biometric
 import fr.scodocprime.app.ui.LoginScreen
 import fr.scodocprime.app.ui.MainScreen
 import fr.scodocprime.app.ui.MainViewModel
+import fr.scodocprime.app.ui.MAX_LOCK_TRIES
 import fr.scodocprime.app.ui.Screen
 import fr.scodocprime.app.ui.Themes
 import fr.scodocprime.app.work.Notifier
@@ -119,6 +120,11 @@ class MainActivity : FragmentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun LockScreen() {
+        val canBio = androidx.compose.runtime.remember { Biometric.available(this) }
+        if (!canBio) {
+            LockFallback()
+            return
+        }
         LaunchedEffect(Unit) { unlock() }
         Column(
             Modifier.fillMaxSize().padding(32.dp),
@@ -139,14 +145,57 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun lockActive() = prefs.lockEnabled && Biometric.available(this)
+    @androidx.compose.runtime.Composable
+    private fun LockFallback() {
+        var pass by androidx.compose.runtime.remember { mutableStateOf("") }
+        var wrong by androidx.compose.runtime.remember { mutableStateOf(false) }
+        var confirmWipe by androidx.compose.runtime.remember { mutableStateOf(false) }
+        Column(
+            Modifier.fillMaxSize().padding(32.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(Icons.Default.Lock, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(8.dp))
+            Text("Blagnion reste verrouillée", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (vm.canUnlockWithPassword) "Ton téléphone n'a plus de code de verrouillage. Retape ton mot de passe de l'université pour rouvrir l'appli."
+                else "Ton téléphone n'a plus de code de verrouillage, et l'appli ne peut plus vérifier ton mot de passe. Tu peux effacer tes données et te reconnecter.",
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            if (vm.canUnlockWithPassword) {
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = pass, onValueChange = { pass = it; wrong = false }, singleLine = true,
+                    label = { Text("Mot de passe") },
+                    isError = wrong,
+                    supportingText = if (wrong) { { Text("Mot de passe incorrect, ${MAX_LOCK_TRIES - vm.lockTries} essai(s) restant(s)") } } else null,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = {
+                    if (vm.unlockWithPassword(pass)) { pass = ""; locked = false } else wrong = true
+                }, enabled = pass.isNotEmpty()) { Text("Rouvrir") }
+            }
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.TextButton(onClick = { confirmWipe = true }) { Text("Effacer mes données et me déconnecter") }
+        }
+        if (confirmWipe) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmWipe = false },
+            title = { Text("Effacer tes données ?") },
+            text = { Text("Tes notes, ton historique et tes identifiants enregistrés seront effacés de ce téléphone, et le verrouillage désactivé.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmWipe = false; vm.wipeFromLock(); locked = false }) { Text("Effacer") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmWipe = false }) { Text("Annuler") } },
+        )
+    }
+
+    private fun lockActive() = prefs.lockEnabled
 
     private fun unlock() {
         if (authInProgress) return
-        if (!Biometric.available(this)) {
-            locked = false
-            return
-        }
+        if (!Biometric.available(this)) return
         authInProgress = true
         Biometric.prompt(
             this, "Déverrouiller Blagnion",

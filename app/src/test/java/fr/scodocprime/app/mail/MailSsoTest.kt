@@ -52,8 +52,15 @@ class MailSsoTest {
     }
 
     @Test fun wrongPasswordIsTriedOnlyOnce() {
-        val web = Fake(loginPage(), loginPage())
+        val refused = Page(200, loginPage().body.replace("<form", "<div class=\"errors\">Mauvais identifiant ou mot de passe.</div><form"), login)
+        val web = Fake(loginPage(), refused)
         assertEquals(Outcome.BadPassword, MailSso.connect(web, "u", "p"))
+        assertEquals(1, web.posts.size)
+    }
+
+    @Test fun loginPageComingBackWithoutErrorIsNotARefusal() {
+        val web = Fake(loginPage(), loginPage())
+        assertEquals(Outcome.LoginAgain, MailSso.connect(web, "u", "p"))
         assertEquals(1, web.posts.size)
     }
 

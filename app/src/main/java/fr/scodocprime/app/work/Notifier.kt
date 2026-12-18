@@ -118,7 +118,15 @@ object Notifier {
         ensureChannels(ctx)
         val nm = NotificationManagerCompat.from(ctx)
         val group = "fr.scodocprime.NOTES"
-        val vocab = Themes.byId(Prefs(ctx).activeTheme).vocab
+        val prefs = Prefs(ctx)
+        val vocab = Themes.byId(prefs.activeTheme).vocab
+        val visibility = if (prefs.notesOnLockScreen && !prefs.lockEnabled) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE
+        fun hidden(title: String) = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
+            .setSmallIcon(R.drawable.ic_stat_note)
+            .setContentTitle(title)
+            .setGroup(group)
+            .setContentIntent(openApp(ctx, true))
+            .build()
         notes.take(6).forEach { n ->
             val v = fmt(n.value)
             val text = buildString {
@@ -133,6 +141,8 @@ object Notifier {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setGroup(group)
+                .setVisibility(visibility)
+                .setPublicVersion(hidden("Nouvelle note"))
                 .setContentIntent(openApp(ctx, true))
                 .build()
             nm.notify(n.key.hashCode(), notif)
@@ -144,6 +154,8 @@ object Notifier {
                 .setContentText(notes.joinToString(", ") { it.moduleCode })
                 .setGroup(group)
                 .setGroupSummary(true)
+                .setVisibility(visibility)
+                .setPublicVersion(hidden("${notes.size} nouvelles notes"))
                 .setAutoCancel(true)
                 .setContentIntent(openApp(ctx, true))
                 .build()
