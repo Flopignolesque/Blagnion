@@ -58,9 +58,9 @@ class SimulationTest {
 
     @Test fun moduleAveragesComeFromScodocPerUe() {
         val r = releve()
-        assertEquals(listOf("UE1.1" to 16.0, "UE1.2" to 12.0), r.moyennesUe("R1.01"))
+        assertEquals(mapOf("UE1.1" to 16.0, "UE1.2" to 12.0), r.moyennesUe("R1.01").toMap())
         assertEquals(15.0, r.moyenneTri("R1.01")!!, 1e-9)
-        assertEquals(listOf("UE1.1" to 7.0, "UE1.2" to 7.0), r.moyennesUe("SAE1.01"))
+        assertEquals(mapOf("UE1.1" to 7.0, "UE1.2" to 7.0), r.moyennesUe("SAE1.01").toMap())
         assertNull(r.moyenneTri("R9.99"))
     }
 
