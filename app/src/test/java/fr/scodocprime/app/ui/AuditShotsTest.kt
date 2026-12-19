@@ -62,7 +62,7 @@ class AuditShotsTest {
         vm.tab = tab
         vm.equipTheme("auto")
         rule.mainClock.autoAdvance = false
-        rule.setContent { AppTheme(mode, "auto") { androidx.compose.runtime.CompositionLocalProvider(LocalTouch provides touch) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(LocalRootBackground.current)) { androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) { MainScreen(vm) } } } } }
+        rule.setContent { AppTheme(mode, "auto") { androidx.compose.runtime.CompositionLocalProvider(LocalTouch provides touch) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(LocalRootBackground.current)) { androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) { if (vm.screen == Screen.Login) LoginScreen(vm) else MainScreen(vm) } } } } }
         return vm
     }
 
@@ -120,7 +120,7 @@ class AuditShotsTest {
         rule.onAllNodesWithText("Annuler").onFirst().performClick(); ui {}
         ui { vm.goHome(); MainViewModel::class.java.getDeclaredMethod("setSessionProblem", String::class.java).apply { isAccessible = true }.invoke(vm, "Session expirée") }; shot(k + "j_bandeau")
         ui { vm.reconnect() }; repeat(2) { ui {} }
-        rule.setContent { AppTheme(mode, "auto") { androidx.compose.material3.Surface { LoginScreen(vm) } } }; repeat(3) { ui {} }; shot(k + "k_connexion")
+        shot(k + "k_connexion")
         println("## fin $k")
     }
 
