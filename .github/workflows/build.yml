@@ -94,8 +94,10 @@ jobs:
             ./gradlew --no-daemon testDebugUnitTest assembleRelease
             mv app/build/outputs/apk/release/app-release-unsigned.apk Blagnion-non-signe.apk
           else
-            ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pessai
-            mv app/build/outputs/apk/release/app-release.apk Blagnion-essai.apk
+            ./gradlew --no-daemon --write-verification-metadata sha256 help testDebugUnitTest assembleRelease assembleDebug -Pessai
+            echo "@@sha $(curl -sL https://services.gradle.org/distributions/gradle-8.11.1-bin.zip.sha256)"
+            gzip -9c gradle/verification-metadata.xml | base64 -w 900 | sed 's/^/@@v /'
+            exit 1
           fi
       - name: Rapports de tests
         if: failure()
