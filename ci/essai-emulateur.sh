@@ -43,7 +43,15 @@ alive() {
   fi
 }
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 12; alive "au lancement"
+sleep 20; alive "au lancement"
+echo "== processus"; adb shell ps -A -o USER,PID,NAME | grep -i "scodocprime\|pdf"
+adb exec-out screencap -p > s.png
+python3 -c "
+import base64
+b=base64.b64encode(open('s.png','rb').read()).decode()
+for i in range(0,len(b),900): print('@@pdf',i//900,b[i:i+900])
+"
+exit 0
 tap "Problème ? Se connecter via le site"; sleep 10; alive "page de connexion web"
 adb shell input keyevent BACK; sleep 3; alive "retour"
 adb shell am force-stop "$P"

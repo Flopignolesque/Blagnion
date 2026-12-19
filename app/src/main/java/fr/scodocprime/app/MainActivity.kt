@@ -72,6 +72,23 @@ class MainActivity : FragmentActivity() {
         applySecure(prefs.lockEnabled)
         handleIntent(intent)
 
+        val essai = java.io.File(cacheDir, "docs").apply { mkdirs() }.let { java.io.File(it, "essai.pdf") }
+        android.graphics.pdf.PdfDocument().apply {
+            repeat(2) { n ->
+                val page = startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, n + 1).create())
+                val paint = android.graphics.Paint().apply { textSize = 40f; color = android.graphics.Color.BLACK }
+                page.canvas.drawText("Essai PDF isolé, page ${n + 1}", 40f, 120f, paint)
+                page.canvas.drawRect(40f, 200f, 555f, 600f, android.graphics.Paint().apply { color = android.graphics.Color.rgb(90, 60, 200) })
+                finishPage(page)
+            }
+            essai.outputStream().use { writeTo(it) }
+            close()
+        }
+        val essaiDoc = fr.scodocprime.app.ui.site.DocPreview("essai.pdf").apply { file = essai }
+        setContent {
+            fr.scodocprime.app.ui.site.DocPreviewScreen(essaiDoc) {}
+        }
+        if (essai.exists()) return
         setContent {
             val themeId = Themes.byId(vm.activeTheme).id
             AppTheme(vm.theme, themeId) {
