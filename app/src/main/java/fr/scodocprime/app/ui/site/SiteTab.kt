@@ -178,11 +178,14 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 val u = request.url
-                                if (u.scheme == "mailto" || u.scheme == "tel") {
-                                    runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, u)) }
+                                val scheme = u.scheme?.lowercase()
+                                if (scheme == "mailto" || scheme == "tel") {
+                                    if (request.hasGesture()) runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, u)) }
                                     return true
                                 }
-                                val h = u.host?.lowercase() ?: return false
+                                if (scheme in setOf("about", "blob", "data", "javascript")) return false
+                                if (scheme != "https" && scheme != "http") return true
+                                val h = u.host?.lowercase() ?: return true
                                 if (request.isForMainFrame) SiteRules.httpsUpgrade(u.toString(), host(state.startUrl), trusted())?.let {
                                     view.loadUrl(it)
                                     return true

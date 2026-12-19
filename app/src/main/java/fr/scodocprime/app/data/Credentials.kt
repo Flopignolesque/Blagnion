@@ -12,15 +12,17 @@ import javax.crypto.spec.GCMParameterSpec
 data class Credentials(val user: String, val pass: String)
 
 object Crypto {
-    private const val ALIAS = "scodocprime_creds"
+    const val CREDS = "scodocprime_creds"
+    const val DATA = "scodocprime_data"
     private const val TRANSFORM = "AES/GCM/NoPadding"
 
-    private fun key(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+    private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    private fun key(alias: String): SecretKey {
+        (store().getKey(alias, null) as? SecretKey)?.let { return it }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         gen.init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
@@ -29,20 +31,26 @@ object Crypto {
         return gen.generateKey()
     }
 
-    fun encrypt(plain: String): String {
+    fun encrypt(plain: String, alias: String = CREDS, aad: String? = null): String {
         val c = Cipher.getInstance(TRANSFORM)
-        c.init(Cipher.ENCRYPT_MODE, key())
+        c.init(Cipher.ENCRYPT_MODE, key(alias))
+        aad?.let { c.updateAAD(it.toByteArray(Charsets.UTF_8)) }
         val out = c.iv + c.doFinal(plain.toByteArray(Charsets.UTF_8))
         return Base64.encodeToString(out, Base64.NO_WRAP)
     }
 
-    fun decrypt(s: String): String? = try {
+    fun decrypt(s: String, alias: String = CREDS, aad: String? = null): String? = try {
         val b = Base64.decode(s, Base64.NO_WRAP)
         val c = Cipher.getInstance(TRANSFORM)
-        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b, 0, 12))
+        c.init(Cipher.DECRYPT_MODE, key(alias), GCMParameterSpec(128, b, 0, 12))
+        aad?.let { c.updateAAD(it.toByteArray(Charsets.UTF_8)) }
         String(c.doFinal(b, 12, b.size - 12), Charsets.UTF_8)
     } catch (_: Exception) {
         null
+    }
+
+    fun forget(alias: String) {
+        runCatching { store().deleteEntry(alias) }
     }
 }
 

@@ -42,6 +42,8 @@ class MemoryJar : CookieJar {
     }
 }
 
+private const val MAX_BODY = 20 * 1024 * 1024
+
 class CasHttp(
     context: Context,
     private val creds: Credentials?,
@@ -76,7 +78,8 @@ class CasHttp(
         if (prefs.credsRejected) throw BadCredentialsException()
         val form = CasLogin.findForm(page.body, page.url) ?: throw AuthRequiredException()
         val pageHost = host(page.url)
-        val trusted = setOfNotNull(prefs.casHost) + extraTrusted + (if (allowLearnCas) setOf(pageHost) else emptySet())
+        val learn = allowLearnCas && KnownSites.mayBeCas(base, pageHost)
+        val trusted = setOfNotNull(prefs.casHost) + extraTrusted + (if (learn) setOf(pageHost) else emptySet())
         if (!https(base) || !CasTrust.canSendPassword(page.url, form.action, base, trusted)) {
             throw AuthRequiredException("Page de connexion non reconnue : mot de passe non envoyé")
         }
@@ -95,7 +98,18 @@ class CasHttp(
             throw LoginRetryException("Connexion au CAS non aboutie, nouvel essai à la prochaine mise à jour")
         }
         prefs.casFails = 0
-        if (pageHost != host(base) && allowLearnCas) prefs.casHost = pageHost
+        if (learn) prefs.casHost = pageHost
+    }
+
+    private fun readLimited(input: java.io.InputStream): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > MAX_BODY) throw IOException("Réponse trop volumineuse")
+            out.write(buf, 0, n)
+        }
     }
 
     fun request(startUrl: String, postBody: String? = null, referer: String? = null): Resp {
@@ -139,7 +153,7 @@ class CasHttp(
                     return@repeat
                 }
                 val stream = if (code >= 400) c.errorStream else c.inputStream
-                val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+                val bytes = stream?.use { readLimited(it) } ?: ByteArray(0)
                 jar.flush()
                 return Resp(code, bytes, url)
             } finally {

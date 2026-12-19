@@ -1,9 +1,7 @@
 package fr.scodocprime.app.ui.site
 
 object SiteRules {
-    private val DOMAINS = listOf("univ-tlse2.fr", "univ-toulouse.fr", "partage.renater.fr")
-
-    fun isUniversity(host: String): Boolean = DOMAINS.any { host == it || host.endsWith(".$it") }
+    fun isUniversity(host: String): Boolean = fr.scodocprime.app.data.KnownSites.isUniversity(host)
 
     fun isInside(host: String, startHost: String, trusted: Set<String>): Boolean =
         host == startHost || host in trusted || isUniversity(host)
@@ -15,7 +13,7 @@ object SiteRules {
 
     fun autoSubmits(host: String, casHost: String?): Boolean = host == casHost || host in AUTO_SUBMIT
 
-    fun mayOfferFill(host: String, declined: Set<String>): Boolean = host !in declined && isUniversity(host)
+    fun mayOfferFill(host: String, declined: Set<String>): Boolean = host !in declined && host in fr.scodocprime.app.data.KnownSites.LOGIN_PAGES
 
     fun backTarget(hosts: List<String>, current: Int, trusted: Set<String>): Int? {
         for (i in current - 1 downTo 0) if (hosts[i] !in trusted) return i

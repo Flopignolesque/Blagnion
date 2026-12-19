@@ -74,7 +74,7 @@ class DocPreview(name: String) {
         fun cacheFile(ctx: Context, name: String): File {
             val dir = File(ctx.cacheDir, "docs").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
-            return File(dir, name.replace(Regex("[^A-Za-z0-9._ -]"), "_").ifBlank { "document.pdf" })
+            return File(dir, name.replace(Regex("[^A-Za-z0-9._ -]"), "_").trimStart('.', ' ').ifBlank { "document.pdf" })
         }
     }
 }
@@ -232,7 +232,7 @@ private fun PdfPagesView(file: File) {
         factory = { c ->
             WebView(c).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                settings.javaScriptEnabled = true
+                settings.javaScriptEnabled = false
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
                 settings.useWideViewPort = true

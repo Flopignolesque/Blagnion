@@ -243,10 +243,10 @@ fun SettingsScreen(vm: MainViewModel) {
                             if (vm.mailTesting) "Connexion à la messagerie…" else "Expéditeur et objet, masqués sur l'écran verrouillé",
                             vm.mailNotif, enabled = !vm.mailTesting,
                         ) { vm.toggleMailNotif(it) }
-                        if (vm.notifEnabled) {
+                        if (vm.notifEnabled || vm.mailNotif) {
                             SwitchRow(
-                                "Afficher la note sur l'écran verrouillé",
-                                if (vm.lockEnabled) "Impossible tant que l'appli est verrouillée" else "Sinon, « Nouvelle note » s'affiche jusqu'au déverrouillage",
+                                "Détail sur l'écran verrouillé",
+                                if (vm.lockEnabled) "Impossible tant que l'appli est verrouillée" else "Notes, mails et téléchargements. Sinon, seul « Nouvelle note » ou « Nouveau mail » s'affiche",
                                 vm.notesOnLockScreen && !vm.lockEnabled,
                                 enabled = !vm.lockEnabled,
                             ) { vm.changeNotesOnLockScreen(it) }
