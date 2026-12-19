@@ -114,7 +114,8 @@ class AuditShotsTest {
         nav(fr.scodocprime.app.data.NavItem.Notes); shot(k + "a_notes"); up(); shot(k + "b_notes_bas")
         ui { vm.openNav(fr.scodocprime.app.data.NavItem.Notes); vm.open(Route.ModuleDetail("R1.01")) }; shot(k + "c_module")
         nav(fr.scodocprime.app.data.NavItem.Simulator); up(); shot(k + "d_simu")
-        nav(fr.scodocprime.app.data.NavItem.Settings)
+        nav(fr.scodocprime.app.data.NavItem.Settings); shot(k + "e_reglages")
+        rule.onAllNodes(hasText("connecter", substring = true), useUnmergedTree = true).fetchSemanticsNodes().forEach { println("## noeud " + it.config + " parent=" + it.parent?.config) }
         rule.onNode(hasClickAction() and hasText("Se déconnecter")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); ui {}; shot(k + "i_deconnexion")
         rule.onAllNodesWithText("Annuler").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); ui {}
         up(); up(); up(); up(); shot(k + "h_reglages4")
