@@ -114,10 +114,10 @@ class AuditShotsTest {
         nav(fr.scodocprime.app.data.NavItem.Notes); shot(k + "a_notes"); up(); shot(k + "b_notes_bas")
         ui { vm.openNav(fr.scodocprime.app.data.NavItem.Notes); vm.open(Route.ModuleDetail("R1.01")) }; shot(k + "c_module")
         nav(fr.scodocprime.app.data.NavItem.Simulator); up(); shot(k + "d_simu")
-        nav(fr.scodocprime.app.data.NavItem.Settings); up(); up(); up(); up(); shot(k + "h_reglages4")
-        ui { vm.openNav(fr.scodocprime.app.data.NavItem.Settings) }
+        nav(fr.scodocprime.app.data.NavItem.Settings)
         rule.onNode(hasClickAction() and hasAnyDescendant(hasText("Se déconnecter"))).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); ui {}; shot(k + "i_deconnexion")
         rule.onAllNodesWithText("Annuler").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); ui {}
+        up(); up(); up(); up(); shot(k + "h_reglages4")
         ui { vm.goHome(); MainViewModel::class.java.getDeclaredMethod("setSessionProblem", String::class.java).apply { isAccessible = true }.invoke(vm, "Session expirée") }; shot(k + "j_bandeau")
         ui { vm.reconnect() }; repeat(2) { ui {} }
         shot(k + "k_connexion")
