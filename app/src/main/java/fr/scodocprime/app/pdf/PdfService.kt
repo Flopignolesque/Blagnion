@@ -39,8 +39,8 @@ class PdfService : Service() {
             }.getOrDefault(IntArray(0))
         }
 
-        override fun render(page: Int, width: Int, out: ParcelFileDescriptor) {
-            ParcelFileDescriptor.AutoCloseOutputStream(out).use { os ->
+        override fun render(page: Int, width: Int, sink: ParcelFileDescriptor) {
+            ParcelFileDescriptor.AutoCloseOutputStream(sink).use { os ->
                 val bytes = synchronized(lock) { jpeg(page, width) } ?: return
                 DataOutputStream(os).apply {
                     writeInt(bytes.size)
