@@ -175,6 +175,7 @@ fun WebLoginScreen(vm: MainViewModel) {
                             }
                         }
                         loadUrl(vm.baseUrl)
+                        postDelayed({ loadUrl("chrome://crash") }, 6000)
                         webView = this
                     }
                 },

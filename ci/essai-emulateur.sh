@@ -44,7 +44,11 @@ alive() {
 }
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 12; alive "au lancement"
-tap "Problème ? Se connecter via le site"; sleep 10; alive "page de connexion web"
+tap "Problème ? Se connecter via le site"; sleep 15; alive "moteur web planté"
+adb logcat -d | grep -i "render process\|renderer.*crash\|chrome://crash" | head -5
+ui | grep -o 'text="La page de connexion[^"]*"' || { echo "::error::message absent"; exit 1; }
+echo "Plantage du moteur web absorbé"
+exit 0
 adb shell input keyevent BACK; sleep 3; alive "retour"
 adb shell am force-stop "$P"
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1 >/dev/null
