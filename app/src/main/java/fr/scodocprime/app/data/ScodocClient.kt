@@ -12,6 +12,24 @@ import java.net.URLEncoder
 
 open class AuthRequiredException(msg: String = "Connexion requise") : Exception(msg)
 class BadCredentialsException : AuthRequiredException("Identifiants refusés par le CAS")
+class LoginRetryException(msg: String) : AuthRequiredException(msg)
+class ServerDownException(msg: String) : IOException(msg)
+
+object ScodocReply {
+    private val authWords = Regex("authentifi|non connect|pas connect|connexion requise|session|identifi|login", RegexOption.IGNORE_CASE)
+
+    fun looksLikeAuth(msg: String): Boolean = authWords.containsMatchIn(msg)
+
+    fun failure(code: Int, body: String, url: String, base: String): Exception = when {
+        code == 401 || code == 403 -> AuthRequiredException()
+        code >= 500 -> ServerDownException("ScoDoc ne répond pas (erreur $code)")
+        host(url) != host(base) -> AuthRequiredException()
+        body.trimStart().startsWith("<") -> ServerDownException("ScoDoc renvoie une page d'erreur")
+        else -> IOException("Réponse inattendue du serveur ($code)")
+    }
+
+    private fun host(u: String) = try { URL(u).host.lowercase() } catch (_: Exception) { "" }
+}
 
 class ScodocClient(
     context: Context,
@@ -80,21 +98,20 @@ class ScodocClient(
                     if (CasLogin.findForm(page.body, page.url) != null) login(page)
                     continue
                 }
-                if (msg.contains("auth", true) || msg.contains("connect", true)) {
-                    if (attempts++ >= 2) throw AuthRequiredException()
+                if (ScodocReply.looksLikeAuth(msg) && attempts++ < 2) {
                     val page = request("$base/services/doAuth.php?href=" + enc("$base/"))
-                    if (CasLogin.findForm(page.body, page.url) != null) login(page)
+                    if (CasLogin.findForm(page.body, page.url) == null) throw ServerDownException("ScoDoc : $msg")
+                    login(page)
                     continue
                 }
-                throw IOException(msg)
+                throw ServerDownException("ScoDoc : $msg")
             }
             if (parsed != null) return parsed
             if (CasLogin.findForm(r.body, r.url) != null && attempts++ < 2) {
                 login(r)
                 continue
             }
-            if (r.code == 401 || r.code == 403 || r.body.trimStart().startsWith("<")) throw AuthRequiredException()
-            throw IOException("Réponse inattendue du serveur (${r.code})")
+            throw ScodocReply.failure(r.code, r.body, r.url, base)
         }
     }
 }

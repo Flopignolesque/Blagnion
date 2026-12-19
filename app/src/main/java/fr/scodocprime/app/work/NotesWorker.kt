@@ -28,6 +28,7 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         val prefs = Prefs(ctx)
+        if (prefs.loggedOut) return Result.success()
         val result = if (prefs.notifEnabled) checkNotes(ctx, prefs) else Result.success()
         if (prefs.mailNotif) checkMail(ctx, prefs)
         return result
@@ -37,9 +38,11 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         return try {
             val client = ScodocClient(ctx, prefs.baseUrl, CredentialStore(prefs).forAutoLogin())
             val (sems, raw) = client.semestres()
+            if (prefs.loggedOut) return Result.success()
             prefs.cacheSemestres(raw)
             val sem = Parser.current(sems) ?: return Result.success()
             val json = client.releve(sem.id)
+            if (prefs.loggedOut) return Result.success()
             prefs.cacheReleve(sem.id, json.toString())
             val releve = Parser.releve(json)
             Tracker.update(prefs, sem.id, releve, seenByUser = false)
@@ -47,8 +50,12 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             prefs.lastCheck = System.currentTimeMillis()
             flushPending(ctx, prefs)
             Result.success()
+        } catch (e: fr.scodocprime.app.data.ServerDownException) {
+            Result.retry()
+        } catch (e: fr.scodocprime.app.data.LoginRetryException) {
+            Result.retry()
         } catch (e: AuthRequiredException) {
-            if (!prefs.authExpiredNotified) {
+            if (!prefs.loggedOut && !prefs.authExpiredNotified) {
                 Notifier.notifyAuth(ctx, e is BadCredentialsException)
                 prefs.authExpiredNotified = true
             }
@@ -59,6 +66,7 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     }
 
     private suspend fun checkMail(ctx: Context, prefs: Prefs) {
+        if (prefs.loggedOut) return
         if (prefs.isQuietNow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
         when (val r = MailAccess.read(ctx, prefs, 20)) {
             is MailResult.Ok -> {

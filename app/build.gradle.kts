@@ -4,36 +4,32 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+val essai = project.hasProperty("essai")
+val versionOffset = 70
+val mainCommits = runCatching {
+    providers.exec { commandLine("git", "rev-list", "--count", "--first-parent", "HEAD") }.standardOutput.asText.get().trim().toInt()
+}.getOrDefault(1)
+val buildNumber = mainCommits + versionOffset
 
 android {
     namespace = "fr.scodocprime.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "fr.scodocprime.app"
+        applicationId = if (essai) "fr.scodocprime.app.essai" else "fr.scodocprime.app"
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
-    }
-
-    signingConfigs {
-        val ks = System.getenv("SIGNING_KEYSTORE_PATH")
-        if (ks != null) {
-            create("release") {
-                storeFile = file(ks)
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-            }
-        }
+        versionName = if (essai) "1.0.$buildNumber-essai" else "1.0.$buildNumber"
+        manifestPlaceholders["appLabel"] = if (essai) "Blagnion essai" else "Blagnion"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (essai) signingConfig = signingConfigs.getByName("debug")
         }
     }
 

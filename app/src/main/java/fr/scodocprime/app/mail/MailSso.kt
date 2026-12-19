@@ -21,6 +21,7 @@ object MailSso {
     sealed interface Outcome {
         data object Connected : Outcome
         data object BadPassword : Outcome
+        data object LoginAgain : Outcome
         data class Refused(val host: String) : Outcome
         data class Unknown(val host: String, val code: Int) : Outcome
     }
@@ -69,7 +70,7 @@ object MailSso {
             val saml = CasLogin.findSamlForm(page.body, page.url)
             page = when {
                 login != null -> {
-                    if (sent) return Outcome.BadPassword
+                    if (sent) return if (CasLogin.saysWrongPassword(page.body)) Outcome.BadPassword else Outcome.LoginAgain
                     if (!maySendPassword(page.url, login.action)) return Outcome.Refused(hostOf(login.action))
                     sent = true
                     web.post(login.action, encode(login.fields + mapOf(login.userField to user, login.passField to pass)), page.url)

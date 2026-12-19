@@ -70,7 +70,7 @@ private fun NativeLoginScreen(vm: MainViewModel) {
     var pass by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
 
-    BackHandler { ctx.findActivity()?.finish() }
+    BackHandler { if (vm.canLeaveLogin) vm.leaveLogin() else ctx.findActivity()?.finish() }
 
     fun submit() {
         focus.clearFocus()
@@ -184,6 +184,11 @@ private fun NativeLoginScreen(vm: MainViewModel) {
         Spacer(Modifier.height(8.dp))
         TextButton(onClick = { vm.webLogin = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("Problème ? Se connecter via le site")
+        }
+        if (vm.canLeaveLogin) {
+            TextButton(onClick = { vm.leaveLogin() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Plus tard, voir mes dernières notes")
+            }
         }
 
         Spacer(Modifier.height(16.dp))

@@ -26,9 +26,24 @@ object MailAccess {
         if (prefs.mailCredsRejected) return@withContext MailResult.BadPassword
         val first = attempt(ctx, WebViewJar(), creds, limit)
         val result = if (first is MailResult.Blocked) attempt(ctx, MemoryJar(), creds, limit) else first
-        if (result == MailResult.BadPassword) prefs.mailCredsRejected = true
+        when (result) {
+            MailResult.BadPassword -> prefs.mailCredsRejected = true
+            is LoginAgain -> {
+                val fails = prefs.mailFails + 1
+                prefs.mailFails = fails
+                if (fails >= 2) {
+                    prefs.mailCredsRejected = true
+                    return@withContext MailResult.BadPassword
+                }
+                return@withContext MailResult.Blocked("Connexion à la messagerie non aboutie, nouvel essai plus tard")
+            }
+            is MailResult.Ok -> prefs.mailFails = 0
+            else -> {}
+        }
         result
     }
+
+    private object LoginAgain : MailResult
 
     private fun attempt(ctx: Context, jar: CookieJar, creds: Credentials, limit: Int): MailResult {
         val steps = ArrayList<String>()
@@ -44,6 +59,7 @@ object MailAccess {
                 is MailSso.Inbox.Ok -> MailResult.Ok(parseInbox(r.json))
                 is MailSso.Inbox.Failed -> when (val o = r.outcome) {
                     MailSso.Outcome.BadPassword -> MailResult.BadPassword
+                    MailSso.Outcome.LoginAgain -> LoginAgain
                     is MailSso.Outcome.Refused -> blocked("Site non prévu : ${o.host}")
                     is MailSso.Outcome.Unknown -> blocked("Étape inconnue : ${o.code} ${o.host}")
                     MailSso.Outcome.Connected -> blocked("Boîte illisible")

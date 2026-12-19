@@ -5,7 +5,13 @@ import org.json.JSONObject
 
 const val DEFAULT_URL = "https://scodocetudiant.iut-blagnac.fr"
 
-data class Semestre(val id: String, val titre: String, val annee: String?)
+data class Semestre(
+    val id: String,
+    val titre: String,
+    val annee: String?,
+    val debut: java.time.LocalDate? = null,
+    val fin: java.time.LocalDate? = null,
+)
 
 data class NoteVal(val value: String, val min: String?, val max: String?, val moy: String?) {
     val numeric: Double? get() = value.toD()
@@ -41,21 +47,6 @@ data class Module(
     val evaluations: List<Evaluation>,
     val sae: Boolean,
 ) {
-    val moyenneIndicative: Double?
-        get() {
-            var sum = 0.0
-            var w = 0.0
-            for (e in evaluations) {
-                if (e.type != Evaluation.NORMALE) continue
-                val n = e.note?.numeric ?: continue
-                val c = e.coef.toD() ?: 1.0
-                if (c <= 0) continue
-                sum += n * c
-                w += c
-            }
-            return if (w > 0) sum / w else null
-        }
-
     val graded: Int get() = evaluations.count { it.hasNote }
 
     val lastDate: String? get() = evaluations.filter { it.hasNote }.mapNotNull { it.date }.maxOrNull()
@@ -109,6 +100,15 @@ data class Releve(
     fun ue(code: String): Ue? = ues.firstOrNull { it.code == code }
     fun uesOf(code: String): List<Pair<Ue, UeModule>> =
         ues.mapNotNull { ue -> ue.modules.firstOrNull { it.code == code }?.let { ue to it } }
+
+    fun moyennesUe(code: String): List<Pair<String, Double>> =
+        uesOf(code).mapNotNull { (ue, um) -> um.moyenne?.let { ue.code to it } }
+
+    fun moyenneTri(code: String): Double? {
+        val l = uesOf(code).mapNotNull { (_, um) -> um.moyenne?.let { it to (um.coef?.takeIf { c -> c > 0 } ?: 1.0) } }
+        if (l.isEmpty()) return null
+        return l.sumOf { it.first * it.second } / l.sumOf { it.second }
+    }
 }
 
 fun String?.toD(): Double? = this?.replace(',', '.')?.trim()?.toDoubleOrNull()
@@ -146,13 +146,27 @@ object Parser {
                     titre = o.s("titre_num") ?: o.s("titre") ?: o.s("titre_formation")
                         ?: ("Semestre " + (o.s("semestre_id") ?: id)),
                     annee = o.s("annee_scolaire") ?: o.s("anneescolaire") ?: o.s("annee_universitaire"),
+                    debut = date(o.s("date_debut_iso") ?: o.s("date_debut")),
+                    fin = date(o.s("date_fin_iso") ?: o.s("date_fin")),
                 )
             }
         }
     }
 
-    fun current(sems: List<Semestre>): Semestre? =
-        sems.maxByOrNull { it.id.toLongOrNull() ?: Long.MIN_VALUE } ?: sems.firstOrNull()
+    fun current(sems: List<Semestre>, today: java.time.LocalDate = java.time.LocalDate.now()): Semestre? {
+        val byId = compareBy<Semestre> { it.id.toLongOrNull() ?: Long.MIN_VALUE }
+        val running = sems.filter { s -> s.debut != null && s.fin != null && !today.isBefore(s.debut) && !today.isAfter(s.fin) }
+        running.maxWithOrNull(compareBy<Semestre> { it.debut }.then(byId))?.let { return it }
+        val started = sems.filter { s -> s.debut != null && !today.isBefore(s.debut) }
+        if (started.size == sems.size && started.isNotEmpty()) return started.maxWithOrNull(compareBy<Semestre> { it.debut }.then(byId))
+        return sems.maxWithOrNull(byId) ?: sems.firstOrNull()
+    }
+
+    private fun date(s: String?): java.time.LocalDate? {
+        val t = s?.trim()?.take(10) ?: return null
+        return runCatching { java.time.LocalDate.parse(t) }.getOrNull()
+            ?: runCatching { java.time.LocalDate.parse(t, java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) }.getOrNull()
+    }
 
     private fun fraction(o: JSONObject?, a: String, b: String): String? {
         val v = o?.s(a) ?: return null

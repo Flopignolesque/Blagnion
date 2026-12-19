@@ -11,10 +11,6 @@ class Prefs(context: Context) {
         get() = sp.getString("baseUrl", null) ?: DEFAULT_URL
         set(v) = sp.edit { putString("baseUrl", v) }
 
-    var selectedSem: String?
-        get() = sp.getString("selectedSem", null)
-        set(v) = sp.edit { putString("selectedSem", v) }
-
     var edtDept: String?
         get() = sp.getString("edtDept", null)
         set(v) = sp.edit { putString("edtDept", v) }
@@ -37,6 +33,12 @@ class Prefs(context: Context) {
     var credsRejected: Boolean
         get() = sp.getBoolean("credsRejected", false)
         set(v) = sp.edit { putBoolean("credsRejected", v) }
+    var casFails: Int
+        get() = sp.getInt("casFails", 0)
+        set(v) = sp.edit { putInt("casFails", v) }
+    var mailFails: Int
+        get() = sp.getInt("mailFails", 0)
+        set(v) = sp.edit { putInt("mailFails", v) }
     var mailCredsRejected: Boolean
         get() = sp.getBoolean("mailCredsRejected", false)
         set(v) = sp.edit { putBoolean("mailCredsRejected", v) }
@@ -75,6 +77,26 @@ class Prefs(context: Context) {
         val s = quietStart
         val e = quietEnd
         return if (s == e) false else if (s < e) hour in s until e else hour >= s || hour < e
+    }
+
+    var notesOnLockScreen: Boolean
+        get() = sp.getBoolean("notesOnLockScreen", false)
+        set(v) = sp.edit { putBoolean("notesOnLockScreen", v) }
+    var lockTries: Int
+        get() = sp.getInt("lockTries", 0)
+        set(v) = sp.edit(commit = true) { putInt("lockTries", v) }
+    var devMode: Boolean
+        get() = sp.getBoolean("devMode", false)
+        set(v) = sp.edit { putBoolean("devMode", v) }
+    var loggedOut: Boolean
+        get() = sp.getBoolean("loggedOut", false)
+        set(v) = sp.edit(commit = true) { putBoolean("loggedOut", v) }
+
+    fun wipePersonal(keepUser: Boolean) = sp.edit(commit = true) {
+        sp.all.keys.filter { k ->
+            k.startsWith("cache_") || k.startsWith("snap_") || k.startsWith("arch_") || k in PERSONAL || (k == "credUser" && !keepUser)
+        }.forEach { remove(it) }
+        putBoolean("mailNotif", false)
     }
 
     var authExpiredNotified: Boolean
@@ -139,6 +161,13 @@ class Prefs(context: Context) {
 
     fun events(): List<NoteEvent> = NoteEvent.listFromJson(sp.getString("events", null))
     fun saveEvents(l: List<NoteEvent>) = sp.edit(commit = true) { putString("events", NoteEvent.listToJson(l)) }
+
+    companion object {
+        private val PERSONAL = setOf(
+            "credPass", "events", "selectedSem", "examLinks", "mailLastSeen", "credsRejected", "mailCredsRejected",
+            "mailTroubleNotified", "authNotified", "lastCheck", "casFails", "mailFails", "pendingUpdate", "lockTries",
+        )
+    }
 
     fun cachedSemestres(): String? = sp.getString("cache_sems", null)
     fun cacheSemestres(json: String) = sp.edit { putString("cache_sems", json) }

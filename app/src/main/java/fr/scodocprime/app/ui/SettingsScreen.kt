@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
@@ -83,6 +84,8 @@ fun SettingsScreen(vm: MainViewModel) {
     val snackbar = remember { SnackbarHostState() }
     var showCredDialog by remember { mutableStateOf(false) }
     var showUrlDialog by remember { mutableStateOf(false) }
+    var showLogout by remember { mutableStateOf(false) }
+    var devTaps by remember { mutableStateOf(0) }
     var revealed by remember { mutableStateOf<String?>(null) }
     var rejected by remember { mutableStateOf(vm.prefs.credsRejected) }
     var trustedHosts by remember { mutableStateOf(vm.prefs.extraCasHosts.sorted()) }
@@ -173,7 +176,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         ListItem(
                             headlineContent = { Text("Se déconnecter") },
                             leadingContent = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null) },
-                            modifier = Modifier.clickable { vm.logout() },
+                            modifier = Modifier.clickable { showLogout = true },
                             colors = transparent(),
                         )
                     }
@@ -210,7 +213,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         ListItem(
                             headlineContent = { Text("Sites autorisés") },
                             supportingContent = {
-                                Text("Sites qui peuvent utiliser le remplissage automatique (Moodle, Partage, Iris, etc.). Les développeurs ne récupèrent aucune donnée.")
+                                Text("Le CAS, Iris et la messagerie se connectent tout seuls. Sur les sites ci-dessous, tes identifiants sont seulement pré-remplis : c'est toi qui appuies sur Connexion.")
                             },
                             colors = transparent(),
                         )
@@ -240,6 +243,14 @@ fun SettingsScreen(vm: MainViewModel) {
                             if (vm.mailTesting) "Connexion à la messagerie…" else "Expéditeur et objet, masqués sur l'écran verrouillé",
                             vm.mailNotif, enabled = !vm.mailTesting,
                         ) { vm.toggleMailNotif(it) }
+                        if (vm.notifEnabled) {
+                            SwitchRow(
+                                "Afficher la note sur l'écran verrouillé",
+                                if (vm.lockEnabled) "Impossible tant que l'appli est verrouillée" else "Sinon, « Nouvelle note » s'affiche jusqu'au déverrouillage",
+                                vm.notesOnLockScreen && !vm.lockEnabled,
+                                enabled = !vm.lockEnabled,
+                            ) { vm.changeNotesOnLockScreen(it) }
+                        }
                         if (vm.notifEnabled || vm.mailNotif) {
                             ChoiceRow("Vérifier toutes les", listOf(15 to "15 min", 30 to "30 min", 60 to "1 h"), vm.freq) {
                                 vm.setFrequency(it)
@@ -299,7 +310,7 @@ fun SettingsScreen(vm: MainViewModel) {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
-                        ListItem(
+                        if (vm.devMode) ListItem(
                             headlineContent = { Text("Exporter les données brutes") },
                             supportingContent = { Text("Fichier JSON de ton relevé (contient tes notes et ton nom) pour améliorer l'appli") },
                             leadingContent = { Icon(Icons.Default.Share, null) },
@@ -314,6 +325,12 @@ fun SettingsScreen(vm: MainViewModel) {
                                     ctx.startActivity(Intent.createChooser(send, "Exporter les données"))
                                 }
                             },
+                            colors = transparent(),
+                        )
+                        if (vm.devMode) ListItem(
+                            headlineContent = { Text("Quitter le mode développeur") },
+                            leadingContent = { Icon(Icons.Default.Close, null) },
+                            modifier = Modifier.clickable { vm.changeDevMode(false) },
                             colors = transparent(),
                         )
                         ListItem(
@@ -333,6 +350,14 @@ fun SettingsScreen(vm: MainViewModel) {
                             headlineContent = { Text("Blagnion, votre companion d'IUT") },
                             supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
                             leadingContent = { Icon(Icons.Default.Info, null) },
+                            modifier = Modifier.clickable {
+                                if (vm.devMode) return@clickable
+                                devTaps++
+                                if (devTaps >= 7) {
+                                    devTaps = 0
+                                    vm.changeDevMode(true)
+                                }
+                            },
                             colors = transparent(),
                         )
                         OutlinedButton(
@@ -369,6 +394,27 @@ fun SettingsScreen(vm: MainViewModel) {
         )
     }
 
+    if (showLogout) {
+        var keepUser by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showLogout = false },
+            title = { Text("Se déconnecter ?") },
+            text = {
+                Column {
+                    Text("Tes notes, ton historique, tes simulations et tes sessions Iris et Mails seront effacés de ce téléphone. Les réglages restent.")
+                    if (vm.savedUser != null) Row(
+                        Modifier.padding(top = 12.dp).clickable { keepUser = !keepUser },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Checkbox(checked = keepUser, onCheckedChange = { keepUser = it })
+                        Text("Garder mon identifiant (sans le mot de passe)")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLogout = false; vm.logout(keepUser) }) { Text("Se déconnecter") } },
+            dismissButton = { TextButton(onClick = { showLogout = false }) { Text("Annuler") } },
+        )
+    }
     if (showCredDialog) {
         CredentialsDialog(
             initialUser = vm.savedUser ?: "",

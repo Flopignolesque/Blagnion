@@ -64,6 +64,18 @@ fun ErrorCard(msg: String) {
 }
 
 @Composable
+fun SessionBanner(problem: String, onReconnect: () -> Unit) {
+    AppCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            Spacer(Modifier.width(12.dp))
+            Text(problem, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onReconnect) { Text("Se reconnecter") }
+        }
+    }
+}
+
+@Composable
 fun InfoCard(msg: String) {
     AppCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -396,7 +408,21 @@ fun Sparkles(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Freshness(at: Long?, failed: Boolean) {
+fun Freshness(at: Long?, failed: Boolean, busy: Boolean = false) {
+    if (busy) {
+        val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "maj")
+        val spin by inf.animateFloat(
+            0f, 360f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)),
+            label = "spin",
+        )
+        Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(LocalAppTheme.current.emoji, fontSize = 12.sp, modifier = Modifier.graphicsLayer { rotationZ = spin })
+            Spacer(Modifier.width(4.dp))
+            Text("Mise à jour…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1, softWrap = false)
+        }
+        return
+    }
     if (at == null && !failed) return
     val now = fr.scodocprime.app.ui.edt.rememberNow()
     val red = if (androidx.compose.material3.LocalContentColor.current.luminance() > 0.5f) androidx.compose.ui.graphics.Color(0xFFFF4D45) else androidx.compose.ui.graphics.Color(0xFFC62020)

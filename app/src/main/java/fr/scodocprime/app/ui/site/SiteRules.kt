@@ -11,6 +11,10 @@ object SiteRules {
     fun openExternally(host: String, startHost: String, trusted: Set<String>, isMainFrame: Boolean): Boolean =
         isMainFrame && !isInside(host, startHost, trusted)
 
+    private val AUTO_SUBMIT = setOf("iris.univ-tlse2.fr", "auth.argus.univ-tlse2.fr", "mail.univ-tlse2.fr")
+
+    fun autoSubmits(host: String, casHost: String?): Boolean = host == casHost || host in AUTO_SUBMIT
+
     fun mayOfferFill(host: String, declined: Set<String>): Boolean = host !in declined && isUniversity(host)
 
     fun backTarget(hosts: List<String>, current: Int, trusted: Set<String>): Int? {

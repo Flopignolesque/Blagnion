@@ -80,7 +80,7 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
     item(key = "recent_title") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("Dernières notes", Modifier.weight(1f))
-            TextButton(onClick = { vm.tab = Tab.News }, modifier = Modifier.padding(top = 8.dp)) { Text("Tout voir") }
+            TextButton(onClick = { vm.openNews() }, modifier = Modifier.padding(top = 8.dp)) { Text("Tout voir") }
         }
     }
     if (recentEvents.isNotEmpty()) {
@@ -327,7 +327,7 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
         .let { l ->
             when (vm.sort) {
                 SortMode.Code -> l.sortedBy { it.code }
-                SortMode.Moyenne -> l.sortedByDescending { it.moyenneIndicative ?: -1.0 }
+                SortMode.Moyenne -> l.sortedByDescending { r.moyenneTri(it.code) ?: -1.0 }
                 SortMode.Recent -> l.sortedByDescending { it.lastDate ?: "" }
             }
         }
@@ -335,7 +335,7 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
         item(key = "none") { CardSlot(0) { InfoCard("Aucune matière ne correspond.") } }
     } else {
         val hl = vm.highlights
-        cardItems(list, 0, key = { "m_" + it.code }) { m -> ModuleRow(m, m.evaluations.any { it.key in hl }) { vm.open(Route.ModuleDetail(m.code)) } }
+        cardItems(list, 0, key = { "m_" + it.code }) { m -> ModuleRow(m, r.moyennesUe(m.code), r.uesOf(m.code).isNotEmpty(), m.evaluations.any { it.key in hl }) { vm.open(Route.ModuleDetail(m.code)) } }
     }
 }
 
@@ -356,8 +356,7 @@ private fun SortSelector(vm: MainViewModel) {
 }
 
 @Composable
-private fun ModuleRow(m: Module, hasNew: Boolean, onClick: () -> Unit) {
-    val avg = m.moyenneIndicative
+private fun ModuleRow(m: Module, avgs: List<Pair<String, Double>>, inUe: Boolean, hasNew: Boolean, onClick: () -> Unit) {
     AppCard(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         border = if (hasNew) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
@@ -381,8 +380,18 @@ private fun ModuleRow(m: Module, hasNew: Boolean, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (avg != null) {
-                Text(fmt(avg), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = onCard(noteColor(avg)))
+            when {
+                avgs.size == 1 -> Text(fmt(avgs[0].second), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = onCard(noteColor(avgs[0].second)))
+                avgs.size > 1 -> Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    avgs.forEach { (ue, v) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(ue, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(6.dp))
+                            Text(fmt(v), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = onCard(noteColor(v)))
+                        }
+                    }
+                }
+                inUe -> Text("—", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

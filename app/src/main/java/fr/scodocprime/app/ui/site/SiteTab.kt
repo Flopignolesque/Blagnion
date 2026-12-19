@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import fr.scodocprime.app.ui.HAS_PASSWORD_JS
+import fr.scodocprime.app.ui.PAGE_TEXT_JS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -62,6 +63,7 @@ class SiteState(val startUrl: String) {
     var web: WebView? = null
     var progress by mutableIntStateOf(0)
     var askFill by mutableStateOf<String?>(null)
+    var filledOn by mutableStateOf<String?>(null)
     var autoSubmitted = false
     val declined = HashSet<String>()
     var lastTick: Int? = null
@@ -122,9 +124,11 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
     fun fill(view: WebView) {
         val h = host(view.url)
         if (h.isEmpty()) return
-        val submit = vm.autoLogin && !state.autoSubmitted && !vm.prefs.credsRejected
+        val auto = SiteRules.autoSubmits(h, vm.prefs.casHost)
+        val submit = auto && vm.autoLogin && !state.autoSubmitted && !vm.prefs.credsRejected
         vm.fillScript(submit, h)?.let {
             if (submit) state.autoSubmitted = true
+            state.filledOn = if (auto) null else h
             view.evaluateJavascript(it, null)
         }
     }
@@ -140,6 +144,14 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                         state.askFill = null
                         state.web?.takeIf { host(it.url) == h }?.let { fill(it) }
                     }) { Text("Remplir") }
+                }
+            }
+        }
+        state.filledOn?.let { h ->
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Identifiants remplis sur $h. Vérifie l'adresse, puis appuie toi-même sur Connexion.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { state.filledOn = null }) { Text("OK") }
                 }
             }
         }
@@ -184,6 +196,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                 state.askFill = null
+                                state.filledOn = null
                                 state.blank = false
                             }
 
@@ -202,9 +215,19 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 val h = host(url)
                                 view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
                                     if (host(view.url) != h) return@evaluateJavascript
-                                    if (has != "true") { state.autoSubmitted = false; return@evaluateJavascript }
+                                    if (has != "true") {
+                                        if (state.autoSubmitted) {
+                                            vm.prefs.credsRejected = false
+                                            vm.prefs.casFails = 0
+                                        }
+                                        state.autoSubmitted = false
+                                        return@evaluateJavascript
+                                    }
                                     if (!vm.hasCreds) return@evaluateJavascript
-                                    if (state.autoSubmitted && h in trusted()) vm.prefs.credsRejected = true
+                                    if (state.autoSubmitted && SiteRules.autoSubmits(h, vm.prefs.casHost)) view.evaluateJavascript(PAGE_TEXT_JS) { t ->
+                                        val text = runCatching { org.json.JSONArray("[$t]").optString(0) }.getOrNull().orEmpty()
+                                        if (fr.scodocprime.app.data.CasLogin.saysWrongPasswordText(text)) vm.prefs.credsRejected = true
+                                    }
                                     when {
                                         h in trusted() -> fill(view)
                                         SiteRules.mayOfferFill(h, state.declined) -> state.askFill = h
