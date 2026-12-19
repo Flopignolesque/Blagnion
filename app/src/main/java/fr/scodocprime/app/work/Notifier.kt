@@ -215,7 +215,7 @@ object Notifier {
 
     @SuppressLint("MissingPermission")
     fun downloadDone(ctx: Context, id: Int, name: String, uri: android.net.Uri, mime: String): Boolean {
-        if (!canPost(ctx)) return false
+        if (!canPost(ctx) || fr.scodocprime.app.ui.site.isApp(mime, name)) return false
         val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

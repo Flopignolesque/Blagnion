@@ -287,6 +287,10 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
         return
     }
     val guess = URLUtil.guessFileName(url, disposition, mime)
+    if (isApp(mime, guess)) {
+        Toast.makeText(ctx, "Blagnion ne télécharge pas d'applis : ce fichier est bloqué.", Toast.LENGTH_LONG).show()
+        return
+    }
     state.closeDoc()
     var doc: DocPreview? = if (isPdf(mime, guess)) DocPreview(guess).also { state.doc = it } else null
     val id = (System.currentTimeMillis() and 0x3fffffff).toInt()
@@ -298,6 +302,7 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
             try {
                 val type = c.contentType?.substringBefore(';')?.trim()?.ifEmpty { null } ?: mime ?: "application/octet-stream"
                 val fileName = URLUtil.guessFileName(finalUrl, c.getHeaderField("Content-Disposition") ?: disposition, type)
+                if (isApp(type, fileName)) error("applis bloquées")
                 name = fileName
                 val total = c.contentLengthLong
                 if (isPdf(type, fileName)) {
@@ -349,6 +354,12 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
         }
     }
     doc?.job = job
+}
+
+internal fun isApp(mime: String?, name: String?): Boolean {
+    val m = mime?.lowercase()?.substringBefore(';')?.trim()
+    val n = name?.lowercase()?.trim().orEmpty()
+    return m == "application/vnd.android.package-archive" || listOf(".apk", ".apks", ".xapk", ".apkm", ".aab").any { n.endsWith(it) }
 }
 
 private fun openFinal(url: String, ua: String?, startHost: String, trusted: Set<String>): Pair<HttpURLConnection, String> {
