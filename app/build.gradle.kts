@@ -13,7 +13,7 @@ val buildNumber = mainCommits + versionOffset
 
 android {
     namespace = "fr.scodocprime.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = if (essai) "fr.scodocprime.app.essai" else "fr.scodocprime.app"
@@ -69,11 +69,11 @@ dependencies {
     robolectric15("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
-    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.activity:activity-compose:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
