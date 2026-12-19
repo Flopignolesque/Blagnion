@@ -604,7 +604,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun wipe(keepUser: Boolean) {
-        NotesWorker.cancel(app)
+        runCatching { NotesWorker.cancel(app) }
         runCatching { androidx.core.app.NotificationManagerCompat.from(app).cancelAll() }
         runCatching {
             CookieManager.getInstance().removeAllCookies(null)

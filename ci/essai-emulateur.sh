@@ -28,8 +28,8 @@ tap() {
   for i in $(seq 15); do
     XY=$(ui | python3 -c "
 import sys,re
-m=re.search(r'text=\"($1)\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',sys.stdin.read())
-print((int(m[2])+int(m[4]))//2,(int(m[3])+int(m[5]))//2) if m else print('')")
+m=re.search(r'text=\"('+re.escape(sys.argv[1])+r')\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',sys.stdin.read())
+print((int(m[2])+int(m[4]))//2,(int(m[3])+int(m[5]))//2) if m else print('')" "$1")
     if [ -n "$XY" ]; then adb shell input tap $XY; return 0; fi
     sleep 2
   done
@@ -44,7 +44,7 @@ alive() {
 }
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 12; alive "au lancement"
-tap "Problème ? Se connecter via le site" || true; sleep 10; alive "page de connexion web"
+tap "Problème ? Se connecter via le site"; sleep 10; alive "page de connexion web"
 adb shell input keyevent BACK; sleep 3; alive "retour"
 adb shell am force-stop "$P"
 adb shell monkey -p "$P" -c android.intent.category.LAUNCHER 1 >/dev/null
