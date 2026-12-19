@@ -64,7 +64,7 @@ class ScodocClient(
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     private fun parseJson(body: String): Any? {
-        val t = body.trim().removePrefix("﻿")
+        val t = body.trim().removePrefix("\uFEFF")
         return try {
             when {
                 t.startsWith("{") -> JSONObject(t)
