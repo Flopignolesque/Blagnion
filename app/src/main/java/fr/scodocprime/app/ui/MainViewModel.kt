@@ -762,6 +762,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         u = u.removePrefix("http://").removePrefix("https://")
         u = "https://$u"
         u = u.trimEnd('/').substringBefore("/services/").removeSuffix("/index.php").removeSuffix("/index.html")
+        val parsed = runCatching { java.net.URI(u) }.getOrNull()
+        if (parsed?.host.isNullOrEmpty() || parsed?.userInfo != null || parsed?.query != null || parsed?.fragment != null) {
+            message = "Adresse ScoDoc invalide"
+            return
+        }
         if (u == prefs.baseUrl) return
         val otherHost = host(u)?.lowercase() != host(prefs.baseUrl)?.lowercase()
         if (otherHost) {
