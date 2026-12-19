@@ -115,9 +115,6 @@ class AuditShotsTest {
         ui { vm.openNav(fr.scodocprime.app.data.NavItem.Notes); vm.open(Route.ModuleDetail("R1.01")) }; shot(k + "c_module")
         ui { vm.goHome() }
         nav(fr.scodocprime.app.data.NavItem.Settings); shot(k + "e_reglages")
-        rule.onAllNodes(hasText("connecter", substring = true), useUnmergedTree = true).fetchSemanticsNodes().forEach { println("## noeud " + it.config + " parent=" + it.parent?.config) }
-        rule.onNode(hasClickAction() and hasText("Se déconnecter")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); ui {}; shot(k + "i_deconnexion")
-        rule.onAllNodesWithText("Annuler").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); ui {}
         up(); up(); up(); up(); shot(k + "h_reglages4")
         nav(fr.scodocprime.app.data.NavItem.Simulator); up(); shot(k + "d_simu")
         ui { vm.goHome(); MainViewModel::class.java.getDeclaredMethod("setSessionProblem", String::class.java).apply { isAccessible = true }.invoke(vm, "Session expirée") }; shot(k + "j_bandeau")
