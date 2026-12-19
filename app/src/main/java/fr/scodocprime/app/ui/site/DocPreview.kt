@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -157,72 +158,40 @@ private fun openWith(ctx: Context, file: File, mime: String) {
         .onFailure { Toast.makeText(ctx, "Aucune appli pour ouvrir ce fichier", Toast.LENGTH_SHORT).show() }
 }
 
-private class PdfPages(file: File, private val width: Int) {
-    private val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-    private val renderer = try {
-        PdfRenderer(fd)
-    } catch (e: Exception) {
-        fd.close()
-        throw e
-    }
-    private var closed = false
-    private val sizes: List<Pair<Int, Int>> = (0 until renderer.pageCount).map { i ->
-        val p = renderer.openPage(i)
-        try { p.width to p.height } finally { p.close() }
-    }
-
-    fun html(): String = buildString {
-        append("<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=6\">")
-        append("<style>html,body{margin:0;background:#525659}img{display:block;width:calc(100% - 12px);height:auto;margin:6px auto;background:#fff}</style>")
-        append("</head><body>")
-        sizes.forEachIndexed { i, (w, h) -> append("<img loading=\"lazy\" width=\"$w\" height=\"$h\" src=\"p/$i.jpg\" alt=\"\">") }
-        append("</body></html>")
-    }
-
-    @Synchronized
-    fun jpeg(i: Int): ByteArray? {
-        if (closed || i !in sizes.indices) return null
-        val (pw, ph) = sizes[i]
-        val w = width
-        val h = (w.toLong() * ph / pw.coerceAtLeast(1)).toInt().coerceIn(1, 8000)
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        try {
-            bmp.eraseColor(android.graphics.Color.WHITE)
-            val p = renderer.openPage(i)
-            try { p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) } finally { p.close() }
-            return ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
-        } finally {
-            bmp.recycle()
-        }
-    }
-
-    @Synchronized
-    fun close() {
-        if (closed) return
-        closed = true
-        renderer.close()
-        fd.close()
-    }
+private fun pagesHtml(sizes: List<Pair<Int, Int>>): String = buildString {
+    append("<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=6\">")
+    append("<style>html,body{margin:0;background:#525659}img{display:block;width:calc(100% - 12px);height:auto;margin:6px auto;background:#fff}</style>")
+    append("</head><body>")
+    sizes.forEachIndexed { i, (w, h) -> append("<img loading=\"lazy\" width=\"$w\" height=\"$h\" src=\"p/$i.jpg\" alt=\"\">") }
+    append("</body></html>")
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun PdfPagesView(file: File) {
     val ctx = LocalContext.current
-    val pages = remember(file) {
-        runCatching { PdfPages(file, (ctx.resources.displayMetrics.widthPixels * 3 / 2).coerceIn(600, 2000)) }.getOrNull()
+    val width = remember { (ctx.resources.displayMetrics.widthPixels * 3 / 2).coerceIn(600, 2000) }
+    var opened by remember(file) { mutableStateOf(false) }
+    var pages by remember(file) { mutableStateOf<fr.scodocprime.app.pdf.IsolatedPdf?>(null) }
+    LaunchedEffect(file) {
+        pages = fr.scodocprime.app.pdf.IsolatedPdf.open(ctx, file)
+        opened = true
     }
-    DisposableEffect(pages) { onDispose { pages?.close() } }
-    if (pages == null) {
-        Text("Ce PDF ne peut pas être affiché ici (protégé ou abîmé). Essaie « Ouvrir avec ».", Modifier.padding(24.dp), textAlign = TextAlign.Center)
+    DisposableEffect(pages) {
+        val p = pages
+        onDispose { p?.close() }
+    }
+    val doc = pages
+    if (doc == null) {
+        if (opened) Text("Ce PDF ne peut pas être affiché ici (protégé ou abîmé). Essaie « Ouvrir avec ».", Modifier.padding(24.dp), textAlign = TextAlign.Center)
+        else LinearProgressIndicator(Modifier.width(200.dp))
         return
     }
-    val loader = remember(pages) {
+    val loader = remember(doc) {
         WebViewAssetLoader.Builder().addPathHandler("/pdf/") { path ->
             when {
-                path == "index.html" -> WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(pages.html().toByteArray()))
+                path == "index.html" -> WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(pagesHtml(doc.sizes).toByteArray()))
                 path.startsWith("p/") && path.endsWith(".jpg") ->
-                    path.removePrefix("p/").removeSuffix(".jpg").toIntOrNull()?.let(pages::jpeg)
+                    path.removePrefix("p/").removeSuffix(".jpg").toIntOrNull()?.let { doc.jpeg(it, width) }
                         ?.let { WebResourceResponse("image/jpeg", null, ByteArrayInputStream(it)) }
                 else -> null
             }

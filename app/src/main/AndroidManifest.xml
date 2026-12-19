@@ -408,6 +408,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <service
+            android:name=".pdf.PdfService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":pdf" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
