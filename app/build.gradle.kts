@@ -18,7 +18,7 @@ android {
     defaultConfig {
         applicationId = if (essai) "fr.scodocprime.app.essai" else "fr.scodocprime.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = if (essai) "1.0.$buildNumber-essai" else "1.0.$buildNumber"
         manifestPlaceholders["appLabel"] = if (essai) "Blagnion essai" else "Blagnion"
