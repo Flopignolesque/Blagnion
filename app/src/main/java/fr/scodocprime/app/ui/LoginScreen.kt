@@ -145,6 +145,15 @@ fun WebLoginScreen(vm: MainViewModel) {
                                 return false
                             }
 
+                            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                                view.destroy()
+                                webView = null
+                                vm.webLogin = false
+                                vm.showLoginMessage("La page de connexion s'est fermée. Réessaie.")
+                                return true
+                            }
+
                             override fun onPageFinished(view: WebView, url: String?) {
                                 CookieManager.getInstance().flush()
                                 val trusted = vm.isTrustedLoginPage(url, navigatedAway)

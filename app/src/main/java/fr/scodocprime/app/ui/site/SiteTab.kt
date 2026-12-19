@@ -74,6 +74,16 @@ class SiteState(val startUrl: String) {
     var pendingTarget: String? = null
     var loginTried = false
     var doc by mutableStateOf<DocPreview?>(null)
+    var generation by mutableIntStateOf(0)
+
+    fun rendererGone(view: WebView) {
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        if (web === view) web = null
+        view.destroy()
+        autoSubmitted = false
+        progress = 0
+        generation++
+    }
 
     fun closeDoc() {
         doc?.job?.cancel()
@@ -156,6 +166,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
+            androidx.compose.runtime.key(state.generation) {
             AndroidView(
                 factory = { c ->
                     val wv = state.web ?: WebView(c).apply {
@@ -205,6 +216,11 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 
                             override fun onPageCommitVisible(view: WebView, url: String?) {
                                 irisFix(view, url)
+                            }
+
+                            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                                state.rendererGone(view)
+                                return true
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
@@ -265,6 +281,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            }
             if (state.blank) BlankFallback(state)
             if (state.progress in 1..99) {
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())

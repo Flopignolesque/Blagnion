@@ -214,6 +214,12 @@ private fun PdfPagesView(file: File) {
                             ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+
+                    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        (view.parent as? ViewGroup)?.removeView(view)
+                        view.destroy()
+                        return true
+                    }
                 }
                 loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/pdf/index.html")
             }
