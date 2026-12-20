@@ -18,7 +18,7 @@ android {
     defaultConfig {
         applicationId = if (essai) "fr.scodocprime.app.essai" else "fr.scodocprime.app"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = buildNumber
         versionName = if (essai) "1.0.$buildNumber-essai" else "1.0.$buildNumber"
         manifestPlaceholders["appLabel"] = if (essai) "Blagnion essai" else "Blagnion"
@@ -63,7 +63,7 @@ tasks.register<Copy>("robolectricSdk") {
 
 dependencies {
     robolectric14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
-    robolectric15("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+    robolectric15("org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.20.0")
@@ -83,11 +83,11 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.4.21")
-    testImplementation("org.json:json:20240303")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("org.json:json:20261213")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 
 kotlin {
