@@ -94,8 +94,9 @@ jobs:
             ./gradlew --no-daemon testDebugUnitTest assembleRelease
             mv app/build/outputs/apk/release/app-release-unsigned.apk Blagnion-non-signe.apk
           else
-            ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pessai
-            mv app/build/outputs/apk/release/app-release.apk Blagnion-essai.apk
+            ./gradlew --no-daemon lintRelease -Pessai --continue || true
+            python3 ci/lint.py
+            exit 1
           fi
       - name: Rapports de tests
         if: failure()
