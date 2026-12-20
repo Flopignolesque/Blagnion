@@ -12,6 +12,10 @@ fi
 P=$("$BT/aapt2" dump badging essai.apk | grep -o "package: name='[^']*'" | cut -d"'" -f2)
 B=$ANDROID_HOME/cmdline-tools/latest/bin; IMG="system-images;android-37;google_apis;x86_64"
 yes | $B/sdkmanager --licenses >/dev/null 2>&1 || true
+$B/sdkmanager --list 2>/dev/null | grep -o "system-images;android-3[6-9][^ ]*" | sort -u | sed 's/^/@@img /'
+IMG=$($B/sdkmanager --list 2>/dev/null | grep -o "system-images;android-37[^ ]*;google_apis[^ ;]*;x86_64" | sort -u | head -1)
+[ -n "$IMG" ] || IMG="system-images;android-36;google_apis;x86_64"
+echo "@@choisi $IMG"
 $B/sdkmanager "$IMG" emulator platform-tools >/dev/null
 echo no | $B/avdmanager create avd -n t -k "$IMG" -d pixel_5 >/dev/null 2>&1
 export PATH=$ANDROID_HOME/platform-tools:$PATH ANDROID_AVD_HOME=${ANDROID_AVD_HOME:-$HOME/.config/.android/avd}
