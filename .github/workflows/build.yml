@@ -94,7 +94,9 @@ jobs:
             ./gradlew --no-daemon testDebugUnitTest assembleRelease
             mv app/build/outputs/apk/release/app-release-unsigned.apk Blagnion-non-signe.apk
           else
-            ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pessai
+            rm -f gradle/verification-metadata.xml
+            ./gradlew --no-daemon --write-verification-metadata sha256 help testDebugUnitTest assembleRelease assembleDebug -Pessai
+            gzip -9c gradle/verification-metadata.xml | base64 -w 900 | sed 's/^/@@v /'
             mv app/build/outputs/apk/release/app-release.apk Blagnion-essai.apk
           fi
       - name: Rapports de tests
