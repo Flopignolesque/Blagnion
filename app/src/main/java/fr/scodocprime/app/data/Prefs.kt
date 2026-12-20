@@ -152,10 +152,7 @@ class Prefs(context: Context) {
 
     private fun secret(key: String): String? {
         val v = sp.getString(key, null) ?: return null
-        if (!v.startsWith(SEALED)) {
-            putSecret(key, v, commit = true)
-            return v
-        }
+        if (!v.startsWith(SEALED)) return v
         return Crypto.decrypt(v.removePrefix(SEALED), Crypto.DATA, key) ?: run {
             sp.edit(commit = true) { remove(key) }
             null
@@ -164,7 +161,7 @@ class Prefs(context: Context) {
 
     private fun putSecret(key: String, value: String, commit: Boolean = false) {
         val sealed = runCatching { SEALED + Crypto.encrypt(value, Crypto.DATA, key) }.getOrNull()
-        sp.edit(commit = commit) { if (sealed == null) remove(key) else putString(key, sealed) }
+        sp.edit(commit = commit) { putString(key, sealed ?: value) }
     }
 
     fun sealPersonal() {
