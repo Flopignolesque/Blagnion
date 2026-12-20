@@ -67,7 +67,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private val creds = CredentialStore(prefs)
 
     var screen by mutableStateOf(
-        if (!prefs.loggedOut && (prefs.cachedSemestres() != null || creds.has())) Screen.Main else Screen.Login
+        if (!prefs.loggedOut && (prefs.hasCachedSemestres() || creds.has())) Screen.Main else Screen.Login
     )
         private set
     private var currentTab by mutableStateOf(Tab.Home)
@@ -237,6 +237,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (prefs.loggedOut) {
             wipe(keepUser = prefs.credPass == null && prefs.credUser != null)
         } else {
+            runCatching { prefs.sealPersonal() }
             loadCache()
             if (screen == Screen.Main) refresh()
             if (prefs.notifEnabled || prefs.mailNotif) NotesWorker.schedule(app, prefs.freqMinutes)
@@ -456,13 +457,18 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         val cas = prefs.casHost
         return when {
             h == base || h == cas -> true
-            cas == null && !navigatedAway -> { pendingCasHost = h; true }
+            cas == null && !navigatedAway && fr.scodocprime.app.data.KnownSites.mayBeCas(prefs.baseUrl, h) -> { pendingCasHost = h; true }
             else -> false
         }
     }
 
     fun showLoginMessage(msg: String) {
         loginMessage = msg
+    }
+
+    fun captureOrigins(): Set<String> {
+        val cas = prefs.casHost ?: return setOf("*")
+        return setOfNotNull(host(prefs.baseUrl)?.lowercase(), cas).map { "https://$it" }.toSet()
     }
 
     fun isCaptureOrigin(origin: String): Boolean {
@@ -612,6 +618,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
         runCatching { android.webkit.WebStorage.getInstance().deleteAllData() }
         prefs.wipePersonal(keepUser)
+        fr.scodocprime.app.data.Crypto.forget(fr.scodocprime.app.data.Crypto.DATA)
+        if (!keepUser) fr.scodocprime.app.data.Crypto.forget(fr.scodocprime.app.data.Crypto.CREDS)
         listOf("export", "docs", "WebView").forEach { runCatching { File(app.cacheDir, it).deleteRecursively() } }
     }
 
@@ -754,6 +762,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         u = u.removePrefix("http://").removePrefix("https://")
         u = "https://$u"
         u = u.trimEnd('/').substringBefore("/services/").removeSuffix("/index.php").removeSuffix("/index.html")
+        val parsed = runCatching { java.net.URI(u) }.getOrNull()
+        if (parsed?.host.isNullOrEmpty() || parsed?.userInfo != null || parsed?.query != null || parsed?.fragment != null) {
+            message = "Adresse ScoDoc invalide"
+            return
+        }
         if (u == prefs.baseUrl) return
         val otherHost = host(u)?.lowercase() != host(prefs.baseUrl)?.lowercase()
         if (otherHost) {

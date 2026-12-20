@@ -113,7 +113,7 @@ class FlopClient(
     private fun <T> parseOrFail(body: String, parse: (String) -> T): T = try { parse(body) } catch (e: JSONException) {
         throw FlopError(FlopError.Kind.Parse)
     } catch (e: RuntimeException) {
-        if (e is FlopError) throw e else throw FlopError(FlopError.Kind.Parse)
+        throw FlopError(FlopError.Kind.Parse)
     }
 
     private suspend fun <T : Any> stored(path: String, parse: (String) -> T): Stored<T>? = withContext(Dispatchers.IO) {

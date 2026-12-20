@@ -92,6 +92,12 @@ fun SettingsScreen(vm: MainViewModel) {
 
     LaunchedEffect(revealed) { if (revealed != null) { delay(20_000); revealed = null } }
     DisposableEffect(Unit) { onDispose { revealed = null } }
+    DisposableEffect(revealed != null) {
+        val w = activity?.window
+        val shown = revealed != null
+        if (shown) w?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { if (shown && !vm.lockEnabled) w?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
     }
@@ -243,13 +249,13 @@ fun SettingsScreen(vm: MainViewModel) {
                             if (vm.mailTesting) "Connexion à la messagerie…" else "Expéditeur et objet, masqués sur l'écran verrouillé",
                             vm.mailNotif, enabled = !vm.mailTesting,
                         ) { vm.toggleMailNotif(it) }
-                        if (vm.notifEnabled) {
+                        if (vm.notifEnabled || vm.mailNotif) {
                             SwitchRow(
-                                "Afficher la note sur l'écran verrouillé",
-                                if (vm.lockEnabled) "Impossible tant que l'appli est verrouillée" else "Sinon, « Nouvelle note » s'affiche jusqu'au déverrouillage",
+                                "Détail sur l'écran verrouillé",
+                                if (vm.lockEnabled) "Impossible tant que l'appli est verrouillée" else "Notes, mails et téléchargements. Sinon, seul « Nouvelle note » ou « Nouveau mail » s'affiche",
                                 vm.notesOnLockScreen && !vm.lockEnabled,
                                 enabled = !vm.lockEnabled,
-                            ) { vm.changeNotesOnLockScreen(it) }
+                            ) { on -> if (on) authThen("Afficher le détail sur l'écran verrouillé") { vm.changeNotesOnLockScreen(true) } else vm.changeNotesOnLockScreen(false) }
                         }
                         if (vm.notifEnabled || vm.mailNotif) {
                             ChoiceRow("Vérifier toutes les", listOf(15 to "15 min", 30 to "30 min", 60 to "1 h"), vm.freq) {
@@ -315,7 +321,7 @@ fun SettingsScreen(vm: MainViewModel) {
                             supportingContent = { Text("Fichier JSON de ton relevé (contient tes notes et ton nom) pour améliorer l'appli") },
                             leadingContent = { Icon(Icons.Default.Share, null) },
                             modifier = Modifier.clickable {
-                                scope.launch {
+                                authThen("Exporter les données") { scope.launch {
                                     val f = vm.exportFile()
                                     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
                                     val send = Intent(Intent.ACTION_SEND)
@@ -323,7 +329,7 @@ fun SettingsScreen(vm: MainViewModel) {
                                         .putExtra(Intent.EXTRA_STREAM, uri)
                                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     ctx.startActivity(Intent.createChooser(send, "Exporter les données"))
-                                }
+                                } }
                             },
                             colors = transparent(),
                         )
@@ -355,7 +361,7 @@ fun SettingsScreen(vm: MainViewModel) {
                                 devTaps++
                                 if (devTaps >= 7) {
                                     devTaps = 0
-                                    vm.changeDevMode(true)
+                                    authThen("Activer le mode développeur") { vm.changeDevMode(true) }
                                 }
                             },
                             colors = transparent(),

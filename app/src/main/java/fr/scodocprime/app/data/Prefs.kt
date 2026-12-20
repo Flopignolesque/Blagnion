@@ -129,8 +129,8 @@ class Prefs(context: Context) {
         set(v) = sp.edit { putInt("theme", v) }
 
     var casHost: String?
-        get() = sp.getString("casHost", null)
-        set(v) = sp.edit { putString("casHost", v) }
+        get() = sp.getString("casHost", null)?.takeIf { KnownSites.mayBeCas(baseUrl, it) } ?: KnownSites.defaultCas(baseUrl)
+        set(v) = sp.edit { if (v == null || !KnownSites.mayBeCas(baseUrl, v)) remove("casHost") else putString("casHost", v) }
 
     var palette: Int
         get() = sp.getInt("palette", 0)
@@ -150,27 +150,51 @@ class Prefs(context: Context) {
         get() = sp.getString("credPass", null)
         set(v) = sp.edit { putString("credPass", v) }
 
+    private fun secret(key: String): String? {
+        val v = sp.getString(key, null) ?: return null
+        if (!v.startsWith(SEALED)) {
+            putSecret(key, v, commit = true)
+            return v
+        }
+        return Crypto.decrypt(v.removePrefix(SEALED), Crypto.DATA, key) ?: run {
+            sp.edit(commit = true) { remove(key) }
+            null
+        }
+    }
+
+    private fun putSecret(key: String, value: String, commit: Boolean = false) {
+        val sealed = runCatching { SEALED + Crypto.encrypt(value, Crypto.DATA, key) }.getOrNull()
+        sp.edit(commit = commit) { if (sealed == null) remove(key) else putString(key, sealed) }
+    }
+
+    fun sealPersonal() {
+        sp.all.forEach { (k, v) -> if (v is String && isSecret(k) && !v.startsWith(SEALED)) putSecret(k, v, commit = true) }
+    }
+
     fun snapshot(sem: String): Map<String, String>? {
-        val s = sp.getString("snap_$sem", null) ?: return null
-        val o = JSONObject(s)
+        val s = secret("snap_$sem") ?: return null
+        val o = runCatching { JSONObject(s) }.getOrNull() ?: return null
         return o.keys().asSequence().associateWith { o.getString(it) }
     }
 
-    fun saveSnapshot(sem: String, map: Map<String, String>) =
-        sp.edit(commit = true) { putString("snap_$sem", JSONObject(map).toString()) }
+    fun saveSnapshot(sem: String, map: Map<String, String>) = putSecret("snap_$sem", JSONObject(map).toString(), commit = true)
 
-    fun events(): List<NoteEvent> = NoteEvent.listFromJson(sp.getString("events", null))
-    fun saveEvents(l: List<NoteEvent>) = sp.edit(commit = true) { putString("events", NoteEvent.listToJson(l)) }
+    fun events(): List<NoteEvent> = NoteEvent.listFromJson(secret("events"))
+    fun saveEvents(l: List<NoteEvent>) = putSecret("events", NoteEvent.listToJson(l), commit = true)
 
     companion object {
+        private const val SEALED = "s1:"
+        private fun isSecret(k: String) = k == "events" || k == "cache_sems" || k.startsWith("cache_rel_") || k.startsWith("snap_")
         private val PERSONAL = setOf(
             "credPass", "events", "selectedSem", "examLinks", "mailLastSeen", "credsRejected", "mailCredsRejected",
             "mailTroubleNotified", "authNotified", "lastCheck", "casFails", "mailFails", "pendingUpdate", "lockTries",
         )
     }
 
-    fun cachedSemestres(): String? = sp.getString("cache_sems", null)
-    fun cacheSemestres(json: String) = sp.edit { putString("cache_sems", json) }
-    fun cachedReleve(sem: String): String? = sp.getString("cache_rel_$sem", null)
-    fun cacheReleve(sem: String, json: String) = sp.edit { putString("cache_rel_$sem", json) }
+    fun cachedSemestres(): String? = secret("cache_sems")
+    fun cacheSemestres(json: String) = putSecret("cache_sems", json)
+    fun cachedReleve(sem: String): String? = secret("cache_rel_$sem")
+    fun cacheReleve(sem: String, json: String) = putSecret("cache_rel_$sem", json)
+
+    fun hasCachedSemestres(): Boolean = sp.contains("cache_sems")
 }

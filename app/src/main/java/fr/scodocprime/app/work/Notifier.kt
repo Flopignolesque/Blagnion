@@ -59,6 +59,11 @@ object Notifier {
     private fun canPost(ctx: Context) = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
+    private fun hideDetails(ctx: Context): Boolean = Prefs(ctx).let { !it.notesOnLockScreen || it.lockEnabled }
+
+    private fun detailVisibility(ctx: Context): Int =
+        if (hideDetails(ctx)) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PUBLIC
+
     private fun openApp(ctx: Context, news: Boolean): PendingIntent = PendingIntent.getActivity(
         ctx, if (news) 1 else 0,
         Intent(ctx, MainActivity::class.java)
@@ -75,28 +80,37 @@ object Notifier {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    fun mailNotification(ctx: Context, title: String, text: String?): NotificationCompat.Builder {
-        fun base(t: String) = NotificationCompat.Builder(ctx, CHANNEL_MAIL)
-            .setSmallIcon(R.drawable.ic_stat_note)
-            .setContentTitle(t)
-            .setAutoCancel(true)
-            .setContentIntent(openMail(ctx))
-        return base(title)
+    private const val GROUP_MAILS = "fr.scodocprime.MAILS"
+
+    private fun mailBase(ctx: Context, title: String) = NotificationCompat.Builder(ctx, CHANNEL_MAIL)
+        .setSmallIcon(R.drawable.ic_stat_note)
+        .setContentTitle(title)
+        .setAutoCancel(true)
+        .setGroup(GROUP_MAILS)
+        .setContentIntent(openMail(ctx))
+
+    fun mailNotification(ctx: Context, title: String, text: String?): NotificationCompat.Builder =
+        mailBase(ctx, title)
             .setContentText(text)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(base("Nouveau mail").build())
-    }
+            .setVisibility(detailVisibility(ctx))
+            .setPublicVersion(mailBase(ctx, "Nouveau mail").build())
 
     @SuppressLint("MissingPermission")
     fun notifyMails(ctx: Context, mails: List<fr.scodocprime.app.mail.Mail>, hidden: Boolean) {
         if (!canPost(ctx) || mails.isEmpty()) return
         ensureChannels(ctx)
         val nm = NotificationManagerCompat.from(ctx)
+        val label = if (mails.size == 1) "Nouveau mail" else "${mails.size} nouveaux mails"
         when {
-            hidden -> nm.notify(ID_MAIL_SUMMARY, mailNotification(ctx, if (mails.size == 1) "Nouveau mail" else "${mails.size} nouveaux mails", null).build())
+            hidden -> nm.notify(ID_MAIL_SUMMARY, mailBase(ctx, label).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build())
             mails.size <= 3 -> mails.forEach { nm.notify("mail-${it.id}".hashCode(), mailNotification(ctx, it.from, it.subject).build()) }
-            else -> nm.notify(ID_MAIL_SUMMARY, mailNotification(ctx, "${mails.size} nouveaux mails", mails.map { it.from }.distinct().take(4).joinToString(", ")).build())
+            else -> nm.notify("mail-many".hashCode(), mailNotification(ctx, label, mails.map { it.from }.distinct().take(4).joinToString(", ")).build())
         }
+        if (!hidden && hideDetails(ctx)) nm.notify(
+            ID_MAIL_SUMMARY,
+            mailBase(ctx, label).setContentText("Ouvre Blagnion pour le voir").setGroupSummary(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build(),
+        )
     }
 
     @SuppressLint("MissingPermission")
@@ -120,7 +134,8 @@ object Notifier {
         val group = "fr.scodocprime.NOTES"
         val prefs = Prefs(ctx)
         val vocab = Themes.byId(prefs.activeTheme).vocab
-        val visibility = if (prefs.notesOnLockScreen && !prefs.lockEnabled) NotificationCompat.VISIBILITY_PUBLIC else NotificationCompat.VISIBILITY_PRIVATE
+        val hide = hideDetails(ctx)
+        val visibility = if (hide) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PUBLIC
         fun hidden(title: String) = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
             .setSmallIcon(R.drawable.ic_stat_note)
             .setContentTitle(title)
@@ -147,15 +162,16 @@ object Notifier {
                 .build()
             nm.notify(n.key.hashCode(), notif)
         }
-        if (notes.size > 1) {
+        if (notes.size > 1 || hide) {
+            val label = if (notes.size == 1) "Nouvelle note" else "${notes.size} nouvelles notes"
             val summary = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
                 .setSmallIcon(R.drawable.ic_stat_note)
-                .setContentTitle("${notes.size} nouvelles notes")
-                .setContentText(notes.joinToString(", ") { it.moduleCode })
+                .setContentTitle(label)
+                .setContentText(if (hide) "Ouvre Blagnion pour la voir" else notes.joinToString(", ") { it.moduleCode })
                 .setGroup(group)
                 .setGroupSummary(true)
-                .setVisibility(visibility)
-                .setPublicVersion(hidden("${notes.size} nouvelles notes"))
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setPublicVersion(hidden(label))
                 .setAutoCancel(true)
                 .setContentIntent(openApp(ctx, true))
                 .build()
@@ -190,6 +206,7 @@ object Notifier {
             .setContentTitle(name ?: "Téléchargement")
             .setContentText(if (total > 0) "Téléchargement… $pct %" else "Téléchargement…")
             .setProgress(100, pct, total <= 0)
+            .setVisibility(detailVisibility(ctx))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build())
@@ -198,7 +215,7 @@ object Notifier {
 
     @SuppressLint("MissingPermission")
     fun downloadDone(ctx: Context, id: Int, name: String, uri: android.net.Uri, mime: String): Boolean {
-        if (!canPost(ctx)) return false
+        if (!canPost(ctx) || fr.scodocprime.app.ui.site.isApp(mime, name)) return false
         val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -206,6 +223,7 @@ object Notifier {
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(name)
             .setContentText("Téléchargement terminé · appuie pour ouvrir")
+            .setVisibility(detailVisibility(ctx))
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build())
@@ -219,6 +237,7 @@ object Notifier {
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle(name ?: "Téléchargement")
             .setContentText("Échec du téléchargement" + (reason?.let { " ($it)" } ?: ""))
+            .setVisibility(detailVisibility(ctx))
             .setAutoCancel(true)
             .build())
         return true

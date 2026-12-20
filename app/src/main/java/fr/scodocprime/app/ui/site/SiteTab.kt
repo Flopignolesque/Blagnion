@@ -74,6 +74,16 @@ class SiteState(val startUrl: String) {
     var pendingTarget: String? = null
     var loginTried = false
     var doc by mutableStateOf<DocPreview?>(null)
+    var generation by mutableIntStateOf(0)
+
+    fun rendererGone(view: WebView) {
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        if (web === view) web = null
+        view.destroy()
+        autoSubmitted = false
+        progress = 0
+        generation++
+    }
 
     fun closeDoc() {
         doc?.job?.cancel()
@@ -156,6 +166,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
+            androidx.compose.runtime.key(state.generation) {
             AndroidView(
                 factory = { c ->
                     val wv = state.web ?: WebView(c).apply {
@@ -178,11 +189,14 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                                 val u = request.url
-                                if (u.scheme == "mailto" || u.scheme == "tel") {
-                                    runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, u)) }
+                                val scheme = u.scheme?.lowercase()
+                                if (scheme == "mailto" || scheme == "tel") {
+                                    if (request.hasGesture()) runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, u)) }
                                     return true
                                 }
-                                val h = u.host?.lowercase() ?: return false
+                                if (scheme in setOf("about", "blob", "data", "javascript")) return false
+                                if (scheme != "https" && scheme != "http") return true
+                                val h = u.host?.lowercase() ?: return true
                                 if (request.isForMainFrame) SiteRules.httpsUpgrade(u.toString(), host(state.startUrl), trusted())?.let {
                                     view.loadUrl(it)
                                     return true
@@ -202,6 +216,11 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
 
                             override fun onPageCommitVisible(view: WebView, url: String?) {
                                 irisFix(view, url)
+                            }
+
+                            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                                state.rendererGone(view)
+                                return true
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
@@ -262,6 +281,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            }
             if (state.blank) BlankFallback(state)
             if (state.progress in 1..99) {
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
@@ -284,6 +304,10 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
         return
     }
     val guess = URLUtil.guessFileName(url, disposition, mime)
+    if (isApp(mime, guess)) {
+        Toast.makeText(ctx, "Blagnion ne télécharge pas d'applis : ce fichier est bloqué.", Toast.LENGTH_LONG).show()
+        return
+    }
     state.closeDoc()
     var doc: DocPreview? = if (isPdf(mime, guess)) DocPreview(guess).also { state.doc = it } else null
     val id = (System.currentTimeMillis() and 0x3fffffff).toInt()
@@ -295,6 +319,7 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
             try {
                 val type = c.contentType?.substringBefore(';')?.trim()?.ifEmpty { null } ?: mime ?: "application/octet-stream"
                 val fileName = URLUtil.guessFileName(finalUrl, c.getHeaderField("Content-Disposition") ?: disposition, type)
+                if (isApp(type, fileName)) error("applis bloquées")
                 name = fileName
                 val total = c.contentLengthLong
                 if (isPdf(type, fileName)) {
@@ -346,6 +371,12 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
         }
     }
     doc?.job = job
+}
+
+internal fun isApp(mime: String?, name: String?): Boolean {
+    val m = mime?.lowercase()?.substringBefore(';')?.trim()
+    val n = name?.lowercase()?.trim().orEmpty()
+    return m == "application/vnd.android.package-archive" || listOf(".apk", ".apks", ".xapk", ".apkm", ".aab").any { n.endsWith(it) }
 }
 
 private fun openFinal(url: String, ua: String?, startHost: String, trusted: Set<String>): Pair<HttpURLConnection, String> {

@@ -123,11 +123,14 @@ fun WebLoginScreen(vm: MainViewModel) {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.saveFormData = false
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         val cm = CookieManager.getInstance()
                         cm.setAcceptCookie(true)
                         cm.setAcceptThirdPartyCookies(this, true)
                         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-                            WebViewCompat.addWebMessageListener(this, "ScodocPrime", setOf("*")) { _, message, origin, isMainFrame, _ ->
+                            WebViewCompat.addWebMessageListener(this, "ScodocPrime", vm.captureOrigins()) { _, message, origin, isMainFrame, _ ->
                                 if (!isMainFrame || !vm.isCaptureOrigin(origin.toString())) return@addWebMessageListener
                                 val o = runCatching { org.json.JSONObject(message.data ?: "") }.getOrNull() ?: return@addWebMessageListener
                                 vm.onCredentialsTyped(o.optString("u"), o.optString("p"))
@@ -140,6 +143,15 @@ fun WebLoginScreen(vm: MainViewModel) {
                                 if (h == baseHost) navigatedAway = false
                                 else if (request.hasGesture() && h != vm.prefs.casHost) navigatedAway = true
                                 return false
+                            }
+
+                            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                                (view.parent as? android.view.ViewGroup)?.removeView(view)
+                                view.destroy()
+                                webView = null
+                                vm.webLogin = false
+                                vm.showLoginMessage("La page de connexion s'est fermée. Réessaie.")
+                                return true
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {

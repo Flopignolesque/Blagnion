@@ -54,8 +54,9 @@ class SiteRulesTest {
 
     @Test
     fun fillIsOnlyOfferedOnUniversitySites() {
-        assertTrue(SiteRules.mayOfferFill("idp.univ-tlse2.fr", emptySet()))
-        assertFalse(SiteRules.mayOfferFill("idp.univ-tlse2.fr", setOf("idp.univ-tlse2.fr")))
+        assertTrue(SiteRules.mayOfferFill("cas.univ-tlse2.fr", emptySet()))
+        assertFalse(SiteRules.mayOfferFill("cas.univ-tlse2.fr", setOf("cas.univ-tlse2.fr")))
+        assertFalse(SiteRules.mayOfferFill("blog.univ-tlse2.fr", emptySet()))
         assertFalse(SiteRules.mayOfferFill("univ-tlse2.fr.evil.com", emptySet()))
         assertFalse(SiteRules.mayOfferFill("login-ent.com", emptySet()))
     }
