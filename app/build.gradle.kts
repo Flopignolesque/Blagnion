@@ -13,6 +13,7 @@ val buildNumber = mainCommits + versionOffset
 android {
     namespace = "fr.scodocprime.app"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = if (essai) "fr.scodocprime.app.essai" else "fr.scodocprime.app"
