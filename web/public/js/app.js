@@ -96,7 +96,7 @@ async function loadDist() {
 
 function showLogin(message) {
   state.releve = state.releve || null;
-  const screens = (actions.theme ? actions.theme() : null)?.screens || { loginTitle: "Blagnion", loginSubtitle: "Ton companion de l'IUT de Blagnac" };
+  const screens = (actions.theme ? actions.theme() : null)?.screens || { loginTitle: "Blagnion", loginSubtitle: "Ton compagnon de l'IUT de Blagnac" };
   const err = el("p", { class: "form-error", role: "alert", "aria-live": "polite", text: message || "" });
   const user = el("input", {
     id: "user", name: "username", type: "text", autocomplete: "username", autocapitalize: "none", spellcheck: "false",

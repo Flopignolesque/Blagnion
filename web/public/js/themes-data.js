@@ -50,7 +50,7 @@ export const THEMES = [
   },
   "screens": {
    "loginTitle": "Blagnion",
-   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "loginSubtitle": "Ton compagnon de l'IUT de Blagnac",
    "lockTitle": "Blagnion est verrouillé"
   },
   "transition": "Slide",
@@ -270,7 +270,7 @@ export const THEMES = [
   },
   "screens": {
    "loginTitle": "Blagnion",
-   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "loginSubtitle": "Ton compagnon de l'IUT de Blagnac",
    "lockTitle": "Blagnion est verrouillé"
   },
   "transition": "Curtain",
@@ -339,7 +339,7 @@ export const THEMES = [
   },
   "screens": {
    "loginTitle": "Blagnion",
-   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "loginSubtitle": "Ton compagnon de l'IUT de Blagnac",
    "lockTitle": "Blagnion est verrouillé"
   },
   "transition": "Bubble",
@@ -479,7 +479,7 @@ export const THEMES = [
   },
   "screens": {
    "loginTitle": "Blagnion",
-   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "loginSubtitle": "Ton compagnon de l'IUT de Blagnac",
    "lockTitle": "Blagnion est verrouillé"
   },
   "transition": "Glitch",
@@ -542,7 +542,7 @@ export const THEMES = [
   },
   "screens": {
    "loginTitle": "Blagnion",
-   "loginSubtitle": "Ton companion de l'IUT de Blagnac",
+   "loginSubtitle": "Ton compagnon de l'IUT de Blagnac",
    "lockTitle": "Blagnion est verrouillé"
   },
   "transition": "Zoom",

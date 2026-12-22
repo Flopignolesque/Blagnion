@@ -43,8 +43,8 @@ class DirectoryTest {
     fun tutorsDropEmailAndKeepDepartments() {
         val tutors = parseTutors(fixture("tutors-RT.json"))
         val t = tutors.first { it.username == "AAUP" }
-        assertEquals(Tutor("AAUP", "Anaïs", "AUPEIX", listOf("RT")), t)
-        assertEquals("Anaïs AUPEIX", tutorName(t, "AAUP"))
+        assertEquals(Tutor("AAUP", "Zoé", "EXEMPLE-AAUP", listOf("RT")), t)
+        assertEquals("Zoé EXEMPLE-AAUP", tutorName(t, "AAUP"))
         assertEquals("ZZ", tutorName(null, "ZZ"))
     }
 

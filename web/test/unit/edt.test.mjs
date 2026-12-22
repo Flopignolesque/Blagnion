@@ -187,7 +187,7 @@ test("pauses, titres, état d'un cours, horodatage", () => {
   assert.equal(E.targetTitle(T("group", "BUT1|BUT1"), rtIndex, new Map(), []), rtIndex.nodes.get("BUT1|BUT1").promoLabel);
   assert.equal(E.targetTitle(T("group", "BUT9|ZZ"), null, new Map(), []), "BUT9 · ZZ");
   assert.equal(E.targetTitle(T("room", "E104"), rtIndex, new Map(), []), "Salle E104");
-  assert.equal(E.targetTitle(T("tutor", "AAUP"), rtIndex, new Map([["AAUP", { username: "AAUP", firstName: "Anaïs", lastName: "AUPEIX", departments: ["RT"] }]]), []), "Anaïs AUPEIX");
+  assert.equal(E.targetTitle(T("tutor", "AAUP"), rtIndex, new Map([["AAUP", { username: "AAUP", firstName: "Zoé", lastName: "EXEMPLE-AAUP", departments: ["RT"] }]]), []), "Zoé EXEMPLE-AAUP");
   assert.equal(E.targetTitle(T("tutor", "SA"), rtIndex, new Map(), []), "SA");
   const r101 = rt.find((c) => c.moduleAbbrev === "R101");
   assert.equal(E.targetTitle(T("module", "R101"), rtIndex, new Map(), rt), `R101 · ${r101.moduleName}`);
@@ -218,8 +218,8 @@ test("départements, liens iCal, enseignants, modules, salles, recherche", () =>
   const amb = '<a href="/fr/ics/INFO/structural_group/1.ics">Copier ce lien - 1A</a><a href="/fr/ics/INFO/structural_group/2.ics">Copier ce lien - 1A</a>';
   assert.ok(!E.parseIcsLinks(amb).groups.has("1A"));
   const t = E.parseTutors(fx("tutors-RT.json")).find((x) => x.username === "AAUP");
-  assert.deepEqual(t, { username: "AAUP", firstName: "Anaïs", lastName: "AUPEIX", departments: ["RT"] });
-  assert.equal(E.tutorName(t, "AAUP"), "Anaïs AUPEIX");
+  assert.deepEqual(t, { username: "AAUP", firstName: "Zoé", lastName: "EXEMPLE-AAUP", departments: ["RT"] });
+  assert.equal(E.tutorName(t, "AAUP"), "Zoé EXEMPLE-AAUP");
   assert.equal(E.tutorName(null, "ZZ"), "ZZ");
   assert.deepEqual(E.parseModules(fx("modules-RT.json"))[0], { abbrev: "ACCBUT1", name: "Accueil BUT1", promo: "BUT1" });
   const rooms = E.parseRooms(fx("rooms-RT.json"));

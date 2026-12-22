@@ -50,7 +50,7 @@ class EdtLogicTest {
         assertEquals(rtIndex.nodes.getValue("BUT1|BUT1").promoLabel, targetTitle(Target.Group("BUT1|BUT1"), rtIndex, emptyMap(), emptyList()))
         assertEquals("BUT9 · ZZ", targetTitle(Target.Group("BUT9|ZZ"), null, emptyMap(), emptyList()))
         assertEquals("Salle E104", targetTitle(Target.Room("E104"), rtIndex, emptyMap(), emptyList()))
-        assertEquals("Anaïs AUPEIX", targetTitle(Target.Tutor("AAUP"), rtIndex, mapOf("AAUP" to Tutor("AAUP", "Anaïs", "AUPEIX", listOf("RT"))), emptyList()))
+        assertEquals("Zoé EXEMPLE-AAUP", targetTitle(Target.Tutor("AAUP"), rtIndex, mapOf("AAUP" to Tutor("AAUP", "Zoé", "EXEMPLE-AAUP", listOf("RT"))), emptyList()))
         assertEquals("SA", targetTitle(Target.Tutor("SA"), rtIndex, emptyMap(), emptyList()))
         val r101 = rt.first { it.moduleAbbrev == "R101" }
         assertEquals("R101 · ${r101.moduleName}", targetTitle(Target.Module("R101"), rtIndex, emptyMap(), rt))

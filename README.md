@@ -46,4 +46,4 @@ ce qui est stocké et les risques restants sont dans [`docs/web/SECURITE.md`](do
 - **Verrouillage biométrique** en option, avec masquage de l'appli dans les apps récentes. Changer l'adresse ScoDoc demande aussi l'empreinte et efface les identifiants enregistrés.
 - **Code ouvert** : tout est lisible ici. Aucune clé ni aucun mot de passe n'est posté.
 
-Blagnion n'est pas une appli officielle de l'IUT ou de l'université. Elle ne se réserve aucune responsabilité en cas de perte ou vol de données par des tiers.
+Blagnion n'est pas une appli officielle de l'IUT ou de l'université. Elle décline toute responsabilité en cas de perte ou de vol de données par des tiers.
