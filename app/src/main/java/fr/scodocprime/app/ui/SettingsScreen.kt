@@ -1,6 +1,8 @@
 package fr.scodocprime.app.ui
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -75,7 +78,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import fr.scodocprime.app.BuildConfig
 import fr.scodocprime.app.R
 import kotlinx.coroutines.delay
@@ -98,6 +104,11 @@ fun SettingsScreen(vm: MainViewModel) {
     var revealed by remember { mutableStateOf<String?>(null) }
     var rejected by remember { mutableStateOf(vm.prefs.credsRejected) }
     var trustedHosts by remember { mutableStateOf(vm.prefs.extraCasHosts.sorted()) }
+
+    var notifBlocked by remember { mutableStateOf(!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notifBlocked = !NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    }
 
     LaunchedEffect(revealed) { if (revealed != null) { delay(20_000); revealed = null } }
     DisposableEffect(Unit) { onDispose { revealed = null } }
@@ -252,6 +263,15 @@ fun SettingsScreen(vm: MainViewModel) {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
+                        if (notifBlocked && (vm.notifEnabled || vm.mailNotif)) {
+                            ListItem(
+                                headlineContent = { Text("Notifications bloquées par ton téléphone", color = MaterialTheme.colorScheme.error) },
+                                supportingContent = { Text("Appuie ici pour les autoriser dans les réglages") },
+                                leadingContent = { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error) },
+                                modifier = Modifier.clickable { openNotificationSettings(ctx) },
+                                colors = transparent(),
+                            )
+                        }
                         SwitchRow("Nouvelles notes", "Une notif dès qu'une note apparaît", vm.notifEnabled) { vm.toggleNotif(it) }
                         SwitchRow(
                             "Nouveaux mails",
@@ -461,6 +481,13 @@ fun SettingsScreen(vm: MainViewModel) {
             dismissButton = { TextButton(onClick = { showUrlDialog = false }) { Text("Annuler") } },
         )
     }
+}
+
+fun openNotificationSettings(ctx: Context) {
+    val notifications = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+    val details = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
+    runCatching { ctx.startActivity(notifications) }.onFailure { runCatching { ctx.startActivity(details) } }
 }
 
 @Composable
