@@ -356,16 +356,16 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         val shown = shownCheck
         if (prefs.loggedOut || check == 0L || check == shown) return
         val picked = selected.takeIf { userPickedSem }
-        val (c, saved) = withContext(Dispatchers.IO) { readCache(picked) to prefs.events() }
+        val c = withContext(Dispatchers.IO) { readCache(picked) }
         if (prefs.loggedOut || shownCheck != shown || selected.takeIf { userPickedSem } != picked || c.semId == null) return
         updateSemestres(c.semestres)
         if (c.semId != selected || c.releve != null) {
+            if (c.releve != releve) repartitions.clear()
             selected = c.semId
             releve = c.releve
-            repartitions.clear()
         }
-        if (!historyCleared) events = saved
-        shownCheck = check
+        if (!historyCleared) events = prefs.events()
+        if (c.semId == Parser.current(c.semestres)?.id) shownCheck = check
         if (check > lastAttempt) {
             error = null
             sessionProblem = null
@@ -376,7 +376,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         if (prefs.loggedOut) return
         viewModelScope.launch {
             syncCache()
-            if (shouldRefresh(System.currentTimeMillis(), prefs.lastCheck, lastAttempt, sessionProblem != null)) refresh()
+            if (shouldRefresh(System.currentTimeMillis(), shownCheck, lastAttempt, sessionProblem != null)) refresh()
         }
     }
 
@@ -423,6 +423,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 prefs.cacheSemestres(raw)
                 updateSemestres(sems)
                 while (true) {
+                    if (prefs.loggedOut) return@launch
                     val semId = selected?.takeIf { s -> userPickedSem && sems.any { it.id == s } } ?: Parser.current(sems)?.id
                     if (semId != selected) showSemestre(semId)
                     if (semId == null) break
@@ -434,8 +435,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     }
                     if (prefs.loggedOut) return@launch
                     if (selected != semId) continue
+                    if (r != releve) repartitions.clear()
                     releve = r
-                    repartitions.clear()
                     break
                 }
                 if (!historyCleared) events = prefs.events()

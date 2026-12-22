@@ -76,7 +76,7 @@ private fun signed(d: Double): String = (if (d >= 0) "+" else "−") + fmt(abs(d
 fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
     val r = vm.releve
     if (r == null) {
-        LaunchedEffect(Unit) { vm.back() }
+        LaunchedEffect(Unit) { if (vm.stack.lastOrNull() == Route.Simulator(ueCode)) vm.back() }
         return
     }
     var focus by remember { mutableStateOf(ueCode?.takeIf { r.ue(it) != null }) }

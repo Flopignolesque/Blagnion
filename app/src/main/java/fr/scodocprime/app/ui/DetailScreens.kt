@@ -212,7 +212,7 @@ fun UeDetailScreen(vm: MainViewModel, code: String) {
     val r = vm.releve
     val ue = r?.ue(code)
     if (r == null || ue == null) {
-        LaunchedEffect(Unit) { vm.back() }
+        LaunchedEffect(Unit) { if (vm.stack.lastOrNull() == Route.UeDetail(code)) vm.back() }
         return
     }
     val color = ueInk(parseColor(ue.color, MaterialTheme.colorScheme.primary))

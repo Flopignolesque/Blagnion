@@ -175,7 +175,7 @@ fun HeaderCard(r: Releve) {
                 r.rang?.let { Stat(vocab.rang, it, ::st, Modifier.weight(1f)) }
                 r.moyenne?.moy?.let { Stat("Promo", fmt(it), ::st, Modifier.weight(1f)) }
                 r.ects?.let { Stat("ECTS", it, ::st, Modifier.weight(1f)) }
-                if (r.absTotal != null) Stat("Abs.", "${fmt(r.absTotal)} (${fmt(r.absInjust ?: "0")} inj.)", ::st, Modifier.weight(1f))
+                if (r.absTotal != null) Stat("Abs.", fmt(r.absTotal) + (r.absTotals().injust?.let { " (${fmt(it)} inj.)" } ?: ""), ::st, Modifier.weight(1f))
             }
             if (r.moyenne?.min != null || r.moyenne?.max != null) {
                 Spacer(Modifier.height(8.dp))
