@@ -88,4 +88,32 @@ class NotesLogicTest {
         val events = listOf(event("R1.01", 2, "08.00", read = true), event("R1.02", 4, "12.50", sem = "850"))
         assertEquals(listOf("R1.02|4", "R1.01|1", "SAE1.01|5"), notesOutsideHistory(releve, events, "900").map { it.eval.key })
     }
+
+    private fun abs(json: String) = Parser.releve(JSONObject(json))
+
+    @Test fun absenceTotalsAcceptDecimals() {
+        val half = abs("""{ "semestre": { "absences": { "injustifie": "1.0", "total": "2,5" } } }""").absTotals()
+        assertEquals(AbsTotals(2.5, 1.0), half)
+        assertEquals(1.5, half.just)
+        assertEquals(AbsTotals(3.0, 0.0), abs("""{ "semestre": { "absences": { "injustifie": 0, "total": 3 } } }""").absTotals())
+        val zero = abs("""{ "semestre": { "absences": { "total": "0.0" } } }""").absTotals()
+        assertEquals(AbsTotals(0.0, 0.0), zero)
+    }
+
+    @Test fun absencesAreCountedOnlyWhenScodocGivesNoTotal() {
+        val list = """"absences": [
+            { "date": "2026-10-01", "statut": "absent", "justifie": true },
+            { "date": "2026-10-02", "statut": "absent", "justifie": false },
+            { "date": "2026-10-03", "statut": "retard", "justifie": false } ]"""
+        assertEquals(AbsTotals(2.0, 1.0), abs("{ $list }").absTotals())
+        assertEquals(AbsTotals(4.0, 1.0), abs("""{ "semestre": { "absences": { "total": "4", "injustifie": "1" } }, $list }""").absTotals())
+        assertEquals(AbsTotals(null, null), abs("{}").absTotals())
+        assertEquals(null, abs("{}").absTotals().just)
+    }
+
+    @Test fun emptyAbsenceListTellsTheTruth() {
+        assertEquals("Aucune absence ce semestre.", absWithoutDetail(0.0))
+        assertEquals("ScoDoc ne donne que les totaux, sans le détail.", absWithoutDetail(2.5))
+        assertFalse("Aucune absence" in absWithoutDetail(null))
+    }
 }

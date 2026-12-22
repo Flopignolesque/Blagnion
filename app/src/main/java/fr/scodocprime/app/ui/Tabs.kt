@@ -60,6 +60,8 @@ import fr.scodocprime.app.data.NewNote
 import fr.scodocprime.app.data.NoteEvent
 import fr.scodocprime.app.data.Releve
 import fr.scodocprime.app.data.Ue
+import fr.scodocprime.app.data.absTotals
+import fr.scodocprime.app.data.absWithoutDetail
 import fr.scodocprime.app.data.latestNotes
 import fr.scodocprime.app.data.notesOutsideHistory
 import java.text.SimpleDateFormat
@@ -173,7 +175,7 @@ fun HeaderCard(r: Releve) {
                 r.rang?.let { Stat(vocab.rang, it, ::st, Modifier.weight(1f)) }
                 r.moyenne?.moy?.let { Stat("Promo", fmt(it), ::st, Modifier.weight(1f)) }
                 r.ects?.let { Stat("ECTS", it, ::st, Modifier.weight(1f)) }
-                if (r.absTotal != null) Stat("Abs.", "${r.absTotal} (${r.absInjust ?: 0} inj.)", ::st, Modifier.weight(1f))
+                if (r.absTotal != null) Stat("Abs.", "${fmt(r.absTotal)} (${fmt(r.absInjust ?: "0")} inj.)", ::st, Modifier.weight(1f))
             }
             if (r.moyenne?.min != null || r.moyenne?.max != null) {
                 Spacer(Modifier.height(8.dp))
@@ -462,10 +464,7 @@ fun LazyListScope.absencesTab(vm: MainViewModel) {
 
     if (list.isEmpty()) {
         item(key = "abs_nodetail") {
-            InfoCard(
-                "ScoDoc ne fournit que les totaux pour l'instant. Si tu vois le détail sur le site, " +
-                    "exporte les données depuis les paramètres pour qu'on adapte l'appli.",
-            )
+            InfoCard(absWithoutDetail(r.absTotals().total))
         }
         return
     }
@@ -519,14 +518,18 @@ fun LazyListScope.absencesTab(vm: MainViewModel) {
 @Composable
 private fun AbsSummary(r: Releve) {
     val retards = r.absences.count { it.isRetard }
-    val total = r.absTotal?.toIntOrNull() ?: r.absences.count { !it.isRetard }
-    val inj = r.absInjust?.toIntOrNull() ?: r.absences.count { !it.isRetard && !it.justifie }
+    val t = r.absTotals()
+    val injColor = when {
+        t.injust == null -> MaterialTheme.colorScheme.onSurfaceVariant
+        t.injust > 0 -> Color(0xFFD64545)
+        else -> Color(0xFF43A047)
+    }
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                BigStat("Total", "$total", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                BigStat("Injustifiées", "$inj", if (inj > 0) Color(0xFFD64545) else Color(0xFF43A047), Modifier.weight(1f))
-                BigStat("Justifiées", "${(total - inj).coerceAtLeast(0)}", Color(0xFF43A047), Modifier.weight(1f))
+                BigStat("Total", t.total?.let { fmt(it) } ?: "–", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                BigStat("Injustifiées", t.injust?.let { fmt(it) } ?: "–", injColor, Modifier.weight(1f))
+                BigStat("Justifiées", t.just?.let { fmt(it) } ?: "–", Color(0xFF43A047), Modifier.weight(1f))
                 if (retards > 0) BigStat("Retards", "$retards", Color(0xFFE6891A), Modifier.weight(1f))
             }
             r.absMetrique?.let {

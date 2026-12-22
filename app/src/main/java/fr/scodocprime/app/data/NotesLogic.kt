@@ -26,3 +26,20 @@ fun latestNotes(r: Releve, events: List<NoteEvent>, semId: String?, max: Int = 3
     val recent = events.filter { it.semId == semId }.distinctBy { it.key }.take(max)
     return LatestNotes(recent, notesOutsideHistory(r, events, semId).take(max - recent.size))
 }
+
+data class AbsTotals(val total: Double?, val injust: Double?) {
+    val just: Double? get() = if (total != null && injust != null) (total - injust).coerceAtLeast(0.0) else null
+}
+
+fun Releve.absTotals(): AbsTotals {
+    val detail = absences.filter { !it.isRetard }.takeIf { absences.isNotEmpty() }
+    val total = absTotal.toD() ?: detail?.size?.toDouble()
+    val injust = absInjust.toD() ?: detail?.count { !it.justifie }?.toDouble() ?: total?.takeIf { it == 0.0 }
+    return AbsTotals(total, injust)
+}
+
+fun absWithoutDetail(total: Double?): String = when {
+    total == null -> "ScoDoc n'indique pas le nombre d'absences pour ce semestre."
+    total > 0 -> "ScoDoc ne donne que les totaux, sans le détail."
+    else -> "Aucune absence ce semestre."
+}
