@@ -165,7 +165,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     when (vm.tab) {
-                        Tab.Home, Tab.Notes, Tab.Absences -> Freshness(androidx.compose.runtime.remember(vm.loading, vm.error) { vm.prefs.lastCheck.takeIf { it > 0 } }, vm.error != null, vm.loading)
+                        Tab.Home, Tab.Notes, Tab.Absences -> Freshness(vm.shownCheck.takeIf { it > 0 }, vm.error != null, vm.loading)
                         Tab.Edt, Tab.Exams -> Freshness(vm.edtUpdatedAt, vm.edtRefreshFailed)
                         else -> {}
                     }

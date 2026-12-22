@@ -93,7 +93,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var selected by mutableStateOf<String?>(null)
         private set
     private var userPickedSem = false
-    private var shownCheck = 0L
+    var shownCheck by mutableStateOf(0L)
+        private set
     private var lastAttempt = 0L
     var releve by mutableStateOf<Releve?>(null)
         private set
@@ -671,6 +672,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun logout(keepUser: Boolean = false) {
         prefs.loggedOut = true
         wipe(keepUser)
+        shownCheck = 0L
         semestres = emptyList()
         selected = null
         releve = null
