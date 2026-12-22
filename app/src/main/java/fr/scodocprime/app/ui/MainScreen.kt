@@ -64,6 +64,7 @@ fun MainScreen(vm: MainViewModel) {
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
     NotificationPermission(vm.notifEnabled || vm.mailNotif)
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        vm.onForeground()
         vm.prefetchEdt()
         vm.checkUpdateDaily()
     }

@@ -79,7 +79,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
         return
     }
     val hl = vm.highlights
-    LaunchedEffect(code) {
+    LaunchedEffect(code, m) {
         delay(2000)
         vm.markModuleRead(code)
     }
@@ -139,7 +139,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
                 item { InfoCard("Aucune évaluation pour l'instant.") }
             }
             cardItems(m.evaluations, 1 + ues.size, key = { it.key }) { e ->
-                if (e.hasNote) LaunchedEffect(e.id) { vm.loadRepartition(e.id) }
+                if (e.hasNote) LaunchedEffect(e.id, vm.repartitions[e.id] == null) { vm.loadRepartition(e.id) }
                 EvaluationCard(e, e.key in hl, if (e.hasNote) vm.repartitions[e.id] else null) { vm.loadRepartition(e.id) }
             }
         }
