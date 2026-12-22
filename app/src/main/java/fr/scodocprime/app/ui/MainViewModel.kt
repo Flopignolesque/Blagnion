@@ -324,8 +324,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 val t = raw.trim()
                 semestres = Parser.semestres(if (t.startsWith("[")) JSONArray(t) else JSONObject(t))
             }
-            val sem = selected ?: Parser.current(semestres)?.id
-            sem?.let { prefs.cachedReleve(it) }?.let { releve = Parser.releve(JSONObject(it)) }
+            showSemestre(Parser.current(semestres)?.id)
         } catch (_: Exception) {
         }
     }
