@@ -27,6 +27,9 @@ import fr.scodocprime.app.data.ScodocClient
 import fr.scodocprime.app.data.Semestre
 import fr.scodocprime.app.data.Tracker
 import fr.scodocprime.app.data.Updates
+import fr.scodocprime.app.data.netMessage
+import fr.scodocprime.app.data.seenOnPage
+import fr.scodocprime.app.data.shouldRefresh
 import fr.scodocprime.app.edt.FlopError
 import fr.scodocprime.app.edt.addWeeks
 import fr.scodocprime.app.edt.displayWeekFor
@@ -37,6 +40,7 @@ import fr.scodocprime.app.work.AppInstaller
 import fr.scodocprime.app.work.InstallCancelled
 import fr.scodocprime.app.work.NotesWorker
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +93,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var selected by mutableStateOf<String?>(null)
         private set
     private var userPickedSem = false
+    private var shownCheck = 0L
+    private var lastAttempt = 0L
     var releve by mutableStateOf<Releve?>(null)
         private set
 
@@ -323,50 +329,117 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         stack = emptyList()
         tab = Tab.News
         events = prefs.events()
+        viewModelScope.launch { syncCache() }
+    }
+
+    private class Cached(val semestres: List<Semestre>, val semId: String?, val releve: Releve?)
+
+    private fun readCache(picked: String?): Cached {
+        val sems = runCatching {
+            prefs.cachedSemestres()?.trim()?.let { Parser.semestres(if (it.startsWith("[")) JSONArray(it) else JSONObject(it)) }
+        }.getOrNull().orEmpty()
+        val semId = picked?.takeIf { p -> sems.any { it.id == p } } ?: Parser.current(sems)?.id
+        return Cached(sems, semId, semId?.let { cachedReleve(it) })
     }
 
     private fun loadCache() {
-        try {
-            prefs.cachedSemestres()?.let { raw ->
-                val t = raw.trim()
-                semestres = Parser.semestres(if (t.startsWith("[")) JSONArray(t) else JSONObject(t))
-            }
-            val sem = selected ?: Parser.current(semestres)?.id
-            sem?.let { prefs.cachedReleve(it) }?.let { releve = Parser.releve(JSONObject(it)) }
-        } catch (_: Exception) {
+        shownCheck = prefs.lastCheck
+        val c = readCache(null)
+        semestres = c.semestres
+        selected = c.semId
+        releve = c.releve
+    }
+
+    private suspend fun syncCache() {
+        val check = prefs.lastCheck
+        val shown = shownCheck
+        if (prefs.loggedOut || check == 0L || check == shown) return
+        val picked = selected.takeIf { userPickedSem }
+        val (c, saved) = withContext(Dispatchers.IO) { readCache(picked) to prefs.events() }
+        if (prefs.loggedOut || shownCheck != shown || selected.takeIf { userPickedSem } != picked || c.semId == null) return
+        updateSemestres(c.semestres)
+        if (c.semId != selected || c.releve != null) {
+            selected = c.semId
+            releve = c.releve
+            repartitions.clear()
         }
+        if (!historyCleared) events = saved
+        shownCheck = check
+        if (check > lastAttempt) {
+            error = null
+            sessionProblem = null
+        }
+    }
+
+    fun onForeground() {
+        if (prefs.loggedOut) return
+        viewModelScope.launch {
+            syncCache()
+            if (shouldRefresh(System.currentTimeMillis(), prefs.lastCheck, lastAttempt, sessionProblem != null)) refresh()
+        }
+    }
+
+    private fun showSemestre(id: String?) {
+        selected = id
+        releve = id?.let { cachedReleve(it) }
+    }
+
+    private fun cachedReleve(id: String): Releve? = try {
+        prefs.cachedReleve(id)?.let { Parser.releve(JSONObject(it)) }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun updateSemestres(sems: List<Semestre>) {
+        val known = semestres.map { it.id }.toSet()
+        val now = Parser.current(sems)
+        if (known.isNotEmpty() && now != null && now.id !in known && !userPickedSem) {
+            message = "Ton semestre « ${now.titre} » est ouvert"
+        }
+        semestres = sems
+    }
+
+    private suspend fun fetchReleve(client: ScodocClient, semId: String): Releve = withContext(Dispatchers.IO) {
+        val json = client.releve(semId)
+        val r = Parser.releve(json)
+        if (!prefs.loggedOut) {
+            prefs.cacheReleve(semId, json.toString())
+            Tracker.update(prefs, semId, r, seenByUser = true)
+        }
+        r
     }
 
     fun refresh() {
         if (loading || prefs.loggedOut) return
         loading = true
         error = null
+        lastAttempt = System.currentTimeMillis()
         viewModelScope.launch {
             try {
                 val client = ScodocClient(app, prefs.baseUrl, creds.forAutoLogin())
                 val (sems, raw) = client.semestres()
+                if (prefs.loggedOut) return@launch
                 prefs.cacheSemestres(raw)
-                val known = semestres.map { it.id }.toSet()
-                val now = Parser.current(sems)
-                if (!userPickedSem) selected = null
-                if (known.isNotEmpty() && now != null && now.id !in known && !userPickedSem) {
-                    message = "Ton semestre « ${now.titre} » est ouvert"
-                }
-                semestres = sems
-                val semId = selected?.takeIf { s -> sems.any { it.id == s } } ?: Parser.current(sems)?.id
-                selected = semId
-                if (semId != null) {
-                    val json = client.releve(semId)
-                    prefs.cacheReleve(semId, json.toString())
-                    val r = Parser.releve(json)
-                    withContext(Dispatchers.IO) { Tracker.update(prefs, semId, r, seenByUser = true) }
+                updateSemestres(sems)
+                while (true) {
+                    val semId = selected?.takeIf { s -> userPickedSem && sems.any { it.id == s } } ?: Parser.current(sems)?.id
+                    if (semId != selected) showSemestre(semId)
+                    if (semId == null) break
+                    val r = try {
+                        fetchReleve(client, semId)
+                    } catch (e: IOException) {
+                        if (selected == semId) throw e
+                        continue
+                    }
+                    if (prefs.loggedOut) return@launch
+                    if (selected != semId) continue
                     releve = r
                     repartitions.clear()
-                } else {
-                    releve = null
+                    break
                 }
-                events = prefs.events()
-                prefs.lastCheck = System.currentTimeMillis()
+                if (!historyCleared) events = prefs.events()
+                shownCheck = System.currentTimeMillis()
+                prefs.lastCheck = shownCheck
                 prefs.authExpiredNotified = false
                 loggedIn()
             } catch (e: ServerDownException) {
@@ -378,7 +451,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: AuthRequiredException) {
                 sessionProblem = "Session expirée"
             } catch (e: Exception) {
-                error = "${Themes.byId(activeTheme).vocab.offline} (${e.message ?: "erreur réseau"}). Affichage des dernières données."
+                error = "${Themes.byId(activeTheme).vocab.offline} (${netMessage(e)}). Affichage des dernières données."
             } finally {
                 loading = false
             }
@@ -388,14 +461,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun selectSemestre(id: String) {
         if (id == selected) return
         userPickedSem = true
-        selected = id
         stack = emptyList()
         simNotes.clear()
-        releve = try {
-            prefs.cachedReleve(id)?.let { Parser.releve(JSONObject(it)) }
-        } catch (_: Exception) {
-            null
-        }
+        showSemestre(id)
         refresh()
     }
 
@@ -406,9 +474,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun markModuleRead(code: String) {
+        val m = releve?.module(code) ?: return
         val cur = prefs.events()
-        if (cur.none { !it.read && it.moduleCode == code && it.semId == selected }) return
-        val l = cur.map { if (it.moduleCode == code && it.semId == selected) it.copy(read = true, notified = true) else it }
+        val seen = seenOnPage(cur, selected, m)
+        if (seen.isEmpty()) return
+        val l = cur.map { if (it in seen) it.copy(read = true, notified = true) else it }
         prefs.saveEvents(l)
         events = l
     }
@@ -432,6 +502,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         clearJob = viewModelScope.launch {
             kotlinx.coroutines.delay(5000)
             if (prefs.events() == before) prefs.saveEvents(emptyList())
+            events = prefs.events()
             historyCleared = false
         }
     }
@@ -535,7 +606,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: AuthRequiredException) {
                 if (manual) loginMessage = "Pas encore connecté : termine la connexion dans la page."
             } catch (e: Exception) {
-                if (manual) loginMessage = "Impossible de lire les notes : ${e.message ?: "erreur"}."
+                if (manual) loginMessage = "Impossible de lire les notes : ${netMessage(e)}."
             } finally {
                 checkingLogin = false
             }
@@ -573,7 +644,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: AuthRequiredException) {
                 loginError = "Le CAS demande une étape en plus. Utilise « Se connecter via le site » ci-dessous."
             } catch (e: Exception) {
-                loginError = "Pas de connexion au serveur (${e.message ?: "erreur réseau"})."
+                loginError = "Pas de connexion au serveur (${netMessage(e)})."
             } finally {
                 loginBusy = false
             }

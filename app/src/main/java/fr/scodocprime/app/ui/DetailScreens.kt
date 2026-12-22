@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,11 +76,17 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
     val r = vm.releve
     val m = r?.module(code)
     if (r == null || m == null) {
-        LaunchedEffect(Unit) { vm.back() }
+        if (vm.loading) {
+            DetailScaffold(vm, code, "Chargement…") { pad ->
+                Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            }
+        } else {
+            LaunchedEffect(Unit) { if (vm.stack.lastOrNull() == Route.ModuleDetail(code)) vm.back() }
+        }
         return
     }
     val hl = vm.highlights
-    LaunchedEffect(code) {
+    LaunchedEffect(code, m) {
         delay(2000)
         vm.markModuleRead(code)
     }
@@ -139,7 +146,7 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
                 item { InfoCard("Aucune évaluation pour l'instant.") }
             }
             cardItems(m.evaluations, 1 + ues.size, key = { it.key }) { e ->
-                if (e.hasNote) LaunchedEffect(e.id) { vm.loadRepartition(e.id) }
+                if (e.hasNote) LaunchedEffect(e.id, vm.repartitions[e.id] == null) { vm.loadRepartition(e.id) }
                 EvaluationCard(e, e.key in hl, if (e.hasNote) vm.repartitions[e.id] else null) { vm.loadRepartition(e.id) }
             }
         }
