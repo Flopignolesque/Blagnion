@@ -353,7 +353,7 @@ fun SettingsScreen(vm: MainViewModel) {
                             colors = transparent(),
                         )
                         ListItem(
-                            headlineContent = { Text("Blagnion, votre companion d'IUT") },
+                            headlineContent = { Text("Blagnion, ton compagnon d'IUT") },
                             supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
                             leadingContent = { Icon(Icons.Default.Info, null) },
                             modifier = Modifier.clickable {
