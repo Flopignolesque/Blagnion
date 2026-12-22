@@ -56,9 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.data.Absence
 import fr.scodocprime.app.data.Module
+import fr.scodocprime.app.data.NewNote
 import fr.scodocprime.app.data.NoteEvent
 import fr.scodocprime.app.data.Releve
 import fr.scodocprime.app.data.Ue
+import fr.scodocprime.app.data.latestNotes
+import fr.scodocprime.app.data.notesOutsideHistory
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -73,41 +76,22 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
     item(key = "header") {
         HeaderCard(r)
     }
-    var slot = 0
-
-    val hl = vm.highlights
-    val recentEvents = vm.events.filter { it.semId == vm.selected }.take(3)
+    val latest = latestNotes(r, vm.events, vm.selected)
     item(key = "recent_title") {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle("Dernières notes", Modifier.weight(1f))
             TextButton(onClick = { vm.openNews() }, modifier = Modifier.padding(top = 8.dp)) { Text("Tout voir") }
         }
     }
-    if (recentEvents.isNotEmpty()) {
-        cardItems(recentEvents, slot, key = { "recent_" + it.key }) { e ->
-            RecentRow(e.moduleCode, e.description, e.value, relTime(e.ts), !e.read) { vm.openEvent(e) }
-        }
-        slot += recentEvents.size
-    } else {
-        val latest = r.modules.flatMap { m -> m.evaluations.filter { it.hasNote }.map { m to it } }
-            .sortedByDescending { it.second.date ?: "" }
-            .take(3)
-        val first = slot
-        slot += maxOf(latest.size, 1)
-        if (latest.isEmpty()) {
-            item(key = "recent_none") { CardSlot(0) { InfoCard("Pas encore de note ce semestre.") } }
-        } else {
-            cardItems(latest, first, key = { "latest_" + it.second.key }) { (m, e) ->
-                RecentRow(m.code, e.description, e.note?.value, fmtDate(e.date), e.key in hl) {
-                    vm.open(Route.ModuleDetail(m.code))
-                }
-            }
-        }
+    if (latest.size == 0) item(key = "recent_none") { CardSlot(0) { InfoCard("Pas encore de note ce semestre.") } }
+    cardItems(latest.events, 0, key = { "recent_" + it.key }) { e ->
+        RecentRow(e.moduleCode, e.description, e.value, relTime(e.ts), !e.read) { vm.openEvent(e) }
     }
+    cardItems(latest.others, latest.events.size, key = { "latest_" + it.eval.key }) { n -> KnownNoteRow(vm, n) }
 
     if (r.ues.isNotEmpty()) {
         item(key = "ue_title") { SectionTitle("Compétences") }
-        cardItems(r.ues, slot, key = { "ue_" + it.code }) { ue -> UeCard(ue) { vm.open(Route.UeDetail(ue.code)) } }
+        cardItems(r.ues, maxOf(latest.size, 1), key = { "ue_" + it.code }) { ue -> UeCard(ue) { vm.open(Route.UeDetail(ue.code)) } }
     }
 }
 
@@ -252,6 +236,11 @@ private fun RecentRow(code: String, desc: String, value: String?, meta: String?,
             NotePill(value, value?.let { fr.scodocprime.app.data.Tracker.isReal(it) } == true)
         }
     }
+}
+
+@Composable
+private fun KnownNoteRow(vm: MainViewModel, n: NewNote) {
+    RecentRow(n.module.code, n.eval.description, n.eval.note?.value, fmtDate(n.eval.date), false) { vm.open(Route.ModuleDetail(n.module.code)) }
 }
 
 @Composable
@@ -410,7 +399,8 @@ private fun dayLabel(ts: Long): String {
 
 fun LazyListScope.newsTab(vm: MainViewModel) {
     val events = vm.events
-    if (events.isEmpty()) {
+    val others = vm.releve?.let { notesOutsideHistory(it, events, vm.selected) }.orEmpty()
+    if (events.isEmpty() && others.isEmpty()) {
         item(key = "news_empty") {
             InfoCard(LocalAppTheme.current.vocab.emptyNews)
         }
@@ -425,8 +415,12 @@ fun LazyListScope.newsTab(vm: MainViewModel) {
         }
         slot += list.size
     }
-    item(key = "news_clear") {
+    if (events.isNotEmpty()) item(key = "news_clear") {
         TextButton(onClick = { vm.clearHistory() }, modifier = Modifier.padding(top = 8.dp)) { Text("Effacer l'historique") }
+    }
+    if (others.isNotEmpty()) {
+        item(key = "news_known") { SectionTitle("Déjà dans ton relevé") }
+        cardItems(others, slot, key = { "known_" + it.eval.key }) { n -> KnownNoteRow(vm, n) }
     }
 }
 

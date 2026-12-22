@@ -10,3 +10,19 @@ fun seenOnPage(events: List<NoteEvent>, semId: String?, m: Module): List<NoteEve
     !e.read && e.semId == semId && e.moduleCode == m.code &&
         m.evaluations.any { it.key == e.key && it.note?.value == e.value }
 }
+
+fun notesOutsideHistory(r: Releve, events: List<NoteEvent>, semId: String?): List<NewNote> {
+    val known = events.filter { it.semId == semId }.map { it.key }.toSet()
+    return r.modules
+        .flatMap { m -> m.evaluations.filter { it.hasNote && it.key !in known }.map { NewNote(m, it) } }
+        .sortedByDescending { it.eval.date ?: "" }
+}
+
+data class LatestNotes(val events: List<NoteEvent>, val others: List<NewNote>) {
+    val size: Int get() = events.size + others.size
+}
+
+fun latestNotes(r: Releve, events: List<NoteEvent>, semId: String?, max: Int = 3): LatestNotes {
+    val recent = events.filter { it.semId == semId }.distinctBy { it.key }.take(max)
+    return LatestNotes(recent, notesOutsideHistory(r, events, semId).take(max - recent.size))
+}

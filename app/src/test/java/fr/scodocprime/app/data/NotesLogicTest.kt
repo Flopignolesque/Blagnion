@@ -66,4 +66,26 @@ class NotesLogicTest {
         assertEquals(listOf(shown), seenOnPage(events, "900", m))
         assertEquals(emptyList(), seenOnPage(events, null, m))
     }
+
+    @Test fun homeAlwaysShowsThreeNotes() {
+        val none = latestNotes(releve, emptyList(), "900")
+        assertEquals(listOf("R1.01|2", "R1.02|4", "R1.01|1"), none.others.map { it.eval.key })
+        val one = latestNotes(releve, listOf(event("R1.02", 4, "12.50")), "900")
+        assertEquals(listOf("R1.02|4"), one.events.map { it.key })
+        assertEquals(listOf("R1.01|2", "R1.01|1"), one.others.map { it.eval.key })
+        assertEquals(3, one.size)
+    }
+
+    @Test fun recentEventsFillTheHomeFirst() {
+        val events = listOf(event("R1.01", 1, "16.00"), event("R9.99", 7, "10.00", sem = "850"), event("R1.02", 4, "12.50"), event("SAE1.01", 5, "14.00"), event("R1.01", 2, "08.00"))
+        val l = latestNotes(releve, events, "900")
+        assertEquals(listOf("R1.01|1", "R1.02|4", "SAE1.01|5"), l.events.map { it.key })
+        assertEquals(emptyList(), l.others)
+    }
+
+    @Test fun notesOutsideHistoryAreSortedAndNeverRepeated() {
+        assertEquals(listOf("R1.01|2", "R1.02|4", "R1.01|1", "SAE1.01|5"), notesOutsideHistory(releve, emptyList(), "900").map { it.eval.key })
+        val events = listOf(event("R1.01", 2, "08.00", read = true), event("R1.02", 4, "12.50", sem = "850"))
+        assertEquals(listOf("R1.02|4", "R1.01|1", "SAE1.01|5"), notesOutsideHistory(releve, events, "900").map { it.eval.key })
+    }
 }
