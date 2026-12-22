@@ -37,6 +37,7 @@ import fr.scodocprime.app.work.AppInstaller
 import fr.scodocprime.app.work.InstallCancelled
 import fr.scodocprime.app.work.NotesWorker
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -329,6 +330,36 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun showSemestre(id: String?) {
+        selected = id
+        releve = id?.let { cachedReleve(it) }
+    }
+
+    private fun cachedReleve(id: String): Releve? = try {
+        prefs.cachedReleve(id)?.let { Parser.releve(JSONObject(it)) }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun updateSemestres(sems: List<Semestre>) {
+        val known = semestres.map { it.id }.toSet()
+        val now = Parser.current(sems)
+        if (known.isNotEmpty() && now != null && now.id !in known && !userPickedSem) {
+            message = "Ton semestre « ${now.titre} » est ouvert"
+        }
+        semestres = sems
+    }
+
+    private suspend fun fetchReleve(client: ScodocClient, semId: String): Releve = withContext(Dispatchers.IO) {
+        val json = client.releve(semId)
+        val r = Parser.releve(json)
+        if (!prefs.loggedOut) {
+            prefs.cacheReleve(semId, json.toString())
+            Tracker.update(prefs, semId, r, seenByUser = true)
+        }
+        r
+    }
+
     fun refresh() {
         if (loading || prefs.loggedOut) return
         loading = true
@@ -337,25 +368,24 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             try {
                 val client = ScodocClient(app, prefs.baseUrl, creds.forAutoLogin())
                 val (sems, raw) = client.semestres()
+                if (prefs.loggedOut) return@launch
                 prefs.cacheSemestres(raw)
-                val known = semestres.map { it.id }.toSet()
-                val now = Parser.current(sems)
-                if (!userPickedSem) selected = null
-                if (known.isNotEmpty() && now != null && now.id !in known && !userPickedSem) {
-                    message = "Ton semestre « ${now.titre} » est ouvert"
-                }
-                semestres = sems
-                val semId = selected?.takeIf { s -> sems.any { it.id == s } } ?: Parser.current(sems)?.id
-                selected = semId
-                if (semId != null) {
-                    val json = client.releve(semId)
-                    prefs.cacheReleve(semId, json.toString())
-                    val r = Parser.releve(json)
-                    withContext(Dispatchers.IO) { Tracker.update(prefs, semId, r, seenByUser = true) }
+                updateSemestres(sems)
+                while (true) {
+                    val semId = selected?.takeIf { s -> userPickedSem && sems.any { it.id == s } } ?: Parser.current(sems)?.id
+                    if (semId != selected) showSemestre(semId)
+                    if (semId == null) break
+                    val r = try {
+                        fetchReleve(client, semId)
+                    } catch (e: IOException) {
+                        if (selected == semId) throw e
+                        continue
+                    }
+                    if (prefs.loggedOut) return@launch
+                    if (selected != semId) continue
                     releve = r
                     repartitions.clear()
-                } else {
-                    releve = null
+                    break
                 }
                 events = prefs.events()
                 prefs.lastCheck = System.currentTimeMillis()
@@ -380,14 +410,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun selectSemestre(id: String) {
         if (id == selected) return
         userPickedSem = true
-        selected = id
         stack = emptyList()
         simNotes.clear()
-        releve = try {
-            prefs.cachedReleve(id)?.let { Parser.releve(JSONObject(it)) }
-        } catch (_: Exception) {
-            null
-        }
+        showSemestre(id)
         refresh()
     }
 
