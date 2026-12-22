@@ -215,6 +215,14 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
     var activeTheme by mutableStateOf(Themes.byId(prefs.activeTheme).id.also { if (it != prefs.activeTheme) prefs.activeTheme = it })
         private set
+    var kawaiiUnlocked by mutableStateOf(prefs.kawaiiUnlocked)
+        private set
+
+    fun unlockKawaii() {
+        prefs.kawaiiUnlocked = true
+        kawaiiUnlocked = true
+        message = "Thème Kawaii débloqué, il t'attend dans les thèmes"
+    }
     var baseUrl by mutableStateOf(prefs.baseUrl)
         private set
     var savedUser by mutableStateOf(creds.user())
