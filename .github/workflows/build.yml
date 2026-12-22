@@ -32,6 +32,7 @@ jobs:
     needs: site
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
+    environment: site
     concurrency: deploy-site
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
