@@ -107,8 +107,8 @@ class EdtScreenTest {
         start(Tab.Edt)
         waitFor("Mis à jour")
         rule.onNodeWithText("Mar").performClick()
-        waitFor("Saadia Albane")
-        rule.onNodeWithText("Saadia Albane").performClick()
+        waitFor("Marc Exemple-SA")
+        rule.onNodeWithText("Marc Exemple-SA").performClick()
         waitFor("Prochains cours")
         val top = rule.onNodeWithText("TP · R101").fetchSemanticsNode().let { it.positionOnScreen.y }
         assertTrue(top > 1600 * 0.55f, "haut de la fiche à $top")
