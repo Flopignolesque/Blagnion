@@ -27,6 +27,7 @@ import fr.scodocprime.app.data.ScodocClient
 import fr.scodocprime.app.data.Semestre
 import fr.scodocprime.app.data.Tracker
 import fr.scodocprime.app.data.Updates
+import fr.scodocprime.app.data.netMessage
 import fr.scodocprime.app.data.seenOnPage
 import fr.scodocprime.app.data.shouldRefresh
 import fr.scodocprime.app.edt.FlopError
@@ -442,7 +443,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: AuthRequiredException) {
                 sessionProblem = "Session expirée"
             } catch (e: Exception) {
-                error = "${Themes.byId(activeTheme).vocab.offline} (${e.message ?: "erreur réseau"}). Affichage des dernières données."
+                error = "${Themes.byId(activeTheme).vocab.offline} (${netMessage(e)}). Affichage des dernières données."
             } finally {
                 loading = false
             }
@@ -597,7 +598,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: AuthRequiredException) {
                 if (manual) loginMessage = "Pas encore connecté : termine la connexion dans la page."
             } catch (e: Exception) {
-                if (manual) loginMessage = "Impossible de lire les notes : ${e.message ?: "erreur"}."
+                if (manual) loginMessage = "Impossible de lire les notes : ${netMessage(e)}."
             } finally {
                 checkingLogin = false
             }
@@ -635,7 +636,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: AuthRequiredException) {
                 loginError = "Le CAS demande une étape en plus. Utilise « Se connecter via le site » ci-dessous."
             } catch (e: Exception) {
-                loginError = "Pas de connexion au serveur (${e.message ?: "erreur réseau"})."
+                loginError = "Pas de connexion au serveur (${netMessage(e)})."
             } finally {
                 loginBusy = false
             }
