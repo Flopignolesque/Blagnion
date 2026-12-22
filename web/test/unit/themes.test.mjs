@@ -41,7 +41,7 @@ test("vocabulaire, couleurs et écrans complets pour chaque thème", () => {
     assert.ok(t.preview.length >= 2, t.id);
   }
   assert.equal(themeById("casino").screens.lockTitle, "🔒 Coffre-fort verrouillé");
-  assert.equal(themeById("auto").screens.loginSubtitle, "Ton companion de l'IUT de Blagnac");
+  assert.equal(themeById("auto").screens.loginSubtitle, "Ton compagnon de l'IUT de Blagnac");
   assert.equal(themeById("casino").colors.dark.bg, "#0C3B22");
   assert.equal(themeById("noiror").colors.dark.surface, "#121212E6");
   assert.equal(themeById("casino").force, "dark");

@@ -75,7 +75,7 @@ val ThemeSpec.screenTexts: ScreenTexts
         "bureau98" -> ScreenTexts("Bienvenue", "Tapez votre nom d'utilisateur et mot de passe", "Ordinateur verrouillé. Appuyez sur Ctrl+Alt+Suppr.")
         "divin" -> ScreenTexts("Les portes du ciel", "Saint Pierre vérifie ton identité", "Le paradis est fermé pour l'instant")
         "cosmos" -> ScreenTexts("Station Blagnion", "Séquence d'amarrage", "Sas verrouillé")
-        else -> ScreenTexts("Blagnion", "Ton companion de l'IUT de Blagnac", "Blagnion est verrouillé")
+        else -> ScreenTexts("Blagnion", "Ton compagnon de l'IUT de Blagnac", "Blagnion est verrouillé")
     }
 
 fun AnimatedContentTransitionScope<*>.themedTransition(t: Trans, forward: Boolean): ContentTransform {
