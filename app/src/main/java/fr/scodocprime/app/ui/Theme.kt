@@ -107,7 +107,7 @@ fun AppTheme(mode: Int = 0, themeId: String = "auto", content: @Composable () ->
         dark -> spec.dark ?: spec.light!!
         else -> spec.light ?: spec.dark!!
     }
-    val rootBg = scheme0.background
+    val rootBg = scheme0.background.takeIf { it.alpha > 0f } ?: scheme0.surfaceVariant
     val scheme = if (spec.deco != Deco.None) scheme0.copy(background = Color.Transparent) else scheme0
 
     CompositionLocalProvider(

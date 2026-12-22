@@ -1,83 +1,79 @@
 package fr.scodocprime.app.ui
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.R
-import kotlinx.coroutines.delay
-
-val KAWAII_GIRLS = listOf(
-    R.drawable.kawaii_girl_1, R.drawable.kawaii_girl_2, R.drawable.kawaii_girl_3, R.drawable.kawaii_girl_4,
-    R.drawable.kawaii_girl_5, R.drawable.kawaii_girl_6, R.drawable.kawaii_girl_7,
-)
-
-@Composable
-fun rememberRotatingIndex(periodMs: Long, offset: Int = 0): Int {
-    var i by remember { mutableIntStateOf(offset) }
-    LaunchedEffect(periodMs) {
-        while (true) {
-            delay(periodMs)
-            i = (i + 1) % KAWAII_GIRLS.size
-        }
-    }
-    return i % KAWAII_GIRLS.size
-}
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.random.Random
 
 @Composable
 fun KawaiiBackground(modifier: Modifier = Modifier) {
-    val idx = rememberRotatingIndex(12_000)
-    val veil = MaterialTheme.colorScheme.surfaceVariant
-    Box(modifier.background(veil)) {
-        Crossfade(targetState = idx, animationSpec = tween(1500), label = "bg") { i ->
-            Image(
-                painterResource(KAWAII_GIRLS[i]), null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                modifier = Modifier.fillMaxSize(),
-            )
+    val base = MaterialTheme.colorScheme.surfaceVariant
+    val dark = base.luminance() < 0.5f
+    val seeds = remember {
+        val random = Random(22)
+        List(22) { Triple(random.nextFloat(), random.nextFloat(), random.nextFloat()) }
+    }
+    val p = rememberInfiniteTransition(label = "kawaii").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(48_000, easing = LinearEasing)),
+        label = "kawaii",
+    )
+    val colors = if (dark) listOf(Color(0x2E9B5DE5), Color(0x29FF8CC6)) else listOf(Color(0x1AFF2E93), Color(0x1A00B7F0))
+    val heartColor = if (dark) Color(0xFFFF8CC6) else Color(0xFFFF5FAF)
+    val starColor = if (dark) Color(0xFFFFF59D) else Color(0xFFFFC233)
+    Canvas(modifier.background(base)) {
+        drawRect(Brush.linearGradient(colors))
+        val t = p.value
+        for ((x, y0, s) in seeds) {
+            val cycles = 2 + (s * 3).toInt()
+            val y = (y0 - t * cycles).mod(1f) * size.height
+            val r = (3 + s * 6).dp.toPx()
+            val alpha = 0.25f + 0.45f * abs(sin((t * 12 + s) * 2 * PI.toFloat()))
+            if (s > 0.5f) drawPath(star(x * size.width, y, r * 0.7f), starColor, alpha)
+            else drawPath(heart(x * size.width, y, r), heartColor, alpha)
         }
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    listOf(veil.copy(alpha = 0.35f), veil.copy(alpha = 0.55f), veil.copy(alpha = 0.8f)),
-                ),
-            ),
-        )
     }
 }
 
+private fun heart(x: Float, y: Float, r: Float) = Path().apply {
+    moveTo(x, y + r * 0.9f)
+    cubicTo(x - r * 1.6f, y - r * 0.2f, x - r * 0.6f, y - r * 1.3f, x, y - r * 0.4f)
+    cubicTo(x + r * 0.6f, y - r * 1.3f, x + r * 1.6f, y - r * 0.2f, x, y + r * 0.9f)
+    close()
+}
+
+private fun star(x: Float, y: Float, r: Float) = Path().apply {
+    moveTo(x, y - r * 1.6f)
+    lineTo(x + r * 0.4f, y - r * 0.4f)
+    lineTo(x + r * 1.6f, y)
+    lineTo(x + r * 0.4f, y + r * 0.4f)
+    lineTo(x, y + r * 1.6f)
+    lineTo(x - r * 0.4f, y + r * 0.4f)
+    lineTo(x - r * 1.6f, y)
+    lineTo(x - r * 0.4f, y - r * 0.4f)
+    close()
+}
+
 @Composable
-fun KawaiiPortrait(modifier: Modifier = Modifier, offset: Int = 3) {
-    val idx = rememberRotatingIndex(5_000, offset)
-    Crossfade(targetState = idx, animationSpec = tween(700), label = "portrait", modifier = modifier) { i ->
-        Image(
-            painterResource(KAWAII_GIRLS[i]), null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(20.dp))
-                .border(3.dp, Color.White, RoundedCornerShape(20.dp)),
-        )
-    }
+fun KawaiiPortrait(modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.kawaii_mascot), null, modifier)
 }
