@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+fun visibleThemes(kawaiiUnlocked: Boolean): List<ThemeSpec> = Themes.all.filter { it.id != "kawaii" || kawaiiUnlocked }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemesScreen(vm: MainViewModel) {
@@ -56,7 +58,7 @@ fun ThemesScreen(vm: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(pad).fillMaxSize(),
         ) {
-            items(Themes.all, key = { it.id }) { t ->
+            items(visibleThemes(vm.kawaiiUnlocked), key = { it.id }) { t ->
                 ThemeCell(t, vm.activeTheme == t.id) { vm.equipTheme(t.id) }
             }
         }

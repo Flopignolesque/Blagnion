@@ -143,6 +143,15 @@ class Prefs(context: Context) {
         get() = sp.getString("activeTheme", null) ?: if (palette == 99) "kawaii" else "auto"
         set(v) = sp.edit { putString("activeTheme", v) }
 
+    var kawaiiUnlocked: Boolean
+        get() {
+            if (sp.getBoolean("kawaiiUnlocked", false)) return true
+            if (activeTheme != "kawaii") return false
+            kawaiiUnlocked = true
+            return true
+        }
+        set(v) = sp.edit { putBoolean("kawaiiUnlocked", v) }
+
     var credUser: String?
         get() = sp.getString("credUser", null)
         set(v) = sp.edit { putString("credUser", v) }

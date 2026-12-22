@@ -62,7 +62,7 @@ fun MainScreen(vm: MainViewModel) {
     val sites = remember { fr.scodocprime.app.ui.site.SiteWebViews() }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sites.destroyAll() } }
     BackHandler(enabled = vm.stack.isNotEmpty() || vm.tab != Tab.Home) { vm.back() }
-    NotificationPermission(vm.notifEnabled || vm.mailNotif)
+    NotificationPermission((vm.notifEnabled || vm.mailNotif) && vm.askSaveCreds == null)
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
         vm.prefetchEdt()
         vm.checkUpdateDaily()

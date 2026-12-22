@@ -1,8 +1,13 @@
 package fr.scodocprime.app.ui
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +33,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -55,12 +61,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -69,16 +78,22 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import fr.scodocprime.app.BuildConfig
 import fr.scodocprime.app.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val activity = ctx.findActivity()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -89,6 +104,11 @@ fun SettingsScreen(vm: MainViewModel) {
     var revealed by remember { mutableStateOf<String?>(null) }
     var rejected by remember { mutableStateOf(vm.prefs.credsRejected) }
     var trustedHosts by remember { mutableStateOf(vm.prefs.extraCasHosts.sorted()) }
+
+    var notifBlocked by remember { mutableStateOf(!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notifBlocked = !NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    }
 
     LaunchedEffect(revealed) { if (revealed != null) { delay(20_000); revealed = null } }
     DisposableEffect(Unit) { onDispose { revealed = null } }
@@ -243,6 +263,15 @@ fun SettingsScreen(vm: MainViewModel) {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
+                        if (notifBlocked && (vm.notifEnabled || vm.mailNotif)) {
+                            ListItem(
+                                headlineContent = { Text("Notifications bloquées par ton téléphone", color = MaterialTheme.colorScheme.error) },
+                                supportingContent = { Text("Appuie ici pour les autoriser dans les réglages") },
+                                leadingContent = { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error) },
+                                modifier = Modifier.clickable { openNotificationSettings(ctx) },
+                                colors = transparent(),
+                            )
+                        }
                         SwitchRow("Nouvelles notes", "Une notif dès qu'une note apparaît", vm.notifEnabled) { vm.toggleNotif(it) }
                         SwitchRow(
                             "Nouveaux mails",
@@ -352,19 +381,22 @@ fun SettingsScreen(vm: MainViewModel) {
                             },
                             colors = transparent(),
                         )
-                        ListItem(
-                            headlineContent = { Text("Blagnion, votre companion d'IUT") },
-                            supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
-                            leadingContent = { Icon(Icons.Default.Info, null) },
-                            modifier = Modifier.clickable {
-                                if (vm.devMode) return@clickable
+                        VersionRow(
+                            onTap = {
+                                if (vm.devMode) return@VersionRow
                                 devTaps++
                                 if (devTaps >= 7) {
                                     devTaps = 0
                                     authThen("Activer le mode développeur") { vm.changeDevMode(true) }
                                 }
                             },
-                            colors = transparent(),
+                            onHold = {
+                                devTaps = 0
+                                if (!vm.kawaiiUnlocked) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    vm.unlockKawaii()
+                                }
+                            },
                         )
                         OutlinedButton(
                             onClick = { vm.checkUpdate() },
@@ -451,8 +483,44 @@ fun SettingsScreen(vm: MainViewModel) {
     }
 }
 
+fun openNotificationSettings(ctx: Context) {
+    val notifications = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+    val details = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
+    runCatching { ctx.startActivity(notifications) }.onFailure { runCatching { ctx.startActivity(details) } }
+}
+
 @Composable
 private fun transparent() = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)
+
+const val SECRET_HOLD_MS = 10_000L
+
+@Composable
+fun VersionRow(onTap: () -> Unit, onHold: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    var held by remember { mutableStateOf(false) }
+    val hold by rememberUpdatedState(onHold)
+    LaunchedEffect(source) {
+        source.interactions.filterIsInstance<PressInteraction>().collectLatest {
+            if (it is PressInteraction.Press) {
+                held = false
+                delay(SECRET_HOLD_MS)
+                held = true
+                hold()
+            }
+        }
+    }
+    ListItem(
+        headlineContent = { Text("Blagnion, ton compagnon d'IUT") },
+        supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
+        leadingContent = { Icon(Icons.Default.Info, null) },
+        modifier = Modifier.clickable(interactionSource = source, indication = LocalIndication.current) {
+            if (!held) onTap()
+            held = false
+        },
+        colors = transparent(),
+    )
+}
 
 @Composable
 private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
