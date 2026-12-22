@@ -18,8 +18,7 @@
 - `push_subs` (base `scodocprime` du site) : adresse du service de push de l'appareil (Apple/Google/Mozilla/Microsoft uniquement) + ses clés publiques,
   et les réglages des notifications : fréquence (15, 30 ou 60 min), heures calmes, décalage horaire de l'appareil, thème équipé
   (pour le titre). Valeurs vérifiées par liste blanche (`web/src/notifs.js`), sinon 400. Aucune note.
-- Le site n'a plus de mode en ligne (ni paris, ni boutique) : aucune route du jeu n'est joignable depuis le site, et le Worker web n'a plus de liaison vers le serveur des paris.
-- Thèmes : 100 % locaux (IndexedDB chiffré), rien n'est envoyé au serveur. Pas de thèmes de la boutique ni de thèmes 18+ sur le site.
+- Thèmes : 100 % locaux (IndexedDB chiffré). Seul le nom du thème équipé part au serveur avec les réglages des notifications (ci-dessus).
 
 ## Option « notifications site fermé » (désactivée par défaut)
 - Activée : table `notify` de la base auth = identifiants chiffrés en enveloppe. Une clé aléatoire par appareil (DEK, AES-256-GCM) chiffre

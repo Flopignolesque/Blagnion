@@ -13,7 +13,7 @@ class ThemesTest {
 
     @Test
     fun removedIdsFallBackToNormal() {
-        for (id in listOf("terminal", "hentai", "bleu", "hologramme", null)) {
+        for (id in listOf("terminal", "ancien", "bleu", "hologramme", null)) {
             assertEquals("auto", Themes.byId(id).id)
         }
     }
