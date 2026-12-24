@@ -6,7 +6,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -16,10 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import fr.scodocprime.app.data.isRealNote
 import java.util.Locale
 
 val LocalAppTheme = staticCompositionLocalOf { Themes.all.first() }
@@ -125,6 +128,47 @@ fun AppTheme(mode: Int = 0, themeId: String = "auto", content: @Composable () ->
     }
 }
 
+fun contrast(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return maxOf(la, lb) / minOf(la, lb)
+}
+
+fun readable(c: Color, on: Color, min: Float = 4.5f): Color {
+    if (contrast(c, on) >= min) return c
+    val end = if (contrast(Color.Black, on) >= contrast(Color.White, on)) Color.Black else Color.White
+    for (i in 1..19) {
+        val x = lerp(c, end, i / 20f)
+        if (contrast(x, on) >= min) return x
+    }
+    return end
+}
+
+@Composable
+fun cardSurface(): Color {
+    val root = LocalRootBackground.current.copy(alpha = 1f)
+    return MaterialTheme.colorScheme.surfaceContainerHighest.compositeOver(root)
+}
+
+@Composable
+fun tintInk(c: Color, min: Float = 4.5f): Color = readable(c, c.copy(alpha = 0.15f).compositeOver(cardSurface()), min)
+
+@Composable
+fun chipColors() = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+    containerColor = if (LocalAppTheme.current.id == "auto") Color.Transparent else MaterialTheme.colorScheme.surface,
+)
+
+@Composable
+fun fieldColors(): androidx.compose.material3.TextFieldColors {
+    val fill = if (LocalAppTheme.current.id == "auto") Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow
+    return androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedContainerColor = fill, unfocusedContainerColor = fill)
+}
+
+fun String.glued(): String = split(" · ").joinToString(" · ") { it.replace(' ', '\u00A0') }
+
+@Composable
+fun rootInk(c: Color, min: Float = 4.5f): Color = readable(c, LocalRootBackground.current.copy(alpha = 1f), min)
+
 fun noteColor(v: Double?): Color = when {
     v == null -> Color(0xFF8A8F98)
     v >= 14 -> Color(0xFF14935A)
@@ -134,7 +178,7 @@ fun noteColor(v: Double?): Color = when {
 }
 
 fun fmt(v: String?): String {
-    if (v == null) return "–"
+    if (v == null || !isRealNote(v)) return "—"
     val d = v.replace(',', '.').trim().toDoubleOrNull() ?: return v
     return fmt(d)
 }

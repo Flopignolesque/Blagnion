@@ -4,11 +4,11 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import fr.scodocprime.app.R
-import java.util.Locale
 
 enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower, Glitch, Bevel, PixelBox, Bubble, Gold, Holo, Spectrum }
 
@@ -23,7 +23,7 @@ class Vocab(
     val moyenne: String = "Moyenne générale",
     val rang: String = "Rang",
     val newBadge: String = "NOUVEAU",
-    val emptyNews: String = "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.",
+    val emptyNews: String = "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici.",
     val offline: String = "Pas de connexion au serveur",
     val comment: ((Double?) -> String)? = null,
     val notifTitle: (code: String, v: String) -> String = { c, _ -> "Nouvelle note · $c" },
@@ -34,7 +34,6 @@ class ThemeSpec(
     val id: String,
     val name: String,
     val emoji: String,
-    val goofy: Boolean = false,
     val description: String = "",
     val light: ColorScheme? = null,
     val dark: ColorScheme? = null,
@@ -47,21 +46,14 @@ class ThemeSpec(
     val card: CardKind = CardKind.Rounded,
     val deco: Deco = Deco.None,
     val vocab: Vocab = Vocab(),
-    val upsideDown: Boolean = false,
     val preview: List<Color>,
 )
 
-private val VT323 = FontFamily(Font(R.font.vt323))
-private val PATRICK = FontFamily(Font(R.font.patrick_hand))
 private val OLD_STANDARD = FontFamily(Font(R.font.old_standard), Font(R.font.old_standard_bold, FontWeight.Bold))
-private val FRAKTUR = FontFamily(Font(R.font.unifraktur))
-private val TYPEWRITER = FontFamily(Font(R.font.special_elite))
 private val AUDIOWIDE = FontFamily(Font(R.font.audiowide))
-private val BEBAS = FontFamily(Font(R.font.bebas_neue))
 private val LIMELIGHT = FontFamily(Font(R.font.limelight))
-private val PRESS = FontFamily(Font(R.font.press_start))
 
-private fun f(d: Double?) = d?.let { fmt(it) } ?: "?"
+private fun chosen(primary: Long, under: Long) = lerp(Color(under).copy(alpha = 1f), Color(primary), 0.22f)
 
 fun fallbackScheme(dark: Boolean): ColorScheme = if (dark) {
     darkColorScheme(
@@ -82,6 +74,7 @@ private fun darkS(
     primary = Color(primary), onPrimary = Color(onPrimary),
     primaryContainer = Color(container), onPrimaryContainer = Color(onSurface),
     secondary = Color(secondary), tertiary = Color(tertiary),
+    secondaryContainer = chosen(primary, container), onSecondaryContainer = Color(onSurface),
     background = Color(bg), onBackground = Color(onSurface),
     surface = Color(surface), onSurface = Color(onSurface),
     surfaceVariant = Color(container), onSurfaceVariant = Color(onVariant),
@@ -100,6 +93,7 @@ private fun lightS(
     primary = Color(primary), onPrimary = Color(onPrimary),
     primaryContainer = Color(primaryContainer), onPrimaryContainer = Color(onSurface),
     secondary = Color(secondary), tertiary = Color(tertiary),
+    secondaryContainer = chosen(primary, container), onSecondaryContainer = Color(onSurface),
     background = Color(bg), onBackground = Color(onSurface),
     surface = Color(surface), onSurface = Color(onSurface),
     surfaceVariant = Color(container), onSurfaceVariant = Color(onVariant),
@@ -148,7 +142,7 @@ object Themes {
     val all: List<ThemeSpec> = listOf(
         base("auto", "Normal", "🎨", listOf(0xFF6750A4, 0xFF7D5260)),
         ThemeSpec(
-            id = "kawaii", name = "Kawaii", emoji = "🎀", goofy = true,
+            id = "kawaii", name = "Kawaii", emoji = "🎀",
             description = "UwU senpai ✨",
             light = KAWAII_LIGHT, dark = KAWAII_DARK,
             bodyFont = FontFamily.Cursive, titleFont = FontFamily.Cursive,
@@ -184,7 +178,7 @@ object Themes {
             preview = listOf(Color(0xFF0C3B22), Color(0xFFFFC94A), Color(0xFFD32F2F)),
             vocab = Vocab(
                 appTitle = "CASINO ROYAL", tabs = listOf("Le Hall", "Les Tables", "Jackpots", "Dettes"), edtTab = "Planning",
-                moyenne = "Vos gains", rang = "Classement des high rollers", newBadge = "JACKPOT",
+                moyenne = "Vos gains", newBadge = "JACKPOT",
                 emptyNews = "Aucun gain pour l'instant. La maison vous observe.",
                 offline = "Le casino est fermé : pas de réseau",
                 comment = { m ->
@@ -201,7 +195,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "noiror", name = "Noir & or", emoji = "🖤",
-            description = "Marbre noir, Art déco et poussière d'or qui suit ton doigt",
+            description = "Marbre noir, art déco et poussière d'or",
             dark = darkS(
                 bg = 0xFF0A0A0A, surface = 0xE6121212, primary = 0xFFD4AF37, onPrimary = 0xFF1A1300,
                 tertiary = 0xFFF5E6B3, onSurface = 0xFFF5F0E1, onVariant = 0xFFBFAF7F,
@@ -212,7 +206,7 @@ object Themes {
             preview = listOf(Color(0xFF0A0A0A), Color(0xFFD4AF37)),
             vocab = Vocab(
                 appTitle = "Blagnion Privé", tabs = listOf("Salon", "Collection", "Courrier", "Absences"), edtTab = "Agenda",
-                moyenne = "Cote de la moyenne", rang = "Rang du cercle", newBadge = "EXCLUSIF",
+                moyenne = "Cote de la moyenne", newBadge = "EXCLUSIF",
                 emptyNews = "Aucune correspondance, Monsieur ou Madame.", offline = "Le majordome n'a pas pu joindre le serveur",
                 comment = { m ->
                     when {
@@ -226,7 +220,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "aquarium", name = "Aquarium", emoji = "🐠",
-            description = "Des poissons qui fuient ton doigt · tape pour les nourrir",
+            description = "Des poissons qui fuient ton doigt",
             dark = darkS(
                 bg = 0xFF012A4A, surface = 0xCC013A63, primary = 0xFF7FDBFF, onPrimary = 0xFF00243D,
                 tertiary = 0xFFFF9F5A, onSurface = 0xFFE8F8FF, onVariant = 0xFFA6D8F0,
@@ -236,7 +230,7 @@ object Themes {
             preview = listOf(Color(0xFF012A4A), Color(0xFF7FDBFF), Color(0xFFFF9F5A)),
             vocab = Vocab(
                 appTitle = "Blagnion Aquarium", tabs = listOf("Récif", "Bancs", "Bulles", "Abysses"), edtTab = "Marées",
-                moyenne = "Profondeur moyenne", rang = "Taille du poisson", newBadge = "BLOUP",
+                moyenne = "Profondeur moyenne", newBadge = "BLOUP",
                 emptyNews = "Rien ne mord pour l'instant 🎣", offline = "Le filtre de l'aquarium est débranché",
                 comment = { m ->
                     when {
@@ -252,7 +246,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "cosmos", name = "Cosmos", emoji = "🪐",
-            description = "Tes UE en orbite autour de ta moyenne · ton doigt courbe l'espace, un tap = supernova",
+            description = "Tes UE en orbite autour de ta moyenne",
             dark = darkS(
                 bg = 0xFF02030A, surface = 0xCC0C1022, primary = 0xFF9DB4FF, onPrimary = 0xFF07103A,
                 tertiary = 0xFFFFB86B, onSurface = 0xFFEEF1FF, onVariant = 0xFF9AA3C7,
@@ -263,7 +257,7 @@ object Themes {
             preview = listOf(Color(0xFF02030A), Color(0xFF9DB4FF), Color(0xFFFFB86B)),
             vocab = Vocab(
                 appTitle = "Station Blagnion", tabs = listOf("Orbite", "Planètes", "Signaux", "Trous noirs"), edtTab = "Orbites",
-                moyenne = "Masse de la moyenne", rang = "Position dans la galaxie", newBadge = "SIGNAL",
+                moyenne = "Masse de la moyenne", rang = "Position", newBadge = "SIGNAL",
                 emptyNews = "Silence radio dans la galaxie.", offline = "Perte de contact avec la Terre",
                 comment = { m ->
                     when {
@@ -293,7 +287,7 @@ object Themes {
             pill = Pill.Spectrum, card = CardKind.Glass, deco = Deco.Rainbow,
             preview = listOf(Color(0xFFFF5C5C), Color(0xFFFFE14D), Color(0xFF4DDF86), Color(0xFF46BDF5), Color(0xFFD077FF)),
             vocab = Vocab(
-                newBadge = "✦ NEW ✦",
+                newBadge = "✦ NOUVEAU ✦",
                 comment = { m ->
                     when {
                         m == null -> "Le prisme attend la lumière."
@@ -324,8 +318,8 @@ object Themes {
             id = "divin", name = "Divin", emoji = "👼",
             description = "Les correcteurs t'ont béni",
             light = lightS(
-                bg = 0xFFFFFDF5, surface = 0xE6FFFFFF, primary = 0xFFC9A227, onPrimary = 0xFFFFFFFF,
-                tertiary = 0xFFE8C766, onSurface = 0xFF3A3020, onVariant = 0xFF8A7A50,
+                bg = 0xFFFFFDF5, surface = 0xE6FFFFFF, primary = 0xFF8A6800, onPrimary = 0xFFFFFFFF,
+                tertiary = 0xFFE8C766, onSurface = 0xFF3A3020, onVariant = 0xFF6F6038,
                 container = 0xE6FFFBEA, outline = 0xFFE8C766, primaryContainer = 0xFFFFF3CC,
             ),
             force = false, bodyFont = FontFamily.Serif, titleFont = LIMELIGHT,
@@ -333,7 +327,7 @@ object Themes {
             preview = listOf(Color(0xFFFFFDF5), Color(0xFFC9A227)),
             vocab = Vocab(
                 appTitle = "Blagnion Céleste", tabs = listOf("Paradis", "Tables de la loi", "Révélations", "Péchés"), edtTab = "Calendrier",
-                moyenne = "Moyenne bénie", rang = "Place au paradis", newBadge = "RÉVÉLATION",
+                moyenne = "Moyenne bénie", rang = "Place", newBadge = "RÉVÉLATION",
                 emptyNews = "Les cieux sont silencieux.", offline = "Même le ciel n'a pas de réseau ici",
                 comment = { m ->
                     when {
@@ -352,12 +346,12 @@ object Themes {
                 bg = 0xFF008080, surface = 0xFFC0C0C0, primary = 0xFF000080, onPrimary = 0xFFFFFFFF,
                 tertiary = 0xFF1084D0, onSurface = 0xFF000000, onVariant = 0xFF333333,
                 container = 0xFFC0C0C0, outline = 0xFF808080, primaryContainer = 0xFFDFDFDF,
-            ),
+            ).copy(onBackground = Color.White, secondaryContainer = Color(0xFF000080), onSecondaryContainer = Color.White),
             force = false, pill = Pill.Bevel, card = CardKind.Strong,
             preview = listOf(Color(0xFF008080), Color(0xFF000080), Color(0xFFC0C0C0)),
             vocab = Vocab(
                 appTitle = "Blagnion.exe", tabs = listOf("Poste de travail", "Mes documents", "Messagerie", "Corbeille"),
-                edtTab = "Calendrier.exe", moyenne = "Propriétés de la moyenne", rang = "Rang (lecture seule)", newBadge = "NOUVEAU.TXT",
+                edtTab = "Calendrier.exe", moyenne = "Propriétés de la moyenne", newBadge = "NOUVEAU.TXT",
                 emptyNews = "Aucun nouvel élément. Cliquez sur OK pour continuer.",
                 offline = "Le réseau est introuvable. Réessayer / Annuler / Ignorer",
                 comment = { m ->

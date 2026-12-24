@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,7 +20,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -323,11 +321,10 @@ fun voidCardModifier(): Modifier {
                 else -> (p - 0.55f) / 0.45f
             }
             if (mul > 0.001f) {
-                drawRoundRect(
+                drawRect(
                     color = VD_EDGE,
                     topLeft = Offset(sw / 2f, sw / 2f),
                     size = Size(w - sw, h - sw),
-                    cornerRadius = CornerRadius(12.dp.toPx()),
                     style = stroke,
                     alpha = base * mul,
                 )

@@ -288,14 +288,6 @@ private fun noCardOrnaments(p: Path, w: Float, h: Float, a: Float, c: Float, u: 
             x += st
             p.lineTo(mx(x), my(y))
         }
-        val fc = a + c + 13f * u
-        for (k in 0 until 5) {
-            val ang = (195f + k * 15f) * (PI.toFloat() / 180f)
-            val ca = cos(ang)
-            val sa = sin(ang)
-            p.moveTo(mx(fc + ca * 1.5f * u), my(fc + sa * 1.5f * u))
-            p.lineTo(mx(fc + ca * 6f * u), my(fc + sa * 6f * u))
-        }
     }
 }
 
@@ -646,7 +638,7 @@ fun NoirOrHeaderBackdrop(r: Releve, modifier: Modifier) {
                 val u = density
                 val w = size.width
                 val h = size.height
-                val c = Offset(78f * u, min(118f * u, h * 0.5f))
+                val c = Offset(88f * u, min(118f * u, h * 0.5f))
                 val maxR = max(hypot(max(c.x, w - c.x), max(c.y, h - c.y)), 1f)
                 val r0 = 58f * u
                 val st1 = (52f * u / maxR).coerceIn(0f, 0.3f)

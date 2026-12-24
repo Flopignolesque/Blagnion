@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -97,13 +99,17 @@ fun AnimatedContentTransitionScope<*>.themedTransition(t: Trans, forward: Boolea
     }
 }
 
+private var lastCounted: String? = null
+
 @Composable
 fun AnimatedMoyenne(value: String?, style: TextStyle, modifier: Modifier = Modifier) {
     val spec = LocalAppTheme.current
     val target = value?.replace(',', '.')?.toDoubleOrNull()
-    var shown by remember(value, spec.id) { mutableStateOf(if (target == null) fmt(value) else "") }
-    LaunchedEffect(value, spec.id) {
-        if (target == null) return@LaunchedEffect
+    val id = "$value ${spec.id}"
+    var shown by remember(id) { mutableStateOf(if (target == null || id == lastCounted) fmt(value) else "") }
+    LaunchedEffect(id) {
+        if (target == null || id == lastCounted) return@LaunchedEffect
+        lastCounted = id
         val final = fmt(target)
         when (spec.moyAnim) {
             MoyAnim.CountUp -> {
@@ -138,7 +144,10 @@ fun ThemedRefreshIndicator(refreshing: Boolean, fraction: Float, modifier: Modif
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        if (spec.id == "auto") {
+            if (refreshing) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+            else CircularProgressIndicator({ visible }, Modifier.size(24.dp), strokeWidth = 2.5.dp, trackColor = Color.Transparent)
+        } else Text(
             spec.emoji, fontSize = 24.sp,
             modifier = Modifier.graphicsLayer { rotationZ = if (refreshing) spin else fraction * 270f },
         )
@@ -160,8 +169,9 @@ fun IntroSplash(onDone: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(spec.emoji, fontSize = 72.sp, modifier = Modifier.graphicsLayer { scaleX = 0.5f + v; scaleY = 0.5f + v; rotationZ = (1f - v) * -30f })
-            Spacer(Modifier.height(12.dp))
+            if (spec.id == "auto") AppLogo(96.dp, Modifier.graphicsLayer { scaleX = 0.8f + 0.2f * v; scaleY = 0.8f + 0.2f * v })
+            else Text(spec.emoji, fontSize = 72.sp, modifier = Modifier.graphicsLayer { scaleX = 0.5f + v; scaleY = 0.5f + v; rotationZ = (1f - v) * -30f })
+            Spacer(Modifier.height(16.dp))
             Text(
                 spec.vocab.appTitle, color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.Black,
                 style = MaterialTheme.typography.headlineSmall, modifier = Modifier.graphicsLayer { alpha = (v * 2f).coerceAtMost(1f) },

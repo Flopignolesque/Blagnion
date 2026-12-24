@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.data.Releve
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -346,7 +345,7 @@ fun Modifier.rainbowPill(): Modifier = composed {
 }
 
 @Composable
-fun ueInk(color: Color): Color = if (LocalAppTheme.current.id == "arcenciel") MaterialTheme.colorScheme.onSurface else color
+fun ueInk(color: Color): Color = if (LocalAppTheme.current.id == "arcenciel") MaterialTheme.colorScheme.onSurface else readable(color, cardSurface())
 
 @Composable
 fun ueGradeStyle(v: Double?, plain: Color): TextStyle {
@@ -361,8 +360,8 @@ fun ueGradeStyle(v: Double?, plain: Color): TextStyle {
 }
 
 @Composable
-fun onCard(c: Color): Color =
-    if (LocalAppTheme.current.id == "arcenciel" && !rainbowIsLight()) lerp(c, Color.White, 0.55f) else c
+fun onCard(c: Color, min: Float = 4.5f): Color =
+    if (LocalAppTheme.current.id == "arcenciel" && !rainbowIsLight()) lerp(c, Color.White, 0.55f) else readable(c, cardSurface(), min)
 
 private fun spectrumAt(f: Float): Color {
     val p = f.coerceIn(0f, 1f) * (RB_SPECTRUM.size - 1)
@@ -372,7 +371,9 @@ private fun spectrumAt(f: Float): Color {
 
 @Composable
 fun navItemColors(index: Int, count: Int): NavigationBarItemColors {
-    if (LocalAppTheme.current.id != "arcenciel" || LocalRainbowNeon.current || rainbowIsLight()) return NavigationBarItemDefaults.colors()
+    if (LocalAppTheme.current.id != "arcenciel" || LocalRainbowNeon.current || rainbowIsLight()) {
+        return NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface)
+    }
     val c = spectrumAt(index / (count - 1f).coerceAtLeast(1f))
     return NavigationBarItemDefaults.colors(
         selectedIconColor = c, selectedTextColor = c, unselectedIconColor = c, unselectedTextColor = c, indicatorColor = c.copy(alpha = 0.25f),
@@ -408,9 +409,9 @@ fun RainbowHeaderBackdrop(r: Releve, modifier: Modifier) {
         val t = time.floatValue
         val p = drawIn.value
         val hue0 = t * 36f
-        val band = 7.dp.toPx()
-        val rIn = 80.dp.toPx()
-        val cx = minOf(w * 0.34f, 118.dp.toPx())
+        val band = 5.dp.toPx()
+        val rIn = 42.dp.toPx()
+        val cx = minOf(w - 88.dp.toPx(), 290.dp.toPx())
         val cy = minOf(146.dp.toPx(), h * 0.62f)
         val center = Offset(cx, cy)
         val rMid = rIn + band * 3.5f

@@ -92,7 +92,7 @@ private fun ThemeCell(t: ThemeSpec, equipped: Boolean, onClick: () -> Unit) {
             ThemePreview(t, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
             if (equipped) {
                 Icon(
-                    Icons.Default.Check, "Équipé", tint = MaterialTheme.colorScheme.onPrimary,
+                    Icons.Default.Check, "Choisi", tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(20.dp)
                         .clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary).padding(2.dp),
                 )
@@ -101,13 +101,13 @@ private fun ThemeCell(t: ThemeSpec, equipped: Boolean, onClick: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Text(
             t.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-            fontFamily = t.titleFont, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, minLines = 2,
+            fontFamily = t.titleFont, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
         if (t.description.isNotEmpty()) {
             Text(
                 t.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
         }
     }
