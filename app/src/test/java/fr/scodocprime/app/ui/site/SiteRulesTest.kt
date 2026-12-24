@@ -61,6 +61,23 @@ class SiteRulesTest {
         assertFalse(SiteRules.mayOfferFill("login-ent.com", emptySet()))
     }
 
+    @Test
+    fun irisAndTheMailboxNeverGetThePassword() {
+        for (h in listOf("iris.univ-tlse2.fr", "mail.univ-tlse2.fr")) {
+            assertFalse(SiteRules.mayOfferFill(h, emptySet()), h)
+            assertFalse(SiteRules.autoSubmits(h, "authc.univ-toulouse.fr"), h)
+        }
+        assertTrue(SiteRules.autoSubmits("authc.univ-toulouse.fr", "authc.univ-toulouse.fr"))
+        assertTrue(SiteRules.autoSubmits("auth.argus.univ-tlse2.fr", "authc.univ-toulouse.fr"))
+        assertFalse(SiteRules.autoSubmits("cas.univ-tlse2.fr", "authc.univ-toulouse.fr"))
+    }
+
+    @Test
+    fun aLoginOnlyCountsOnceBackOnTheRequestedSite() {
+        assertTrue(SiteRules.arrived("mail.univ-tlse2.fr", "mail.univ-tlse2.fr"))
+        assertFalse(SiteRules.arrived("auth.argus.univ-tlse2.fr", "mail.univ-tlse2.fr"))
+    }
+
     @Test fun insecureRedirectToUniversityIsUpgradedToHttps() {
         assertEquals("https://mail.univ-tlse2.fr/mail", SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr/mail", "mail.univ-tlse2.fr", emptySet()))
         assertEquals("https://mail.univ-tlse2.fr/mail?a=1#x", SiteRules.httpsUpgrade("http://mail.univ-tlse2.fr/mail?a=1#x", "mail.univ-tlse2.fr", emptySet()))

@@ -65,6 +65,8 @@ fun WebLoginScreen(vm: MainViewModel) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var autoSubmitted by remember { mutableStateOf(false) }
     var navigatedAway by remember { mutableStateOf(false) }
+    var here by remember { mutableStateOf(vm.baseUrl.removePrefix("https://")) }
+    var failed by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val activity = ctx.findActivity()
 
@@ -95,7 +97,7 @@ fun WebLoginScreen(vm: MainViewModel) {
                     Column {
                         Text("Connexion via le site")
                         Text(
-                            vm.baseUrl.removePrefix("https://"), style = MaterialTheme.typography.labelSmall,
+                            here, style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -145,6 +147,15 @@ fun WebLoginScreen(vm: MainViewModel) {
                                 return false
                             }
 
+                            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                failed = false
+                                Uri.parse(url ?: "").host?.let { here = it }
+                            }
+
+                            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                if (request.isForMainFrame) failed = true
+                            }
+
                             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                                 (view.parent as? android.view.ViewGroup)?.removeView(view)
                                 view.destroy()
@@ -183,7 +194,8 @@ fun WebLoginScreen(vm: MainViewModel) {
             if (progress in 1..99) {
                 LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
-            vm.loginMessage?.let { msg ->
+            val note = vm.loginMessage ?: if (failed) "La page ne s'ouvre pas. Vérifie ta connexion internet, puis recharge." else null
+            note?.let { msg ->
                 AppCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
                     modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth(),

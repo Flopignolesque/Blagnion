@@ -1,14 +1,10 @@
 package fr.scodocprime.app.ui.site
 
-import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
@@ -53,13 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
+import fr.scodocprime.app.data.ClearError
+import fr.scodocprime.app.data.netMessage
 import fr.scodocprime.app.work.Notifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 
@@ -91,9 +88,9 @@ suspend fun saveToDownloads(ctx: Context, fileName: String, type: String, write:
         put(MediaStore.Downloads.MIME_TYPE, type)
         put(MediaStore.Downloads.IS_PENDING, 1)
     }
-    val dest = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("stockage")
+    val dest = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw ClearError("stockage inaccessible")
     try {
-        resolver.openOutputStream(dest)?.use { write(it) } ?: error("stockage")
+        resolver.openOutputStream(dest)?.use { write(it) } ?: throw ClearError("stockage inaccessible")
     } catch (e: Exception) {
         resolver.delete(dest, null, null)
         throw e
@@ -125,7 +122,7 @@ fun DocPreviewScreen(doc: DocPreview, onClose: () -> Unit) {
                                     Toast.makeText(ctx, "Enregistré dans Téléchargements", Toast.LENGTH_SHORT).show()
                                     Notifier.downloadDone(ctx.applicationContext, (System.currentTimeMillis() and 0x3fffffff).toInt(), name, uri, doc.mime)
                                 }.onFailure { e ->
-                                    Toast.makeText(ctx, "Enregistrement impossible (${e.message})", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(ctx, "Enregistrement impossible (${netMessage(e)})", Toast.LENGTH_LONG).show()
                                 }
                             }
                         }) { Text("Télécharger") }
@@ -151,7 +148,7 @@ fun DocPreviewScreen(doc: DocPreview, onClose: () -> Unit) {
     }
 }
 
-private fun openWith(ctx: Context, file: File, mime: String) {
+internal fun openWith(ctx: Context, file: File, mime: String) {
     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
     val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     runCatching { ctx.startActivity(Intent.createChooser(view, "Ouvrir avec").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

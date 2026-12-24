@@ -6,12 +6,13 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import java.io.DataInputStream
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.DataInputStream
-import java.io.File
 
 class IsolatedPdf private constructor(
     private val ctx: Context,
@@ -19,11 +20,11 @@ class IsolatedPdf private constructor(
     private val remote: IPdfRenderer,
     val sizes: List<Pair<Int, Int>>,
 ) {
-    private var closed = false
+    private val closed = AtomicBoolean(false)
 
     @Synchronized
     fun jpeg(i: Int, width: Int): ByteArray? {
-        if (closed || i !in sizes.indices) return null
+        if (closed.get() || i !in sizes.indices) return null
         val pipe = runCatching { ParcelFileDescriptor.createPipe() }.getOrNull() ?: return null
         try {
             remote.render(i, width, pipe[1])
@@ -41,11 +42,8 @@ class IsolatedPdf private constructor(
         }.getOrNull()
     }
 
-    @Synchronized
     fun close() {
-        if (closed) return
-        closed = true
-        runCatching { remote.close() }
+        if (closed.getAndSet(true)) return
         runCatching { ctx.unbindService(conn) }
     }
 

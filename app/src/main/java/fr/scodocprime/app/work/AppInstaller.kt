@@ -13,13 +13,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.PackageInfoCompat
 import fr.scodocprime.app.data.AppUpdate
+import fr.scodocprime.app.data.ClearError
 import fr.scodocprime.app.data.Updates
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -41,7 +41,7 @@ object AppInstaller {
             c.connectTimeout = 15000
             c.readTimeout = 30000
             c.setRequestProperty("User-Agent", "Blagnion")
-            if (c.responseCode != 200) throw IOException("GitHub ne répond pas correctement (${c.responseCode})")
+            if (c.responseCode != 200) throw ClearError("GitHub ne répond pas correctement (erreur ${c.responseCode})")
             c.inputStream.use { i ->
                 file.outputStream().use { o ->
                     Updates.copyVerified(i, o, update) {
@@ -54,10 +54,10 @@ object AppInstaller {
             c.disconnect()
         }
         val pm = ctx.packageManager
-        val info = pm.getPackageArchiveInfo(file.path, 0) ?: throw IOException("Le fichier reçu n'est pas une appli")
+        val info = pm.getPackageArchiveInfo(file.path, 0) ?: throw ClearError("le fichier reçu n'est pas une appli")
         val mine = pm.getPackageInfo(ctx.packageName, 0)
         if (info.packageName != ctx.packageName || PackageInfoCompat.getLongVersionCode(info) <= PackageInfoCompat.getLongVersionCode(mine)) {
-            throw IOException("Le fichier reçu n'est pas une mise à jour de Blagnion")
+            throw ClearError("le fichier reçu n'est pas une mise à jour de Blagnion")
         }
         file
     }
@@ -73,12 +73,12 @@ object AppInstaller {
                         try {
                             ctx.startActivity(confirm!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         } catch (_: Exception) {
-                            result.completeExceptionally(IOException("Android n'a pas ouvert l'écran d'installation"))
+                            result.completeExceptionally(ClearError("Android n'a pas ouvert l'écran d'installation"))
                         }
                     }
                     PackageInstaller.STATUS_SUCCESS -> result.complete(Unit)
                     PackageInstaller.STATUS_FAILURE_ABORTED -> result.completeExceptionally(InstallCancelled())
-                    else -> result.completeExceptionally(IOException(reason(status)))
+                    else -> result.completeExceptionally(ClearError(reason(status)))
                 }
             }
         }
@@ -113,10 +113,10 @@ object AppInstaller {
     }
 
     private fun reason(status: Int): String = when (status) {
-        PackageInstaller.STATUS_FAILURE_STORAGE -> "Il n'y a pas assez de place sur le téléphone"
-        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Le téléphone a bloqué l'installation"
-        PackageInstaller.STATUS_FAILURE_CONFLICT -> "L'appli installée n'a pas la même signature"
-        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Cette version n'est pas compatible avec le téléphone"
+        PackageInstaller.STATUS_FAILURE_STORAGE -> "il n'y a pas assez de place sur le téléphone"
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "le téléphone a bloqué l'installation"
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> "l'appli installée n'a pas la même signature"
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "cette version n'est pas compatible avec le téléphone"
         else -> "Android a refusé l'installation"
     }
 }

@@ -23,7 +23,7 @@ object MailSso {
         data object BadPassword : Outcome
         data object LoginAgain : Outcome
         data class Refused(val host: String) : Outcome
-        data class Unknown(val host: String, val code: Int) : Outcome
+        data class Unknown(val host: String, val code: Int, val afterPassword: Boolean = false) : Outcome
     }
 
     private fun secureHost(url: String): String? {
@@ -80,7 +80,7 @@ object MailSso {
                     web.post(saml.action, encode(saml.fields), page.url)
                 }
                 secureHost(page.url) == MAIL_HOST && page.code == 200 -> return Outcome.Connected
-                else -> return Outcome.Unknown(hostOf(page.url), page.code)
+                else -> return Outcome.Unknown(hostOf(page.url), page.code, sent && secureHost(page.url) == LOGIN_HOST)
             }
         }
         return Outcome.Unknown(hostOf(page.url), page.code)

@@ -215,8 +215,10 @@ object Sim {
                     .map { ue -> one(target.value) { it.ue(ue.code) } }
                 when {
                     needs.isEmpty() -> Need.Impossible(null)
-                    needs.any { it is Need.Impossible } ->
-                        Need.Impossible(needs.filterIsInstance<Need.Impossible>().mapNotNull { it.note }.maxOrNull())
+                    needs.any { it is Need.Impossible } -> {
+                        val out = needs.filterIsInstance<Need.Impossible>().map { it.note }
+                        Need.Impossible(if (null in out) null else out.maxOf { it!! })
+                    }
                     needs.all { it is Need.Safe } -> Need.Safe
                     else -> Need.AtLeast(needs.filterIsInstance<Need.AtLeast>().maxOf { it.note })
                 }
@@ -254,7 +256,7 @@ object Sim {
             when (need) {
                 Need.Safe -> -1.0
                 is Need.AtLeast -> need.note
-                is Need.Impossible -> need.note ?: -1.0
+                is Need.Impossible -> need.note ?: Double.MAX_VALUE
             }
         }?.takeIf { it.second != Need.Safe }?.first
 }

@@ -34,4 +34,12 @@ class CasTrustTest {
     fun serviceHostItselfIsTrusted() {
         assertTrue(CasTrust.canSendPassword("https://mail.univ-tlse2.fr/login", "https://mail.univ-tlse2.fr/login", base, emptySet()))
     }
+
+    @Test
+    fun theIutScodocNeverReceivesThePassword() {
+        val login = "https://scodocetudiant.iut-blagnac.fr/login"
+        assertFalse(CasTrust.canSendPassword(login, login, DEFAULT_URL, setOf("authc.univ-toulouse.fr")))
+        val cas = "https://authc.univ-toulouse.fr/cas/login"
+        assertTrue(CasTrust.canSendPassword(cas, cas, DEFAULT_URL, setOf("authc.univ-toulouse.fr")))
+    }
 }

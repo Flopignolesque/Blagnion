@@ -5,7 +5,7 @@ import java.net.URI
 object KnownSites {
     const val IUT_CAS = "authc.univ-toulouse.fr"
     private val UNIVERSITY = listOf("univ-tlse2.fr", "univ-toulouse.fr", "partage.renater.fr")
-    val LOGIN_PAGES = setOf(IUT_CAS, "cas.univ-tlse2.fr", "auth.argus.univ-tlse2.fr", "iris.univ-tlse2.fr", "mail.univ-tlse2.fr")
+    val LOGIN_PAGES = setOf(IUT_CAS, "cas.univ-tlse2.fr", "auth.argus.univ-tlse2.fr")
 
     fun host(u: String?): String = runCatching { URI(u ?: "").host?.lowercase() }.getOrNull().orEmpty()
 

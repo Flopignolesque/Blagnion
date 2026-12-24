@@ -6,14 +6,14 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import java.io.IOException
 import java.net.URL
 import java.net.URLEncoder
 
 open class AuthRequiredException(msg: String = "Connexion requise") : Exception(msg)
 class BadCredentialsException : AuthRequiredException("Identifiants refusés par le CAS")
 class LoginRetryException(msg: String) : AuthRequiredException(msg)
-class ServerDownException(msg: String) : IOException(msg)
+class CasStepException : AuthRequiredException("Le CAS demande une étape en plus")
+class ServerDownException(msg: String) : ClearError(msg)
 
 object ScodocReply {
     private val authWords = Regex("authentifi|non connect|pas connect|connexion requise|session|identifi|login", RegexOption.IGNORE_CASE)
@@ -25,7 +25,7 @@ object ScodocReply {
         code >= 500 -> ServerDownException("ScoDoc ne répond pas (erreur $code)")
         host(url) != host(base) -> AuthRequiredException()
         body.trimStart().startsWith("<") -> ServerDownException("ScoDoc renvoie une page d'erreur")
-        else -> IOException("Réponse inattendue du serveur ($code)")
+        else -> ClearError("réponse inattendue du serveur, code $code")
     }
 
     private fun host(u: String) = try { URL(u).host.lowercase() } catch (_: Exception) { "" }
@@ -42,7 +42,14 @@ class ScodocClient(
     private val http = CasHttp(context, creds)
 
     private fun request(url: String) = http.request(url)
-    private fun login(page: CasHttp.Resp) = http.login(page, base, allowLearnCas = interactive || prefs.casHost == null)
+
+    private fun reconnect(seen: Int, page: () -> CasHttp.Resp) {
+        val login = {
+            val p = page()
+            if (http.isLoginPage(p)) http.login(p, base, allowLearnCas = interactive || prefs.casHost == null)
+        }
+        if (creds == null) login() else gate.pass(seen, always = interactive, login)
+    }
 
     suspend fun semestres(): Pair<List<Semestre>, String> = withContext(Dispatchers.IO) {
         val raw = getData("semestresEtudiant")
@@ -51,12 +58,12 @@ class ScodocClient(
 
     suspend fun releve(semId: String): JSONObject = withContext(Dispatchers.IO) {
         getData("relevéEtudiant", "&semestre=" + enc(semId)) as? JSONObject
-            ?: throw IOException("Réponse inattendue du serveur")
+            ?: throw ClearError("réponse inattendue du serveur")
     }
 
     suspend fun listeNotes(evalId: String): List<Double>? = withContext(Dispatchers.IO) {
         val arr = getData("listeNotes", "&eval=" + enc(evalId)) as? JSONArray
-            ?: throw IOException("Réponse inattendue du serveur")
+            ?: throw ClearError("réponse inattendue du serveur")
         if (arr.length() > 0 && arr.opt(0).toString() == "too low") return@withContext null
         (0 until arr.length()).mapNotNull { arr.opt(it)?.toString()?.replace(',', '.')?.toDoubleOrNull() }
     }
@@ -81,37 +88,42 @@ class ScodocClient(
         var attempts = 0
         var sessionReset = false
         while (true) {
+            val seen = gate.tries
             val r = request(url)
             val parsed = parseJson(r.body)
             if (parsed is JSONObject && parsed.has("redirect")) {
                 if (attempts++ >= 2) throw AuthRequiredException()
-                val page = request(URL(URL("$base/"), parsed.getString("redirect")).toString())
-                if (CasLogin.findForm(page.body, page.url) != null) login(page)
+                reconnect(seen) { request(URL(URL("$base/"), parsed.getString("redirect")).toString()) }
                 continue
             }
             if (parsed is JSONObject && (parsed.has("erreur") || parsed.has("error"))) {
                 val msg = parsed.optString("erreur", parsed.optString("error", "Erreur"))
                 if (msg.contains("Problème de compte", true) && !sessionReset) {
                     sessionReset = true
-                    http.clearSession("$base/")
-                    val page = request("$base/services/doAuth.php?href=" + enc("$base/"))
-                    if (CasLogin.findForm(page.body, page.url) != null) login(page)
+                    reconnect(seen) {
+                        http.clearSession("$base/")
+                        request("$base/services/doAuth.php?href=" + enc("$base/"))
+                    }
                     continue
                 }
                 if (ScodocReply.looksLikeAuth(msg) && attempts++ < 2) {
-                    val page = request("$base/services/doAuth.php?href=" + enc("$base/"))
-                    if (CasLogin.findForm(page.body, page.url) == null) throw ServerDownException("ScoDoc : $msg")
-                    login(page)
+                    reconnect(seen) {
+                        request("$base/services/doAuth.php?href=" + enc("$base/")).also { if (!http.isLoginPage(it)) throw ServerDownException("ScoDoc : $msg") }
+                    }
                     continue
                 }
                 throw ServerDownException("ScoDoc : $msg")
             }
             if (parsed != null) return parsed
-            if (CasLogin.findForm(r.body, r.url) != null && attempts++ < 2) {
-                login(r)
+            if (http.isLoginPage(r) && attempts++ < 2) {
+                reconnect(seen) { r }
                 continue
             }
             throw ScodocReply.failure(r.code, r.body, r.url, base)
         }
+    }
+
+    private companion object {
+        val gate = LoginGate()
     }
 }

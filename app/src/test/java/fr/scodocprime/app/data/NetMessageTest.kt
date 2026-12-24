@@ -19,7 +19,12 @@ class NetMessageTest {
     }
 
     @Test fun ourOwnMessagesAreKept() {
-        assertEquals("Trop de redirections", netMessage(IOException("Trop de redirections")))
-        assertEquals("erreur réseau", netMessage(IOException()))
+        assertEquals("trop de redirections", netMessage(ClearError("trop de redirections")))
+        assertEquals("ScoDoc ne répond pas (erreur 502)", netMessage(ServerDownException("ScoDoc ne répond pas (erreur 502)")))
+    }
+
+    @Test fun rawEnglishMessagesAreNeverShown() {
+        assertEquals("erreur réseau", netMessage(IOException("unexpected end of stream on com.android.okhttp.Address")))
+        assertEquals("erreur inattendue", netMessage(IllegalStateException("closed")))
     }
 }

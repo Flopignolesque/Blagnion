@@ -75,8 +75,7 @@ object Tracker {
                 ts = now, read = false, notified = seenByUser,
             )
         }
-        val kept = prefs.events().filterNot { e -> e.semId == semId && e.key in changed }
-        prefs.saveEvents((events + kept).take(300))
+        prefs.updateEvents { old -> (events + old.filterNot { e -> e.semId == semId && e.key in changed }).take(300) }
         return news
     }
 }

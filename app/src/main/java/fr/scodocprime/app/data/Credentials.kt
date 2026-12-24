@@ -1,9 +1,11 @@
 package fr.scodocprime.app.data
 
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -18,6 +20,7 @@ object Crypto {
 
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
+    @Synchronized
     private fun key(alias: String): SecretKey {
         (store().getKey(alias, null) as? SecretKey)?.let { return it }
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
@@ -39,14 +42,26 @@ object Crypto {
         return Base64.encodeToString(out, Base64.NO_WRAP)
     }
 
-    fun decrypt(s: String, alias: String = CREDS, aad: String? = null): String? = try {
-        val b = Base64.decode(s, Base64.NO_WRAP)
-        val c = Cipher.getInstance(TRANSFORM)
-        c.init(Cipher.DECRYPT_MODE, key(alias), GCMParameterSpec(128, b, 0, 12))
-        aad?.let { c.updateAAD(it.toByteArray(Charsets.UTF_8)) }
-        String(c.doFinal(b, 12, b.size - 12), Charsets.UTF_8)
-    } catch (_: Exception) {
-        null
+    fun decrypt(s: String, alias: String = CREDS, aad: String? = null): String? = runCatching { open(s, alias, aad) }.getOrNull()
+
+    fun open(s: String, alias: String, aad: String?): String? {
+        var tries = 0
+        while (true) {
+            try {
+                val b = Base64.decode(s, Base64.NO_WRAP)
+                val c = Cipher.getInstance(TRANSFORM)
+                c.init(Cipher.DECRYPT_MODE, key(alias), GCMParameterSpec(128, b, 0, 12))
+                aad?.let { c.updateAAD(it.toByteArray(Charsets.UTF_8)) }
+                return String(c.doFinal(b, 12, b.size - 12), Charsets.UTF_8)
+            } catch (_: BadPaddingException) {
+                return null
+            } catch (_: IllegalArgumentException) {
+                return null
+            } catch (e: Exception) {
+                if (++tries == 3) throw e
+                SystemClock.sleep(50L * tries)
+            }
+        }
     }
 
     fun forget(alias: String) {
@@ -59,7 +74,9 @@ class CredentialStore(private val prefs: Prefs) {
 
     fun save(c: Credentials) {
         prefs.credsRejected = false
+        prefs.casFails = 0
         prefs.mailCredsRejected = false
+        prefs.mailFails = 0
         prefs.mailTroubleNotified = false
         prefs.credUser = Crypto.encrypt(c.user)
         prefs.credPass = Crypto.encrypt(c.pass)

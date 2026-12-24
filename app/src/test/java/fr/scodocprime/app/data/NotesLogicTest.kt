@@ -116,4 +116,24 @@ class NotesLogicTest {
         assertEquals("ScoDoc ne donne que les totaux, sans le détail.", absWithoutDetail(2.5))
         assertFalse("Aucune absence" in absWithoutDetail(null))
     }
+
+    @Test fun absenceUnitIsWrittenOut() {
+        assertEquals("Comptées en demi-journées", absUnit("1/2 J."))
+        assertEquals("Comptées en jours", absUnit("J."))
+        assertEquals("Comptées en heures", absUnit("H."))
+        assertEquals("Unité : créneaux", absUnit("créneaux"))
+    }
+
+    @Test fun longSemesterNamesAreShortened() {
+        assertEquals("BUT MMI semestre 2", shortSem("Bachelor Universitaire de Technologie  MMI semestre 2"))
+        assertEquals("BUT R&T semestre 1 FI", shortSem("BUT R&T semestre 1 FI"))
+    }
+
+    @Test fun absencesAreNotShownAsGrades() {
+        assertEquals("absence", statusLabel("ABS"))
+        assertEquals("absence excusée", statusLabel(" exc "))
+        assertTrue("ATT".isPending())
+        assertFalse("12.00".isPending())
+        assertFalse(null.isPending())
+    }
 }

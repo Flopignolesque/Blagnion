@@ -113,6 +113,17 @@ data class Releve(
 
 fun String?.toD(): Double? = this?.replace(',', '.')?.trim()?.toDoubleOrNull()
 
+fun shortSem(titre: String): String =
+    titre.replace(Regex("bachelor universitaire de technologie", RegexOption.IGNORE_CASE), "BUT").replace(Regex("\\s+"), " ").trim()
+
+fun statusLabel(v: String): String = when (v.trim().uppercase()) {
+    "ABS" -> "absence"
+    "EXC" -> "absence excusée"
+    else -> v.trim()
+}
+
+fun String?.isPending(): Boolean = this?.trim().equals("ATT", true)
+
 fun isRealNote(v: String): Boolean {
     val t = v.trim()
     return t.isNotEmpty() && t != "~" && t != "-" && !t.equals("NA", true) && !t.equals("ATT", true)

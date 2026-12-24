@@ -3,7 +3,6 @@ package fr.scodocprime.app.data
 import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebSettings
-import java.io.IOException
 import java.net.CookiePolicy
 import java.net.HttpURLConnection
 import java.net.URI
@@ -52,6 +51,7 @@ class CasHttp(
     private val trace: (String, Int) -> Unit = { _, _ -> },
 ) {
     private val prefs = Prefs(context)
+    private val epoch = Session.epoch
     private val userAgent: String = try {
         WebSettings.getDefaultUserAgent(context)
     } catch (e: Exception) {
@@ -73,13 +73,14 @@ class CasHttp(
     fun host(u: String): String = try { URL(u).host.lowercase() } catch (e: Exception) { "" }
     private fun https(u: String) = u.startsWith("https://", ignoreCase = true)
 
-    fun login(page: Resp, base: String, allowLearnCas: Boolean, extraTrusted: Set<String> = emptySet()) {
+    fun login(page: Resp, base: String, allowLearnCas: Boolean) {
         val c = creds ?: throw AuthRequiredException()
         if (prefs.credsRejected) throw BadCredentialsException()
+        if (prefs.casFails >= 2) throw CasStepException()
         val form = CasLogin.findForm(page.body, page.url) ?: throw AuthRequiredException()
         val pageHost = host(page.url)
         val learn = allowLearnCas && KnownSites.mayBeCas(base, pageHost)
-        val trusted = setOfNotNull(prefs.casHost) + extraTrusted + (if (learn) setOf(pageHost) else emptySet())
+        val trusted = setOfNotNull(prefs.casHost) + (if (learn) setOf(pageHost) else emptySet())
         if (!https(base) || !CasTrust.canSendPassword(page.url, form.action, base, trusted)) {
             throw AuthRequiredException("Page de connexion non reconnue : mot de passe non envoyé")
         }
@@ -97,6 +98,11 @@ class CasHttp(
             }
             throw LoginRetryException("Connexion au CAS non aboutie, nouvel essai à la prochaine mise à jour")
         }
+        if (host(res.url) != host(base)) {
+            if (res.code >= 500) throw ServerDownException("Le site de connexion de l'université ne répond pas (erreur ${res.code})")
+            prefs.casFails += 1
+            throw CasStepException()
+        }
         prefs.casFails = 0
         if (learn) prefs.casHost = pageHost
     }
@@ -107,17 +113,22 @@ class CasHttp(
         while (true) {
             val n = input.read(buf)
             if (n < 0) return out.toByteArray()
-            if (out.size() + n > MAX_BODY) throw IOException("Réponse trop volumineuse")
+            if (out.size() + n > MAX_BODY) throw ClearError("réponse trop volumineuse")
             out.write(buf, 0, n)
         }
+    }
+
+    private fun stillSignedIn() {
+        if (epoch != Session.epoch) throw ClearError("tu t'es déconnecté entre-temps")
     }
 
     fun request(startUrl: String, postBody: String? = null, referer: String? = null): Resp {
         var url = startUrl
         var body = postBody
         repeat(20) {
+            stillSignedIn()
             if (url.startsWith("http://", ignoreCase = true) && host(url) in upgradeHosts && URL(url).port == -1) url = "https" + url.substring(4)
-            if (!https(url)) throw IOException("Connexion non sécurisée refusée")
+            if (!https(url)) throw ClearError("connexion non sécurisée refusée")
             val c = URL(url).openConnection() as HttpURLConnection
             try {
                 c.instanceFollowRedirects = false
@@ -140,6 +151,7 @@ class CasHttp(
                     c.outputStream.use { it.write(b.toByteArray(Charsets.UTF_8)) }
                 }
                 val code = c.responseCode
+                stillSignedIn()
                 trace(host(url), code)
                 c.headerFields.forEach { (k, v) ->
                     if (k != null && k.equals("Set-Cookie", ignoreCase = true)) jar.store(url, v)
@@ -148,7 +160,7 @@ class CasHttp(
                     val loc = c.getHeaderField("Location") ?: return Resp(code, ByteArray(0), url)
                     val next = URL(URL(url), loc).toString()
                     if (code != 307 && code != 308) body = null
-                    else if (body != null && host(next) != host(url)) throw IOException("Redirection refusée : formulaire renvoyé vers un autre site")
+                    else if (body != null && host(next) != host(url)) throw ClearError("redirection refusée, formulaire renvoyé vers un autre site")
                     url = next
                     return@repeat
                 }
@@ -160,6 +172,6 @@ class CasHttp(
                 c.disconnect()
             }
         }
-        throw IOException("Trop de redirections")
+        throw ClearError("trop de redirections")
     }
 }

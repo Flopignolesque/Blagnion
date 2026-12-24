@@ -125,7 +125,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("lockDelay", 0)
         set(v) = sp.edit { putInt("lockDelay", v) }
     var theme: Int
-        get() = sp.getInt("theme", 0).let { if (it == 3) 2 else it }
+        get() = sp.getInt("theme", 0)
         set(v) = sp.edit { putInt("theme", v) }
 
     var casHost: String?
@@ -135,9 +135,6 @@ class Prefs(context: Context) {
     var palette: Int
         get() = sp.getInt("palette", 0)
         set(v) = sp.edit { putInt("palette", v) }
-    var secretTaps: Int
-        get() = sp.getInt("secretTaps", 0)
-        set(v) = sp.edit { putInt("secretTaps", v) }
 
     var activeTheme: String
         get() = sp.getString("activeTheme", null) ?: if (palette == 99) "kawaii" else "auto"
@@ -165,10 +162,13 @@ class Prefs(context: Context) {
             putSecret(key, v, commit = true)
             return v
         }
-        return Crypto.decrypt(v.removePrefix(SEALED), Crypto.DATA, key) ?: run {
-            sp.edit(commit = true) { remove(key) }
-            null
+        val text = try {
+            Crypto.open(v.removePrefix(SEALED), Crypto.DATA, key)
+        } catch (_: Exception) {
+            return null
         }
+        if (text == null) sp.edit(commit = true) { remove(key) }
+        return text
     }
 
     private fun putSecret(key: String, value: String, commit: Boolean = false) {
@@ -189,9 +189,15 @@ class Prefs(context: Context) {
     fun saveSnapshot(sem: String, map: Map<String, String>) = putSecret("snap_$sem", JSONObject(map).toString(), commit = true)
 
     fun events(): List<NoteEvent> = NoteEvent.listFromJson(secret("events"))
-    fun saveEvents(l: List<NoteEvent>) = putSecret("events", NoteEvent.listToJson(l), commit = true)
+    private fun saveEvents(l: List<NoteEvent>) = putSecret("events", NoteEvent.listToJson(l), commit = true)
+
+    fun updateEvents(change: (List<NoteEvent>) -> List<NoteEvent>): List<NoteEvent> = synchronized(EVENTS_LOCK) {
+        val old = events()
+        change(old).also { if (it != old) saveEvents(it) }
+    }
 
     companion object {
+        private val EVENTS_LOCK = Any()
         private const val SEALED = "s1:"
         private fun isSecret(k: String) = k == "events" || k == "cache_sems" || k.startsWith("cache_rel_") || k.startsWith("snap_")
         private val PERSONAL = setOf(

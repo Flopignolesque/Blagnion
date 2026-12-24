@@ -17,7 +17,7 @@ sealed interface MailResult {
     data object NoCredentials : MailResult
     data object BadPassword : MailResult
     data object Offline : MailResult
-    data class Blocked(val detail: String) : MailResult
+    data class Blocked(val detail: String, val afterPassword: Boolean = false) : MailResult
 }
 
 object MailAccess {
@@ -25,7 +25,7 @@ object MailAccess {
         val creds = CredentialStore(prefs).forAutoLogin() ?: return@withContext MailResult.NoCredentials
         if (prefs.mailCredsRejected) return@withContext MailResult.BadPassword
         val first = attempt(ctx, WebViewJar(), creds, limit)
-        val result = if (first is MailResult.Blocked) attempt(ctx, MemoryJar(), creds, limit) else first
+        val result = if (first is MailResult.Blocked && !first.afterPassword) attempt(ctx, MemoryJar(), creds, limit) else first
         when (result) {
             MailResult.BadPassword -> prefs.mailCredsRejected = true
             is LoginAgain -> {
@@ -36,6 +36,10 @@ object MailAccess {
                     return@withContext MailResult.BadPassword
                 }
                 return@withContext MailResult.Blocked("Connexion à la messagerie non aboutie, nouvel essai plus tard")
+            }
+            is MailResult.Blocked -> if (result.afterPassword) {
+                prefs.mailFails += 1
+                if (prefs.mailFails >= 2) prefs.mailCredsRejected = true
             }
             is MailResult.Ok -> prefs.mailFails = 0
             else -> {}
@@ -53,7 +57,7 @@ object MailAccess {
             override fun post(url: String, body: String, referer: String) = page(http.request(url, body, referer))
             private fun page(r: CasHttp.Resp) = MailSso.Page(r.code, r.body, r.url)
         }
-        fun blocked(why: String) = MailResult.Blocked((listOf(why) + steps).joinToString("\n"))
+        fun blocked(why: String, afterPassword: Boolean = false) = MailResult.Blocked((listOf(why) + steps).joinToString("\n"), afterPassword)
         return try {
             when (val r = MailSso.readInbox(web, creds.user, creds.pass, limit)) {
                 is MailSso.Inbox.Ok -> MailResult.Ok(parseInbox(r.json))
@@ -61,7 +65,7 @@ object MailAccess {
                     MailSso.Outcome.BadPassword -> MailResult.BadPassword
                     MailSso.Outcome.LoginAgain -> LoginAgain
                     is MailSso.Outcome.Refused -> blocked("Site non prévu : ${o.host}")
-                    is MailSso.Outcome.Unknown -> blocked("Étape inconnue : ${o.code} ${o.host}")
+                    is MailSso.Outcome.Unknown -> blocked("Étape inconnue : ${o.code} ${o.host}", o.afterPassword)
                     MailSso.Outcome.Connected -> blocked("Boîte illisible")
                 }
             }

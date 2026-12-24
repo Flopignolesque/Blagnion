@@ -9,6 +9,6 @@ object CasTrust {
     fun canSendPassword(pageUrl: String, formAction: String, serviceBase: String, trusted: Set<String>): Boolean {
         val h = host(pageUrl)
         if (h.isEmpty() || !https(pageUrl) || !https(formAction) || host(formAction) != h) return false
-        return h in trusted || h == host(serviceBase)
+        return h in trusted || h == host(serviceBase) && KnownSites.defaultCas(serviceBase) == null
     }
 }

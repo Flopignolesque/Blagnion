@@ -16,6 +16,8 @@ import fr.scodocprime.app.MainActivity
 import fr.scodocprime.app.R
 import fr.scodocprime.app.data.NoteEvent
 import fr.scodocprime.app.data.Prefs
+import fr.scodocprime.app.data.statusLabel
+import fr.scodocprime.app.data.toD
 import fr.scodocprime.app.ui.Themes
 import fr.scodocprime.app.ui.fmt
 
@@ -28,6 +30,7 @@ object Notifier {
     private const val ID_MAIL_SUMMARY = 3
     private const val ID_MAIL_TROUBLE = 4
     private const val CHANNEL_DL = "downloads"
+    private const val MAIL_TROUBLE = "La messagerie refuse la connexion. Désactive puis réactive l'option dans les paramètres."
     const val EXTRA_OPEN_NEWS = "open_news"
     const val EXTRA_OPEN_MAIL = "open_mail"
 
@@ -81,6 +84,26 @@ object Notifier {
     )
 
     private const val GROUP_MAILS = "fr.scodocprime.MAILS"
+    private const val GROUP_NOTES = "fr.scodocprime.NOTES"
+
+    private fun posted(ctx: Context, group: String): List<Int> = runCatching {
+        NotificationManagerCompat.from(ctx).activeNotifications.filter { it.notification.group == group }.map { it.id }
+    }.getOrDefault(emptyList())
+
+    fun clearRead(ctx: Context, events: List<NoteEvent>) {
+        val nm = NotificationManagerCompat.from(ctx)
+        val unread = events.filter { !it.read }.map { it.key.hashCode() }.toSet()
+        val notes = posted(ctx, GROUP_NOTES) - ID_SUMMARY
+        notes.filter { it !in unread }.forEach { nm.cancel(it) }
+        if (notes.none { it in unread }) nm.cancel(ID_SUMMARY)
+    }
+
+    fun clearMails(ctx: Context) {
+        val nm = NotificationManagerCompat.from(ctx)
+        posted(ctx, GROUP_MAILS).forEach { nm.cancel(it) }
+    }
+
+    fun clearAuth(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_AUTH)
 
     private fun mailBase(ctx: Context, title: String) = NotificationCompat.Builder(ctx, CHANNEL_MAIL)
         .setSmallIcon(R.drawable.ic_stat_note)
@@ -108,7 +131,7 @@ object Notifier {
         }
         if (!hidden && hideDetails(ctx)) nm.notify(
             ID_MAIL_SUMMARY,
-            mailBase(ctx, label).setContentText("Ouvre Blagnion pour le voir").setGroupSummary(true)
+            mailBase(ctx, label).setContentText("Ouvre Blagnion pour ${if (mails.size == 1) "le" else "les"} voir").setGroupSummary(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build(),
         )
     }
@@ -120,7 +143,8 @@ object Notifier {
         NotificationManagerCompat.from(ctx).notify(ID_MAIL_TROUBLE, NotificationCompat.Builder(ctx, CHANNEL_INFO)
             .setSmallIcon(R.drawable.ic_stat_note)
             .setContentTitle("Notifs de mails interrompues")
-            .setContentText("La messagerie refuse la connexion. Désactive puis réactive l'option dans les paramètres.")
+            .setContentText(MAIL_TROUBLE)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(MAIL_TROUBLE))
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, false))
             .build())
@@ -131,7 +155,7 @@ object Notifier {
         if (!canPost(ctx) || notes.isEmpty()) return
         ensureChannels(ctx)
         val nm = NotificationManagerCompat.from(ctx)
-        val group = "fr.scodocprime.NOTES"
+        val group = GROUP_NOTES
         val prefs = Prefs(ctx)
         val vocab = Themes.byId(prefs.activeTheme).vocab
         val hide = hideDetails(ctx)
@@ -142,15 +166,16 @@ object Notifier {
             .setGroup(group)
             .setContentIntent(openApp(ctx, true))
             .build()
-        notes.take(6).forEach { n ->
+        if (!prefs.lockEnabled) notes.take(6).forEach { n ->
             val v = fmt(n.value)
+            val graded = n.value.toD() != null
             val text = buildString {
-                append(vocab.notifText(n.description, v))
+                append(if (graded) vocab.notifText(n.description, v) else "${n.description} : ${statusLabel(n.value)}")
                 n.moy?.let { append("  (moy. promo ").append(fmt(it)).append(")") }
             }
             val notif = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
                 .setSmallIcon(R.drawable.ic_stat_note)
-                .setContentTitle(vocab.notifTitle(n.moduleCode, v))
+                .setContentTitle(if (graded) vocab.notifTitle(n.moduleCode, v) else "Relevé mis à jour · ${n.moduleCode}")
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText("${n.moduleTitre}\n$text"))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -167,9 +192,9 @@ object Notifier {
             val summary = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
                 .setSmallIcon(R.drawable.ic_stat_note)
                 .setContentTitle(label)
-                .setContentText(if (hide) "Ouvre Blagnion pour la voir" else notes.joinToString(", ") { it.moduleCode })
+                .setContentText(if (hide) "Ouvre Blagnion pour ${if (notes.size == 1) "la" else "les"} voir" else notes.joinToString(", ") { it.moduleCode })
                 .setGroup(group)
-                .setGroupSummary(true)
+                .setGroupSummary(!prefs.lockEnabled)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setPublicVersion(hidden(label))
                 .setAutoCancel(true)
@@ -183,13 +208,13 @@ object Notifier {
     fun notifyAuth(ctx: Context, badCredentials: Boolean) {
         if (!canPost(ctx)) return
         ensureChannels(ctx)
+        val text = if (badCredentials) "Mets à jour ton mot de passe dans les paramètres de l'appli."
+        else "Ouvre l'appli pour te reconnecter et continuer à recevoir les notes."
         val notif = NotificationCompat.Builder(ctx, CHANNEL_INFO)
             .setSmallIcon(R.drawable.ic_stat_note)
             .setContentTitle(if (badCredentials) "Identifiants refusés" else "Session ScoDoc expirée")
-            .setContentText(
-                if (badCredentials) "Mets à jour ton mot de passe dans les paramètres de l'appli."
-                else "Ouvre l'appli pour te reconnecter et continuer à recevoir les notes."
-            )
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, false))
             .build()

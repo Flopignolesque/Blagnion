@@ -111,6 +111,6 @@ class MailSsoTest {
 
     @Test fun extraStepIsReportedNotGuessed() {
         val web = Fake(loginPage(), Page(200, "<p>Code à usage unique</p>", login))
-        assertEquals(Outcome.Unknown("auth.argus.univ-tlse2.fr", 200), MailSso.connect(web, "u", "p"))
+        assertEquals(Outcome.Unknown("auth.argus.univ-tlse2.fr", 200, afterPassword = true), MailSso.connect(web, "u", "p"))
     }
 }

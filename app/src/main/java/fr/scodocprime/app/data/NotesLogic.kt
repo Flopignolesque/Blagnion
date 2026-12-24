@@ -18,6 +18,15 @@ fun notesOutsideHistory(r: Releve, events: List<NoteEvent>, semId: String?): Lis
         .sortedByDescending { it.eval.date ?: "" }
 }
 
+fun notesCount(m: Module): String {
+    val total = m.evaluations.size
+    return when (m.graded) {
+        0 -> if (total == 0) "Aucune évaluation" else "Pas encore de note"
+        total -> if (total == 1) "1 note" else "$total notes"
+        else -> "${m.graded} note${if (m.graded > 1) "s" else ""} sur $total"
+    }
+}
+
 data class LatestNotes(val events: List<NoteEvent>, val others: List<NewNote>) {
     val size: Int get() = events.size + others.size
 }
@@ -36,6 +45,13 @@ fun Releve.absTotals(): AbsTotals {
     val total = absTotal.toD() ?: detail?.size?.toDouble()
     val injust = absInjust.toD() ?: detail?.count { !it.justifie }?.toDouble() ?: total?.takeIf { it == 0.0 }
     return AbsTotals(total, injust)
+}
+
+fun absUnit(metrique: String): String = when (metrique.trim().trimEnd('.').lowercase()) {
+    "1/2 j" -> "Comptées en demi-journées"
+    "j" -> "Comptées en jours"
+    "h" -> "Comptées en heures"
+    else -> "Unité : $metrique"
 }
 
 fun absWithoutDetail(total: Double?): String = when {

@@ -124,6 +124,37 @@ class SimulationTest {
         assertEquals("UE1.2", Sim.hardestUe(r, emptyMap(), 10.0))
     }
 
+    private fun stuck() = Parser.releve(
+        JSONObject(
+            """
+            {
+              "semestre": { "notes": { "value": "9.00" } },
+              "ues": {
+                "UE1.1": { "titre": "Finie", "moyenne": { "value": "08.00" }, "ECTS": { "acquis": 0, "total": 6 },
+                           "ressources": { "R1.01": { "id": 10, "coef": 1, "moyenne": "08.00" } }, "saes": {} },
+                "UE1.2": { "titre": "En cours", "moyenne": { "value": "10.00" }, "ECTS": { "acquis": 6, "total": 6 },
+                           "ressources": { "R1.02": { "id": 11, "coef": 1, "moyenne": "10.00" } }, "saes": {} }
+              },
+              "ressources": {
+                "R1.01": { "id": 10, "titre": "Tout noté", "evaluations": [
+                  { "id": 1, "description": "DS", "coef": "01.00", "poids": { "UE1.1": 1.0 }, "note": { "value": "08.00" } } ] },
+                "R1.02": { "id": 11, "titre": "Reste un DS", "evaluations": [
+                  { "id": 2, "description": "DS1", "coef": "01.00", "poids": { "UE1.2": 1.0 }, "note": { "value": "10.00" } },
+                  { "id": 3, "description": "DS2", "coef": "01.00", "poids": { "UE1.2": 1.0 }, "note": { "value": "~" } } ] }
+              },
+              "saes": {}
+            }
+            """.trimIndent(),
+        ),
+    )
+
+    @Test fun aUeThatCanNoLongerMoveIsTheOneThatBlocks() {
+        val r = stuck()
+        assertEquals(Sim.Need.Impossible(null), Sim.solve(r, emptyMap(), Sim.Target.OneUe("UE1.1", 10.0)))
+        assertEquals(Sim.Need.Impossible(null), Sim.solve(r, emptyMap(), Sim.Target.AllUes(10.0)))
+        assertEquals("UE1.1", Sim.hardestUe(r, emptyMap(), 10.0))
+    }
+
     @Test fun theAnnouncedNoteIsExactlyTheOneNeeded() {
         var checked = 0
         for (r in listOf(releve(), releve(ue1 = "09.60", ue2 = "09.80", gen = "09.70"))) {

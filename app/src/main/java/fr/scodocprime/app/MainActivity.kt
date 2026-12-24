@@ -27,14 +27,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.ui.screenTexts
 import fr.scodocprime.app.ui.legendary
 import fr.scodocprime.app.ui.trackTouches
-import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import fr.scodocprime.app.data.Prefs
@@ -73,6 +71,14 @@ class MainActivity : FragmentActivity() {
         handleIntent(intent)
 
         setContent {
+            val sites = androidx.compose.runtime.remember { fr.scodocprime.app.ui.site.SiteWebViews() }
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { sites.destroyAll() } }
+            val kept = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            LaunchedEffect(vm.screen) {
+                if (vm.screen != Screen.Login) return@LaunchedEffect
+                sites.destroyAll()
+                kept.removeState(Screen.Main.name)
+            }
             val themeId = Themes.byId(vm.activeTheme).id
             AppTheme(vm.theme, themeId) {
                 LaunchedEffect(vm.lockEnabled) { applySecure(vm.lockEnabled) }
@@ -94,7 +100,6 @@ class MainActivity : FragmentActivity() {
                     Modifier
                         .fillMaxSize()
                         .background(fr.scodocprime.app.ui.LocalRootBackground.current)
-                        .graphicsLayer { rotationZ = if (spec.upsideDown && !locked) 180f else 0f }
                         .trackTouches(touch),
                 ) {
                 if (!locked) {
@@ -106,7 +111,7 @@ class MainActivity : FragmentActivity() {
                     } else {
                         when (vm.screen) {
                             Screen.Login -> LoginScreen(vm)
-                            Screen.Main -> MainScreen(vm)
+                            Screen.Main -> kept.SaveableStateProvider(Screen.Main.name) { MainScreen(vm, sites) }
                         }
                     }
                 }
@@ -131,7 +136,7 @@ class MainActivity : FragmentActivity() {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(fr.scodocprime.app.ui.LocalAppTheme.current.emoji, fontSize = 56.sp)
+            fr.scodocprime.app.ui.ThemeMark(72.dp)
             Spacer(Modifier.height(16.dp))
             Icon(Icons.Default.Lock, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(8.dp))
@@ -215,7 +220,7 @@ class MainActivity : FragmentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_LOCKED, locked)
-        outState.putLong(KEY_STOPPED_AT, stoppedAt)
+        outState.putLong(KEY_STOPPED_AT, if (stoppedAt == 0L && !isChangingConfigurations) SystemClock.elapsedRealtime() else stoppedAt)
     }
 
     override fun onStop() {
@@ -227,7 +232,7 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         if (authInProgress || stoppedAt == 0L) return
         val away = SystemClock.elapsedRealtime() - stoppedAt
-        if (lockActive() && away >= prefs.lockDelaySec * 1000L) locked = true
+        if (lockActive() && away >= prefs.lockDelaySec * 1000L && !Biometric.ifRefused { locked = true }) locked = true
         stoppedAt = 0L
     }
 

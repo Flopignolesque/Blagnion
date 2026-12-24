@@ -8,8 +8,10 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import fr.scodocprime.app.data.AuthRequiredException
 import fr.scodocprime.app.data.BadCredentialsException
 import fr.scodocprime.app.data.CredentialStore
@@ -22,6 +24,10 @@ import fr.scodocprime.app.mail.MailResult
 import fr.scodocprime.app.mail.newMails
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
@@ -47,6 +53,7 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             val releve = Parser.releve(json)
             Tracker.update(prefs, sem.id, releve, seenByUser = false)
             prefs.authExpiredNotified = false
+            Notifier.clearAuth(ctx)
             prefs.lastCheck = System.currentTimeMillis()
             flushPending(ctx, prefs)
             Result.success()
@@ -59,7 +66,7 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
                 Notifier.notifyAuth(ctx, e is BadCredentialsException)
                 prefs.authExpiredNotified = true
             }
-            Result.success()
+            Result.success(workDataOf(OK to false))
         } catch (e: Exception) {
             Result.retry()
         }
@@ -68,7 +75,9 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     private suspend fun checkMail(ctx: Context, prefs: Prefs) {
         if (prefs.loggedOut) return
         if (prefs.isQuietNow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
-        when (val r = MailAccess.read(ctx, prefs, 20)) {
+        val r = MailAccess.read(ctx, prefs, 20)
+        if (prefs.loggedOut || !prefs.mailNotif) return
+        when (r) {
             is MailResult.Ok -> {
                 prefs.mailTroubleNotified = false
                 val fresh = newMails(r.mails, prefs.mailLastSeen)
@@ -86,15 +95,16 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
     companion object {
         private const val PERIODIC = "notes-check"
         private const val NOW = "notes-check-now"
+        private const val OK = "ok"
+        private const val NOW_WAIT_MS = 40_000L
         private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
         fun flushPending(ctx: Context, prefs: Prefs) {
             if (prefs.isQuietNow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return
-            val events = prefs.events()
-            val pending = events.filter { !it.notified && !it.read }
+            val pending = prefs.events().filter { !it.notified && !it.read }.toSet()
             if (pending.isEmpty()) return
-            Notifier.notifyNotes(ctx, pending)
-            prefs.saveEvents(events.map { if (!it.notified) it.copy(notified = true) else it })
+            Notifier.notifyNotes(ctx, pending.toList())
+            prefs.updateEvents { l -> l.map { if (it in pending) it.copy(notified = true) else it } }
         }
 
         fun schedule(ctx: Context, minutes: Int) {
@@ -104,9 +114,20 @@ class NotesWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
             WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, req)
         }
 
-        fun runNow(ctx: Context) {
+        suspend fun runNow(ctx: Context): Boolean = try {
+            val wm = WorkManager.getInstance(ctx)
             val req = OneTimeWorkRequestBuilder<NotesWorker>().setConstraints(constraints).build()
-            WorkManager.getInstance(ctx).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, req)
+            wm.enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, req)
+            val end = withTimeoutOrNull(NOW_WAIT_MS) {
+                wm.getWorkInfoByIdFlow(req.id).filterNotNull()
+                    .first { it.state.isFinished || (it.runAttemptCount > 0 && it.state == WorkInfo.State.ENQUEUED) }
+            }
+            if (end?.state?.isFinished != true) wm.cancelWorkById(req.id)
+            end?.state == WorkInfo.State.SUCCEEDED && end.outputData.getBoolean(OK, true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
 
         fun cancel(ctx: Context) {

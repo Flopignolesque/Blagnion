@@ -2,7 +2,6 @@ package fr.scodocprime.app.data
 
 import org.json.JSONException
 import org.json.JSONObject
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -44,13 +43,13 @@ object Updates {
     fun parse(json: String, current: String): AppUpdate? {
         val release = JSONObject(json)
         val tag = release.getString("tag_name")
-        val version = parts(tag)?.joinToString(".") ?: throw IOException("Version illisible")
+        val version = parts(tag)?.joinToString(".") ?: throw ClearError("version illisible")
         if (!isNewer(version, current)) return null
         val assets = release.optJSONArray("assets") ?: return null
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.optString("name") == AppUpdate.APK } ?: return null
         val size = apk.optLong("size")
         val sha = apk.optString("digest").removePrefix("sha256:")
-        if (size !in 1..MAX_SIZE || !shaRe.matches(sha)) throw IOException("Fichier de mise à jour illisible")
+        if (size !in 1..MAX_SIZE || !shaRe.matches(sha)) throw ClearError("fichier de mise à jour illisible")
         return AppUpdate(version, size, sha)
     }
 
@@ -63,7 +62,7 @@ object Updates {
             val n = input.read(buffer)
             if (n < 0) break
             total += n
-            if (total > update.size) throw IOException("Le fichier reçu n'est pas le bon")
+            if (total > update.size) throw ClearError("le fichier reçu n'est pas le bon")
             digest.update(buffer, 0, n)
             output.write(buffer, 0, n)
             val p = (total * 100 / update.size).toInt()
@@ -72,8 +71,8 @@ object Updates {
                 onProgress(p / 100f)
             }
         }
-        if (total < update.size) throw IOException("Téléchargement interrompu")
-        if (digest.digest().joinToString("") { "%02x".format(it) } != update.sha256) throw IOException("Le fichier reçu n'est pas le bon")
+        if (total < update.size) throw ClearError("téléchargement interrompu")
+        if (digest.digest().joinToString("") { "%02x".format(it) } != update.sha256) throw ClearError("le fichier reçu n'est pas le bon")
     }
 
     fun check(current: String): AppUpdate? {
@@ -84,8 +83,8 @@ object Updates {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             c.setRequestProperty("User-Agent", "Blagnion")
             val code = c.responseCode
-            if (code == 403 || code == 429) throw IOException("Trop de recherches depuis ce réseau, réessaie plus tard")
-            if (code != 200) throw IOException("GitHub ne répond pas correctement ($code)")
+            if (code == 403 || code == 429) throw ClearError("trop de recherches depuis ce réseau, réessaie plus tard")
+            if (code != 200) throw ClearError("GitHub ne répond pas correctement (erreur $code)")
             return parse(c.inputStream.bufferedReader().use { it.readText() }, current)
         } finally {
             c.disconnect()

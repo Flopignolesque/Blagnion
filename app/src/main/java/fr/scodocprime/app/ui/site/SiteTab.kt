@@ -37,23 +37,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import fr.scodocprime.app.data.ClearError
+import fr.scodocprime.app.data.netMessage
 import fr.scodocprime.app.ui.HAS_PASSWORD_JS
+import fr.scodocprime.app.ui.MainViewModel
 import fr.scodocprime.app.ui.PAGE_TEXT_JS
+import fr.scodocprime.app.work.Notifier
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
-import fr.scodocprime.app.ui.MainViewModel
-import fr.scodocprime.app.work.Notifier
 
 const val MAIL_URL = "https://mail.univ-tlse2.fr/mail"
 const val IRIS_URL = "https://iris.univ-tlse2.fr/course/index.php?categoryid=560"
@@ -64,6 +67,7 @@ class SiteState(val startUrl: String) {
     var progress by mutableIntStateOf(0)
     var askFill by mutableStateOf<String?>(null)
     var filledOn by mutableStateOf<String?>(null)
+    var outside by mutableStateOf<String?>(null)
     var autoSubmitted = false
     val declined = HashSet<String>()
     var lastTick: Int? = null
@@ -71,6 +75,7 @@ class SiteState(val startUrl: String) {
     var launchChooser: ((Intent) -> Unit)? = null
 
     var blank by mutableStateOf(false)
+    var failed by mutableStateOf<String?>(null)
     var pendingTarget: String? = null
     var loginTried = false
     var doc by mutableStateOf<DocPreview?>(null)
@@ -165,6 +170,14 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                 }
             }
         }
+        state.outside?.let { h ->
+            Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tu es sur $h, un site extérieur à l'université.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { state.web?.let { if (it.canGoBack()) it.goBack() else it.loadUrl(state.startUrl) } }) { Text("Revenir") }
+                }
+            }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             androidx.compose.runtime.key(state.generation) {
             AndroidView(
@@ -212,6 +225,17 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 state.askFill = null
                                 state.filledOn = null
                                 state.blank = false
+                                state.failed = null
+                                state.outside = host(url).takeIf { it.isNotEmpty() && !SiteRules.isInside(it, host(state.startUrl), trusted()) }
+                            }
+
+                            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                                if (request.isForMainFrame) state.failed = pageError(error.errorCode)
+                            }
+
+                            override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
+                                handler.cancel()
+                                if (view.url == null || view.url == error.url) state.failed = pageError(ERROR_FAILED_SSL_HANDSHAKE)
                             }
 
                             override fun onPageCommitVisible(view: WebView, url: String?) {
@@ -235,17 +259,20 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                 view.evaluateJavascript(HAS_PASSWORD_JS) { has ->
                                     if (host(view.url) != h) return@evaluateJavascript
                                     if (has != "true") {
-                                        if (state.autoSubmitted) {
+                                        if (state.autoSubmitted && SiteRules.arrived(h, host(state.startUrl))) {
                                             vm.prefs.credsRejected = false
                                             vm.prefs.casFails = 0
+                                            state.autoSubmitted = false
                                         }
-                                        state.autoSubmitted = false
                                         return@evaluateJavascript
                                     }
                                     if (!vm.hasCreds) return@evaluateJavascript
                                     if (state.autoSubmitted && SiteRules.autoSubmits(h, vm.prefs.casHost)) view.evaluateJavascript(PAGE_TEXT_JS) { t ->
                                         val text = runCatching { org.json.JSONArray("[$t]").optString(0) }.getOrNull().orEmpty()
-                                        if (fr.scodocprime.app.data.CasLogin.saysWrongPasswordText(text)) vm.prefs.credsRejected = true
+                                        if (fr.scodocprime.app.data.CasLogin.saysWrongPasswordText(text)) {
+                                            vm.prefs.credsRejected = true
+                                            state.autoSubmitted = false
+                                        }
                                     }
                                     when {
                                         h in trusted() -> fill(view)
@@ -283,6 +310,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
             )
             }
             if (state.blank) BlankFallback(state)
+            state.failed?.let { PageFailed(state, it) }
             if (state.progress in 1..99) {
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
@@ -297,10 +325,6 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
     val ctx: Context = view.context.applicationContext
     if (!url.startsWith("https://")) {
         Toast.makeText(ctx, "Ce fichier ne peut pas être téléchargé ici : ouvre la page dans ton navigateur.", Toast.LENGTH_LONG).show()
-        return
-    }
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         return
     }
     val guess = URLUtil.guessFileName(url, disposition, mime)
@@ -319,7 +343,7 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
             try {
                 val type = c.contentType?.substringBefore(';')?.trim()?.ifEmpty { null } ?: mime ?: "application/octet-stream"
                 val fileName = URLUtil.guessFileName(finalUrl, c.getHeaderField("Content-Disposition") ?: disposition, type)
-                if (isApp(type, fileName)) error("applis bloquées")
+                if (isApp(type, fileName)) throw ClearError("les applis sont bloquées")
                 name = fileName
                 val total = c.contentLengthLong
                 if (isPdf(type, fileName)) {
@@ -339,6 +363,16 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
                         d.name = fileName
                         d.file = f
                     }
+                    null
+                } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    withContext(Dispatchers.Main) {
+                        doc?.let { d -> if (state.doc === d) state.doc = null }
+                        Toast.makeText(ctx, "Téléchargement…", Toast.LENGTH_SHORT).show()
+                    }
+                    doc = null
+                    val f = DocPreview.cacheFile(ctx, fileName)
+                    f.outputStream().use { out -> copy(c, out, total) {} }
+                    withContext(Dispatchers.Main) { openWith(ctx, f, type) }
                     null
                 } else {
                     doc?.let { d -> withContext(Dispatchers.Main) { if (state.doc === d) state.doc = null } }
@@ -362,10 +396,11 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
                 }
             }.onFailure { e ->
                 val d = doc
+                val why = netMessage(e)
                 if (d != null) {
-                    d.error = e.message ?: "erreur"
-                } else if (!(notified && Notifier.downloadFailed(ctx, id, name, e.message))) {
-                    Toast.makeText(ctx, "Téléchargement impossible (${e.message})", Toast.LENGTH_LONG).show()
+                    d.error = why
+                } else if (!(notified && Notifier.downloadFailed(ctx, id, name, why))) {
+                    Toast.makeText(ctx, "Téléchargement impossible ($why)", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -382,7 +417,7 @@ internal fun isApp(mime: String?, name: String?): Boolean {
 private fun openFinal(url: String, ua: String?, startHost: String, trusted: Set<String>): Pair<HttpURLConnection, String> {
     var u = url
     repeat(6) {
-        if (!u.startsWith("https://")) error("non sécurisé")
+        if (!u.startsWith("https://")) throw ClearError("connexion non sécurisée refusée")
         val c = URL(u).openConnection() as HttpURLConnection
         var keep = false
         try {
@@ -395,17 +430,17 @@ private fun openFinal(url: String, ua: String?, startHost: String, trusted: Set<
             }
             val code = c.responseCode
             if (code in 300..399) {
-                u = URL(URL(u), c.getHeaderField("Location") ?: error("redirection vide")).toString()
+                u = URL(URL(u), c.getHeaderField("Location") ?: throw ClearError("redirection vide")).toString()
                 return@repeat
             }
-            if (code != 200) error("erreur $code")
+            if (code != 200) throw ClearError("le site répond une erreur $code")
             keep = true
             return c to u
         } finally {
             if (!keep) c.disconnect()
         }
     }
-    error("trop de redirections")
+    throw ClearError("trop de redirections")
 }
 
 private suspend fun copy(c: HttpURLConnection, out: java.io.OutputStream, total: Long, onProgress: (Long) -> Unit) {
@@ -441,6 +476,28 @@ internal fun openInCustomTab(ctx: Context, url: String) {
         .onFailure { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }
 }
 
+private fun pageError(code: Int): String = when (code) {
+    WebViewClient.ERROR_HOST_LOOKUP, WebViewClient.ERROR_CONNECT, WebViewClient.ERROR_IO -> "Vérifie ta connexion internet, puis réessaie."
+    WebViewClient.ERROR_TIMEOUT -> "Le site met trop de temps à répondre."
+    WebViewClient.ERROR_FAILED_SSL_HANDSHAKE -> "La connexion sécurisée au site a échoué."
+    else -> "Le site ne répond pas pour l'instant."
+}
+
+@Composable
+private fun PageFailed(state: SiteState, reason: String) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f), modifier = Modifier.fillMaxSize()) {
+        Column(
+            Modifier.padding(24.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("La page ne s'ouvre pas", style = MaterialTheme.typography.titleMedium)
+            Text(reason, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            androidx.compose.material3.Button(onClick = { state.failed = null; state.web?.reload() }) { Text("Réessayer") }
+        }
+    }
+}
+
 @Composable
 private fun BlankFallback(state: SiteState) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -450,10 +507,10 @@ private fun BlankFallback(state: SiteState) {
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("La messagerie ne s'affiche pas dans l'appli", style = MaterialTheme.typography.titleMedium)
+            Text("La messagerie ne s'affiche pas dans l'appli", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(
                 "Ta boîte est bien chargée, mais le moteur web de ce téléphone ne la dessine pas. Ouvre-la dans un onglet Chrome : tu restes dans Blagnion.",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
             )
             androidx.compose.material3.Button(onClick = { openInCustomTab(ctx, state.startUrl) }) { Text("Ouvrir dans Chrome") }
             TextButton(onClick = { state.blank = false; state.web?.reload() }) { Text("Réessayer") }

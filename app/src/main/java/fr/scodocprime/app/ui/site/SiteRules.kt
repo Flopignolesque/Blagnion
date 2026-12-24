@@ -9,9 +9,11 @@ object SiteRules {
     fun openExternally(host: String, startHost: String, trusted: Set<String>, isMainFrame: Boolean): Boolean =
         isMainFrame && !isInside(host, startHost, trusted)
 
-    private val AUTO_SUBMIT = setOf("iris.univ-tlse2.fr", "auth.argus.univ-tlse2.fr", "mail.univ-tlse2.fr")
+    private const val MAIL_LOGIN = "auth.argus.univ-tlse2.fr"
 
-    fun autoSubmits(host: String, casHost: String?): Boolean = host == casHost || host in AUTO_SUBMIT
+    fun autoSubmits(host: String, casHost: String?): Boolean = host == casHost || host == MAIL_LOGIN
+
+    fun arrived(host: String, startHost: String): Boolean = host == startHost
 
     fun mayOfferFill(host: String, declined: Set<String>): Boolean = host !in declined && host in fr.scodocprime.app.data.KnownSites.LOGIN_PAGES
 

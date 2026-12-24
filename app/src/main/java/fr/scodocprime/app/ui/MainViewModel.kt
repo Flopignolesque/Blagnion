@@ -13,10 +13,12 @@ import fr.scodocprime.app.BuildConfig
 import fr.scodocprime.app.data.AppUpdate
 import fr.scodocprime.app.data.AuthRequiredException
 import fr.scodocprime.app.data.BadCredentialsException
-import fr.scodocprime.app.data.ServerDownException
+import fr.scodocprime.app.data.CasStepException
 import fr.scodocprime.app.data.CredentialStore
 import fr.scodocprime.app.data.Credentials
 import fr.scodocprime.app.data.DEFAULT_URL
+import fr.scodocprime.app.data.KnownSites
+import fr.scodocprime.app.data.LoginRetryException
 import fr.scodocprime.app.data.NavItem
 import fr.scodocprime.app.data.NavLayout
 import fr.scodocprime.app.data.NoteEvent
@@ -25,6 +27,8 @@ import fr.scodocprime.app.data.Prefs
 import fr.scodocprime.app.data.Releve
 import fr.scodocprime.app.data.ScodocClient
 import fr.scodocprime.app.data.Semestre
+import fr.scodocprime.app.data.ServerDownException
+import fr.scodocprime.app.data.Session
 import fr.scodocprime.app.data.Tracker
 import fr.scodocprime.app.data.Updates
 import fr.scodocprime.app.data.netMessage
@@ -39,6 +43,7 @@ import fr.scodocprime.app.ui.edt.EdtViewModel
 import fr.scodocprime.app.work.AppInstaller
 import fr.scodocprime.app.work.InstallCancelled
 import fr.scodocprime.app.work.NotesWorker
+import fr.scodocprime.app.work.Notifier
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -93,6 +98,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var selected by mutableStateOf<String?>(null)
         private set
     private var userPickedSem = false
+    val topAsked = mutableStateMapOf<Tab, Int>()
     var shownCheck by mutableStateOf(0L)
         private set
     private var lastAttempt = 0L
@@ -135,8 +141,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             else -> {}
         }
         repartitions[evalId] = Repart.Loading
+        val mine = Session.epoch
         viewModelScope.launch {
-            repartitions[evalId] = try {
+            val result = try {
                 val notes = ScodocClient(app, prefs.baseUrl, creds.forAutoLogin()).listeNotes(evalId)
                 if (notes == null || notes.size < 5) {
                     Repart.TooFew
@@ -146,8 +153,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     Repart.Data(bins.toList())
                 }
             } catch (e: Exception) {
-                Repart.Error(e.message ?: "erreur réseau")
+                Repart.Error
             }
+            if (mine == Session.epoch) repartitions[evalId] = result
         }
     }
 
@@ -177,7 +185,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     init {
         val hosts = prefs.extraCasHosts
-        val kept = hosts.filter { fr.scodocprime.app.ui.site.SiteRules.isUniversity(it) }.toSet()
+        val kept = hosts intersect KnownSites.LOGIN_PAGES
         if (kept != hosts) prefs.extraCasHosts = kept
     }
 
@@ -188,6 +196,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var edtUpdatedAt by mutableStateOf<Long?>(null)
     var examLinks by mutableStateOf(prefs.examLinks)
         private set
+    var groupPickAsked by mutableStateOf(false)
+
+    fun pickGroup() {
+        groupPickAsked = true
+        stack = emptyList()
+        tab = Tab.Edt
+    }
 
     fun linkExam(key: String, code: String?) {
         val next = if (code == null) examLinks - key else examLinks + (key to code)
@@ -234,6 +249,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var savedUser by mutableStateOf(creds.user())
         private set
+    var hasCreds by mutableStateOf(savedUser != null && creds.has())
+        private set
+
+    private fun readCreds() {
+        savedUser = creds.user()
+        hasCreds = savedUser != null && creds.has()
+    }
 
     var loginMessage by mutableStateOf<String?>(null)
         private set
@@ -310,10 +332,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             NavItem.Menu -> stack = listOf(Route.Menu(java.time.LocalDate.now()))
             NavItem.News -> openNews()
             else -> item.tab?.let {
+                if (stack.isEmpty() && tab == it) askTop(it)
                 stack = emptyList()
                 tab = it
             }
         }
+    }
+
+    private fun askTop(t: Tab) {
+        topAsked[t] = (topAsked[t] ?: 0) + 1
     }
 
     fun openMore() {
@@ -326,9 +353,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         tab = Tab.Mail
     }
 
+    fun mailsSeen() = Notifier.clearMails(app)
+
     fun openNews() {
         stack = emptyList()
         tab = Tab.News
+        askTop(Tab.News)
         events = prefs.events()
         viewModelScope.launch { syncCache() }
     }
@@ -400,10 +430,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         semestres = sems
     }
 
-    private suspend fun fetchReleve(client: ScodocClient, semId: String): Releve = withContext(Dispatchers.IO) {
+    private suspend fun fetchReleve(client: ScodocClient, semId: String, mine: Int): Releve = withContext(Dispatchers.IO) {
         val json = client.releve(semId)
         val r = Parser.releve(json)
-        if (!prefs.loggedOut) {
+        if (mine == Session.epoch && !prefs.loggedOut) {
             prefs.cacheReleve(semId, json.toString())
             Tracker.update(prefs, semId, r, seenByUser = true)
         }
@@ -415,25 +445,27 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         loading = true
         error = null
         lastAttempt = System.currentTimeMillis()
+        val mine = Session.epoch
+        fun gone() = mine != Session.epoch
         viewModelScope.launch {
             try {
                 val client = ScodocClient(app, prefs.baseUrl, creds.forAutoLogin())
                 val (sems, raw) = client.semestres()
-                if (prefs.loggedOut) return@launch
+                if (gone()) return@launch
                 prefs.cacheSemestres(raw)
                 updateSemestres(sems)
                 while (true) {
-                    if (prefs.loggedOut) return@launch
+                    if (gone()) return@launch
                     val semId = selected?.takeIf { s -> userPickedSem && sems.any { it.id == s } } ?: Parser.current(sems)?.id
                     if (semId != selected) showSemestre(semId)
                     if (semId == null) break
                     val r = try {
-                        fetchReleve(client, semId)
+                        fetchReleve(client, semId, mine)
                     } catch (e: IOException) {
-                        if (selected == semId) throw e
+                        if (gone() || selected == semId) throw e
                         continue
                     }
-                    if (prefs.loggedOut) return@launch
+                    if (gone()) return@launch
                     if (selected != semId) continue
                     if (r != releve) repartitions.clear()
                     releve = r
@@ -444,21 +476,26 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 prefs.lastCheck = shownCheck
                 prefs.authExpiredNotified = false
                 loggedIn()
-            } catch (e: ServerDownException) {
-                error = "${e.message}. ScoDoc semble en panne, affichage des dernières données."
-            } catch (e: BadCredentialsException) {
-                sessionProblem = "Mot de passe enregistré refusé"
-            } catch (e: fr.scodocprime.app.data.LoginRetryException) {
-                error = "${e.message}. Affichage des dernières données."
-            } catch (e: AuthRequiredException) {
-                sessionProblem = "Session expirée"
             } catch (e: Exception) {
-                error = "${Themes.byId(activeTheme).vocab.offline} (${netMessage(e)}). Affichage des dernières données."
+                if (!gone()) showFailure(e)
             } finally {
-                loading = false
+                if (!gone()) loading = false
             }
         }
     }
+
+    private fun showFailure(e: Exception) {
+        when (e) {
+            is ServerDownException -> error = "${e.message}${shownLast()}."
+            is BadCredentialsException -> sessionProblem = "Mot de passe enregistré refusé"
+            is LoginRetryException -> error = "${e.message}${shownLast()}."
+            is CasStepException -> sessionProblem = "Le CAS demande une étape en plus"
+            is AuthRequiredException -> sessionProblem = "Session expirée"
+            else -> error = "${Themes.byId(activeTheme).vocab.offline} (${netMessage(e)})${shownLast()}."
+        }
+    }
+
+    private fun shownLast() = if (releve == null) "" else ", affichage des dernières données"
 
     fun selectSemestre(id: String) {
         if (id == selected) return
@@ -469,27 +506,18 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
-    fun markRead(key: String) {
-        val l = prefs.events().map { if (it.key == key) it.copy(read = true, notified = true) else it }
-        prefs.saveEvents(l)
-        events = l
+    private fun markRead(which: (NoteEvent) -> Boolean) {
+        events = prefs.updateEvents { l -> l.map { if (!it.read && which(it)) it.copy(read = true, notified = true) else it } }
+        Notifier.clearRead(app, events)
     }
 
     fun markModuleRead(code: String) {
         val m = releve?.module(code) ?: return
-        val cur = prefs.events()
-        val seen = seenOnPage(cur, selected, m)
-        if (seen.isEmpty()) return
-        val l = cur.map { if (it in seen) it.copy(read = true, notified = true) else it }
-        prefs.saveEvents(l)
-        events = l
+        val seen = seenOnPage(prefs.events(), selected, m)
+        if (seen.isNotEmpty()) markRead { it in seen }
     }
 
-    fun markAllRead() {
-        val l = prefs.events().map { it.copy(read = true, notified = true) }
-        prefs.saveEvents(l)
-        events = l
-    }
+    fun markAllRead() = markRead { true }
 
     private var clearJob: Job? = null
     var historyCleared by mutableStateOf(false)
@@ -497,15 +525,15 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun clearHistory() {
         if (events.isEmpty()) return
-        val before = events
+        val gone = events.map { Triple(it.semId, it.key, it.ts) }.toSet()
         events = emptyList()
         historyCleared = true
         clearJob?.cancel()
         clearJob = viewModelScope.launch {
             kotlinx.coroutines.delay(5000)
-            if (prefs.events() == before) prefs.saveEvents(emptyList())
-            events = prefs.events()
+            events = prefs.updateEvents { l -> l.filter { Triple(it.semId, it.key, it.ts) !in gone } }
             historyCleared = false
+            Notifier.clearRead(app, events)
         }
     }
 
@@ -517,7 +545,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun openEvent(e: NoteEvent) {
-        markRead(e.key)
+        markRead { it.semId == e.semId && it.key == e.key }
         if (e.semId != selected) selectSemestre(e.semId)
         open(Route.ModuleDetail(e.moduleCode))
     }
@@ -531,14 +559,16 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     var webPageTrusted = false
     private var pendingCasHost: String? = null
 
+    private val casOnly: Boolean get() = KnownSites.defaultCas(prefs.baseUrl) != null
+
     fun isTrustedLoginPage(url: String?, navigatedAway: Boolean): Boolean {
         if (url == null || !url.startsWith("https://", true) || !prefs.baseUrl.startsWith("https://", true)) return false
         val h = host(url)?.lowercase() ?: return false
         val base = host(prefs.baseUrl)?.lowercase()
         val cas = prefs.casHost
         return when {
-            h == base || h == cas -> true
-            cas == null && !navigatedAway && fr.scodocprime.app.data.KnownSites.mayBeCas(prefs.baseUrl, h) -> { pendingCasHost = h; true }
+            h == cas || h == base && !casOnly -> true
+            cas == null && !navigatedAway && KnownSites.mayBeCas(prefs.baseUrl, h) -> { pendingCasHost = h; true }
             else -> false
         }
     }
@@ -549,13 +579,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun captureOrigins(): Set<String> {
         val cas = prefs.casHost ?: return setOf("*")
-        return setOfNotNull(host(prefs.baseUrl)?.lowercase(), cas).map { "https://$it" }.toSet()
+        return setOfNotNull(host(prefs.baseUrl)?.lowercase().takeUnless { casOnly }, cas).map { "https://$it" }.toSet()
     }
 
     fun isCaptureOrigin(origin: String): Boolean {
         if (!origin.startsWith("https://", true)) return false
         val h = host(origin)?.lowercase() ?: return false
-        return h == host(prefs.baseUrl)?.lowercase() || h == prefs.casHost || h == pendingCasHost
+        return h == host(prefs.baseUrl)?.lowercase() && !casOnly || h == prefs.casHost || h == pendingCasHost
     }
 
     fun onCredentialsTyped(user: String, pass: String) {
@@ -573,7 +603,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 if(a.protocol!=='https:'||a.hostname.toLowerCase()!==H) return 'action'; }catch(x){ return 'action'; } }
               var f=pw.form||document;
               var us=f.querySelector('input[name=username],input#username,input[type=email],input[name=user],input[name=login],input[type=text]');
-              function set(el,v){ if(!el) return; var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+              if(!us) return 'nouser';
+              function set(el,v){ var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
                 d.set.call(el,v); el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); }
               set(us,u); set(pw,p);
               if(submit && pw.form){ var b=pw.form.querySelector('[type=submit]'); if(b){b.click();} else if(pw.form.requestSubmit){pw.form.requestSubmit();} else {pw.form.submit();} }
@@ -581,8 +612,6 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             })(${JSONObject.quote(c.user)},${JSONObject.quote(c.pass)},$submit,${JSONObject.quote(host.lowercase())});
         """.trimIndent()
     }
-
-    val hasCreds: Boolean get() = savedUser != null
 
     fun checkLogin(manual: Boolean) {
         if (checkingLogin) return
@@ -641,7 +670,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 loginError = serverDown(e)
             } catch (e: BadCredentialsException) {
                 loginError = "Identifiant ou mot de passe incorrect."
-            } catch (e: fr.scodocprime.app.data.LoginRetryException) {
+            } catch (e: LoginRetryException) {
                 loginError = "Connexion non aboutie. Vérifie ton identifiant et ton mot de passe, puis réessaie."
             } catch (e: AuthRequiredException) {
                 loginError = "Le CAS demande une étape en plus. Utilise « Se connecter via le site » ci-dessous."
@@ -654,7 +683,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun serverDown(e: ServerDownException) =
-        "${e.message}. ScoDoc semble en panne, ton identifiant n'est pas en cause. Réessaie plus tard."
+        "${e.message}. Ton identifiant n'est pas en cause, réessaie plus tard."
 
     fun loginWithSaved() {
         val c = creds.load()
@@ -671,6 +700,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun logout(keepUser: Boolean = false) {
+        Session.end()
+        loading = false
         prefs.loggedOut = true
         wipe(keepUser)
         shownCheck = 0L
@@ -682,7 +713,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         events = emptyList()
         examLinks = emptyMap()
         mailNotif = false
-        savedUser = creds.user()
+        readCreds()
         error = null
         sessionProblem = null
         stack = emptyList()
@@ -713,18 +744,19 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         prefs.credsRejected = false
         prefs.casFails = 0
         sessionProblem = null
+        Notifier.clearAuth(app)
     }
 
     fun saveCreds(user: String, pass: String) {
         creds.save(Credentials(user.trim(), pass))
-        savedUser = creds.user()
+        readCreds()
         prefs.authExpiredNotified = false
         message = "Identifiants enregistrés sur le téléphone (chiffrés)"
     }
 
     fun deleteCreds() {
         creds.clear()
-        savedUser = null
+        readCreds()
         toggleMailNotif(false)
         message = "Identifiants supprimés"
     }
@@ -868,13 +900,33 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
         logout(keepUser = false)
         creds.clear()
-        savedUser = null
+        readCreds()
         loginMessage = "Nouvelle adresse : identifiants et sites de confiance effacés. Connecte-toi."
     }
 
+    var checkingNow by mutableStateOf(false)
+        private set
+
     fun checkNow() {
-        NotesWorker.runNow(app)
-        message = "Vérification lancée en arrière-plan"
+        if (checkingNow) return
+        checkingNow = true
+        val known = prefs.events().map { it.key to it.value }.toSet()
+        viewModelScope.launch {
+            val ok = try {
+                NotesWorker.runNow(app)
+            } finally {
+                checkingNow = false
+            }
+            if (prefs.loggedOut) return@launch
+            syncCache()
+            val fresh = prefs.events().count { (it.key to it.value) !in known }
+            message = when {
+                !ok -> "Vérification impossible pour l'instant, vérifie ta connexion"
+                fresh == 0 -> "Vérification faite, rien de nouveau"
+                fresh == 1 -> "Vérification faite, 1 nouvelle note"
+                else -> "Vérification faite, $fresh nouvelles notes"
+            }
+        }
     }
 
     var updateChecking by mutableStateOf(false)
@@ -919,10 +971,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             try {
                 val found = searchUpdate()
                 if (found == null) message = "Blagnion est à jour" else updateStep = UpdateStep.Ask(found)
-            } catch (e: java.net.UnknownHostException) {
-                message = "Pas de connexion internet"
             } catch (e: Exception) {
-                message = "Recherche impossible : ${e.message ?: "erreur inconnue"}"
+                message = "Recherche impossible : ${netMessage(e)}"
             } finally {
                 updateChecking = false
             }
@@ -953,10 +1003,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (_: InstallCancelled) {
                 updateStep = null
-            } catch (_: java.net.UnknownHostException) {
-                updateStep = UpdateStep.Failed(u, "Pas de connexion internet")
             } catch (e: Exception) {
-                updateStep = UpdateStep.Failed(u, e.message ?: "Erreur inconnue")
+                updateStep = UpdateStep.Failed(u, netMessage(e).replaceFirstChar { it.uppercase() })
             }
         }
     }
@@ -984,5 +1032,5 @@ sealed interface Repart {
     data object Loading : Repart
     data object TooFew : Repart
     data class Data(val bins: List<Int>) : Repart
-    data class Error(val msg: String) : Repart
+    data object Error : Repart
 }

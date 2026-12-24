@@ -9,6 +9,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import kotlin.concurrent.thread
 
 class PdfService : Service() {
     private var renderer: PdfRenderer? = null
@@ -81,7 +82,7 @@ class PdfService : Service() {
     override fun onBind(intent: Intent): IBinder = binder
 
     override fun onDestroy() {
-        synchronized(lock) { renderer?.close() }
+        thread { synchronized(lock) { renderer?.close() } }
         super.onDestroy()
     }
 

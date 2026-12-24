@@ -1,9 +1,7 @@
 package fr.scodocprime.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -24,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -43,8 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -66,11 +60,12 @@ fun LoginScreen(vm: MainViewModel) {
 private fun NativeLoginScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
     val focus = LocalFocusManager.current
-    var user by rememberSaveable { mutableStateOf(vm.savedUser ?: "") }
+    var user by rememberSaveable { mutableStateOf(vm.savedUser.takeUnless { vm.hasCreds } ?: "") }
     var pass by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
 
     BackHandler { if (vm.canLeaveLogin) vm.leaveLogin() else ctx.findActivity()?.finish() }
+    SecureWhile(show && pass.isNotEmpty(), keep = vm.lockEnabled)
 
     fun submit() {
         focus.clearFocus()
@@ -88,15 +83,7 @@ private fun NativeLoginScreen(vm: MainViewModel) {
         verticalArrangement = Arrangement.Center,
     ) {
         Spacer(Modifier.height(24.dp))
-        Box(
-            Modifier
-                .size(72.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(cs.primary, cs.tertiary))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.ic_stat_note), null, tint = cs.onPrimary, modifier = Modifier.size(40.dp))
-        }
+        AppLogo(76.dp)
         Spacer(Modifier.height(20.dp))
         val texts = LocalAppTheme.current.screenTexts
         Text(texts.loginTitle, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = cs.primary)
@@ -196,7 +183,7 @@ private fun NativeLoginScreen(vm: MainViewModel) {
             Icon(Icons.Default.Lock, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "Tes identifiants sont envoyés uniquement au CAS de l'université. " +
+                "Tes identifiants sont envoyés uniquement aux pages de connexion de l'université. " +
                     "Si tu les enregistres, ils restent chiffrés sur ce téléphone.",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
