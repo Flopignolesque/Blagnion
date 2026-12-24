@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,10 +37,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.data.NoteVal
+import fr.scodocprime.app.data.isPending
 import fr.scodocprime.app.data.toD
 
 @Composable
@@ -50,6 +54,33 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.Bold,
         modifier = modifier.padding(top = 12.dp, start = 4.dp),
     )
+}
+
+@Composable
+fun LoadingCards(first: androidx.compose.ui.unit.Dp? = null) {
+    Column(
+        Modifier.fillMaxWidth().semantics { contentDescription = "Chargement" },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        for (h in listOfNotNull(first, 76.dp, 76.dp, 76.dp)) {
+            Box(Modifier.fillMaxWidth().height(h).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)))
+        }
+    }
+}
+
+@Composable
+fun <T> EvenRows(items: List<T>, minCell: androidx.compose.ui.unit.Dp, cell: @Composable androidx.compose.foundation.layout.RowScope.(T) -> Unit) {
+    if (items.isEmpty()) return
+    val gap = 8.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val room = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val perRow = if ((minCell + gap) * items.size - gap <= room) items.size else (items.size + 1) / 2
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            items.chunked(perRow).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) { row.forEach { cell(it) } }
+            }
+        }
+    }
 }
 
 @Composable
@@ -90,9 +121,9 @@ fun InfoCard(msg: String) {
 fun NewBadge() {
     Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(50)) {
         Text(
-            LocalAppTheme.current.vocab.newBadge, color = MaterialTheme.colorScheme.onPrimary, fontSize = 10.sp,
+            LocalAppTheme.current.vocab.newBadge, color = MaterialTheme.colorScheme.onPrimary, fontSize = 10.sp, lineHeight = 12.sp,
             fontWeight = FontWeight.Bold, maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }
@@ -126,11 +157,11 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
     val spec = LocalAppTheme.current
     val cs = MaterialTheme.colorScheme
     val v = value.toD()
-    val c = if (real) noteColor(v) else cs.outline
+    val c = tintInk(if (real) noteColor(v) else cs.outline, 3.5f)
     val fs = if (big) 26.sp else 18.sp
     val padH = if (big) 16.dp else 12.dp
     val padV = if (big) 8.dp else 6.dp
-    val txt = if (real) fmt(value) else "—"
+    val txt = if (real) fmt(value) else if (value.isPending()) "Attente" else "—"
 
     @Composable
     fun plain(bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, label: String,
@@ -141,11 +172,11 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
                 .then(if (border != null) Modifier.border(border, shape) else Modifier)
                 .padding(horizontal = padH, vertical = padV),
             contentAlignment = Alignment.Center,
-        ) { Text(label, color = fg, fontWeight = FontWeight.Black, fontSize = fs, maxLines = 1) }
+        ) { Text(label, color = fg, fontWeight = FontWeight.Black, fontSize = if (label == "Attente") 13.sp else fs, maxLines = 1) }
     }
 
     if (!real) {
-        plain(c.copy(alpha = 0.15f), c, "—")
+        plain(c.copy(alpha = 0.15f), c, txt)
         return
     }
     when (spec.pill) {
@@ -245,8 +276,10 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
                 contentAlignment = Alignment.Center,
             ) { Text(txt, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Black, fontSize = if (big) 18.sp else 13.sp) }
         }
-        Pill.Gold -> plain(androidx.compose.ui.graphics.Color.Black, cs.primary, txt, RoundedCornerShape(2.dp),
-            androidx.compose.foundation.BorderStroke(1.5.dp, cs.primary))
+        Pill.Gold -> plain(
+            if (LocalRootBackground.current.luminance() > 0.5f) cs.primaryContainer else androidx.compose.ui.graphics.Color.Black,
+            cs.primary, txt, RoundedCornerShape(2.dp), androidx.compose.foundation.BorderStroke(1.5.dp, cs.primary),
+        )
         Pill.Holo -> Box(
             Modifier.clip(RoundedCornerShape(50))
                 .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
@@ -276,23 +309,25 @@ fun PromoBar(note: NoteVal, modifier: Modifier = Modifier) {
     val min = note.min.toD()
     val max = note.max.toD()
     val moy = note.moy.toD()
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val range = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val range = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
     val moyC = MaterialTheme.colorScheme.onSurface
     val dot = noteColor(mine)
     Column(modifier) {
         Canvas(Modifier.fillMaxWidth().height(18.dp)) {
             val y = size.height / 2
-            fun x(v: Double) = (v.coerceIn(0.0, 20.0) / 20.0 * size.width).toFloat()
-            drawLine(track, Offset(0f, y), Offset(size.width, y), strokeWidth = 8f, cap = StrokeCap.Round)
+            val thick = 4.dp.toPx()
+            val r = 6.5.dp.toPx()
+            fun x(v: Double) = (r + v.coerceIn(0.0, 20.0) / 20.0 * (size.width - 2 * r)).toFloat()
+            drawLine(track, Offset(x(0.0), y), Offset(x(20.0), y), strokeWidth = thick, cap = StrokeCap.Round)
             if (min != null && max != null) {
-                drawLine(range, Offset(x(min), y), Offset(x(max), y), strokeWidth = 8f, cap = StrokeCap.Round)
+                drawLine(range, Offset(x(min), y), Offset(x(max), y), strokeWidth = thick, cap = StrokeCap.Round)
             }
             if (moy != null) {
-                drawLine(moyC, Offset(x(moy), y - 14f), Offset(x(moy), y + 14f), strokeWidth = 4f, cap = StrokeCap.Round)
+                drawLine(moyC, Offset(x(moy), y - r), Offset(x(moy), y + r), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
             }
-            drawCircle(Color.White, radius = 13f, center = Offset(x(mine), y))
-            drawCircle(dot, radius = 10f, center = Offset(x(mine), y))
+            drawCircle(Color.White, radius = r, center = Offset(x(mine), y))
+            drawCircle(dot, radius = 5.dp.toPx(), center = Offset(x(mine), y))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -312,15 +347,26 @@ fun parseColor(c: String?, fallback: Color): Color = try {
     fallback
 }
 
-fun relTime(ts: Long): String {
-    val d = System.currentTimeMillis() - ts
+private fun shortAge(ts: Long, now: Long): String? {
+    val d = now - ts
     return when {
-        d < 60_000 -> "à l'instant"
-        d < 3_600_000 -> "il y a ${d / 60_000} min"
-        d < 86_400_000 -> "il y a ${d / 3_600_000} h"
-        d < 7 * 86_400_000L -> "il y a ${d / 86_400_000} j"
-        else -> java.text.SimpleDateFormat("dd/MM", java.util.Locale.FRANCE).format(java.util.Date(ts))
+        d < 3_600_000 -> "${d / 60_000} min"
+        d < 86_400_000 -> "${d / 3_600_000} h"
+        d < 7 * 86_400_000L -> "${d / 86_400_000} j"
+        else -> null
     }
+}
+
+private fun shortDay(ts: Long): String = java.text.SimpleDateFormat("dd/MM", java.util.Locale.FRANCE).format(java.util.Date(ts))
+
+fun relTime(ts: Long, now: Long = System.currentTimeMillis()): String =
+    if (now - ts < 60_000) "à l'instant" else shortAge(ts, now)?.let { "il y a $it" } ?: "le ${shortDay(ts)}"
+
+fun freshText(at: Long?, failed: Boolean, now: Long = System.currentTimeMillis()): String? = when {
+    at == null -> if (failed) "Non actualisé" else null
+    !failed -> "Mis à jour ${relTime(at, now)}"
+    now - at < 60_000 -> "Non actualisé"
+    else -> "Non actualisé depuis ${shortAge(at, now) ?: "le ${shortDay(at)}"}"
 }
 
 @Composable
@@ -341,23 +387,25 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(6.dp))
         Canvas(Modifier.fillMaxWidth().height(80.dp)) {
-            val gap = 3f
+            val gap = 1.5.dp.toPx()
+            val line = 1.dp.toPx()
+            val round = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx())
             val w = size.width / n
             bins.forEachIndexed { i, c ->
                 if (c > 0) {
-                    val h = (c.toFloat() / maxC) * (size.height - 4f)
+                    val h = (c.toFloat() / maxC) * (size.height - 2.dp.toPx())
                     drawRoundRect(
                         color = if (i == myIdx) hi else base,
                         topLeft = Offset(i * w + gap / 2, size.height - h),
                         size = androidx.compose.ui.geometry.Size(w - gap, h),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
+                        cornerRadius = round,
                     )
                 }
             }
-            drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 2f)
+            drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = line)
             val x10 = if (n == 21) w * 10 else size.width / 2
-            drawLine(axis, Offset(x10, 0f), Offset(x10, size.height), strokeWidth = 2f,
-                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+            drawLine(axis, Offset(x10, 0f), Offset(x10, size.height), strokeWidth = line,
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("0", "5", "10", "15", "20").forEach {
@@ -367,9 +415,10 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
         if (myIdx != null) {
             val below = bins.take(myIdx).sum()
             val pct = (below * 100.0 / total).toInt()
-            Text(
+            if (pct > 0) Text(
                 if (kawaii) "T'es devant $pct % de la promo, sugoi~" else "Tu fais mieux qu'au moins $pct % de la promo",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
     }
@@ -408,30 +457,48 @@ fun Sparkles(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Freshness(at: Long?, failed: Boolean, busy: Boolean = false) {
+fun Freshness(at: Long?, failed: Boolean, busy: Boolean = false, modifier: Modifier = Modifier) {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.1.sp)
     if (busy) {
-        val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "maj")
-        val spin by inf.animateFloat(
-            0f, 360f,
-            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)),
-            label = "spin",
-        )
-        Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(LocalAppTheme.current.emoji, fontSize = 12.sp, modifier = Modifier.graphicsLayer { rotationZ = spin })
-            Spacer(Modifier.width(4.dp))
-            Text("Mise à jour…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1, softWrap = false)
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            BusyMark(11.dp)
+            Spacer(Modifier.width(5.dp))
+            Text("Mise à jour…", color = soft, style = style, maxLines = 1)
         }
         return
     }
-    if (at == null && !failed) return
     val now = fr.scodocprime.app.ui.edt.rememberNow()
-    val red = if (androidx.compose.material3.LocalContentColor.current.luminance() > 0.5f) androidx.compose.ui.graphics.Color(0xFFFF4D45) else androidx.compose.ui.graphics.Color(0xFFC62020)
-    val age = androidx.compose.runtime.remember(at, now) { at?.let { relTime(it) } }
+    val text = androidx.compose.runtime.remember(at, failed, now) { freshText(at, failed) } ?: return
+    val red = if (androidx.compose.material3.LocalContentColor.current.luminance() > 0.5f) androidx.compose.ui.graphics.Color(0xFFFF6B63) else androidx.compose.ui.graphics.Color(0xFFC62020)
     Text(
-        listOfNotNull(if (failed) "Non actualisé" else "Mis à jour", age).joinToString("\n"),
-        color = if (failed) red else MaterialTheme.colorScheme.onSurfaceVariant,
+        text,
+        color = if (failed) red else soft,
         fontWeight = if (failed) FontWeight.Bold else FontWeight.Normal,
-        fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, softWrap = false,
-        modifier = Modifier.padding(start = 10.dp),
+        style = style, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier,
     )
+}
+
+@Composable
+fun CountBadge(n: Int) {
+    if (n <= 0) return
+    val size = with(androidx.compose.ui.platform.LocalDensity.current) { 11.dp.toSp() }
+    androidx.compose.material3.Badge { Text(if (n > 99) "99+" else "$n", fontSize = size, lineHeight = size) }
+}
+
+@Composable
+fun BusyMark(size: androidx.compose.ui.unit.Dp) {
+    val spec = LocalAppTheme.current
+    if (spec.id == "auto") {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(size), strokeWidth = size / 7)
+        return
+    }
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "maj")
+    val spin by inf.animateFloat(
+        0f, 360f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "spin",
+    )
+    Text(spec.emoji, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { size.toSp() }, modifier = Modifier.graphicsLayer { rotationZ = spin })
 }

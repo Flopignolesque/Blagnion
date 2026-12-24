@@ -14,12 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,16 +24,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,8 +40,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.data.Evaluation
 import fr.scodocprime.app.data.UeModule
-import kotlinx.coroutines.delay
+import fr.scodocprime.app.data.notesCount
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,11 +80,12 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
         return
     }
     val hl = vm.highlights
+    val averages = r.moyennesUe(code).map { it.second }.distinct()
     LaunchedEffect(code, m) {
         delay(2000)
         vm.markModuleRead(code)
     }
-    DetailScaffold(vm, m.code, m.titre) { pad ->
+    DetailScaffold(vm, m.code, null) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -104,12 +99,13 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
                                 color = MaterialTheme.colorScheme.onPrimaryContainer)
                             Text(m.titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("${m.graded} / ${m.evaluations.size} notes", style = MaterialTheme.typography.bodySmall,
+                            Text(notesCount(m), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
-                        r.moyennesUe(code).singleOrNull()?.let { (_, avg) ->
+                        averages.singleOrNull()?.let { avg ->
+                            Spacer(Modifier.width(12.dp))
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(fmt(avg), fontSize = 34.sp, fontWeight = FontWeight.Black, color = onCard(noteColor(avg)))
+                                Text(fmt(avg), fontSize = 34.sp, fontWeight = FontWeight.Black, color = onCard(noteColor(avg), 3f))
                                 Text("moyenne", style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
@@ -122,18 +118,21 @@ fun ModuleDetailScreen(vm: MainViewModel, code: String) {
             if (ues.isNotEmpty()) {
                 item { SectionTitle("Compte dans") }
                 cardItems(ues, 1, key = { "u_" + it.first.code }) { (ue, um) ->
-                    val color = ueInk(parseColor(ue.color, MaterialTheme.colorScheme.primary))
+                    val raw = parseColor(ue.color, MaterialTheme.colorScheme.primary)
+                    val color = ueInk(raw)
                     AppCard(Modifier.fillMaxWidth().clickable { vm.open(Route.UeDetail(ue.code)) }) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(6.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(color))
+                            Box(Modifier.width(6.dp).height(36.dp).clip(RoundedCornerShape(3.dp))
+                                .background(if (LocalAppTheme.current.card == CardKind.Glass) color else raw))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(ue.code, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
                                 Text(ue.titre, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                            Spacer(Modifier.width(12.dp))
                             Column(horizontalAlignment = Alignment.End) {
                                 Text("coef ${um.coef?.let { fmt(it) } ?: "?"}", style = MaterialTheme.typography.labelMedium)
-                                um.moyenne?.let { Text(fmt(it), fontWeight = FontWeight.Bold, color = onCard(noteColor(it))) }
+                                if (averages.size > 1) um.moyenne?.let { Text(fmt(it), fontWeight = FontWeight.Bold, color = onCard(noteColor(it))) }
                             }
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -194,7 +193,7 @@ private fun EvaluationCard(e: Evaluation, isNew: Boolean, repart: Repart?, onRet
                     Text("Pas assez d'étudiants pour afficher la répartition.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                is Repart.Error -> {
+                Repart.Error -> {
                     Spacer(Modifier.height(4.dp))
                     TextButton(onClick = onRetry) { Text("Répartition indisponible · Réessayer") }
                 }
@@ -219,7 +218,7 @@ fun UeDetailScreen(vm: MainViewModel, code: String) {
     val mods = ue.modules.filter { (it.coef ?: 0.0) > 0 }
     val totalCoef = mods.sumOf { it.coef ?: 0.0 }
 
-    DetailScaffold(vm, ue.code, ue.titre) { pad ->
+    DetailScaffold(vm, ue.code, null) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
@@ -229,11 +228,9 @@ fun UeDetailScreen(vm: MainViewModel, code: String) {
             val extras = listOfNotNull(
                 ue.bonus?.takeIf { (it.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0 }?.let { "Bonus +${fmt(it)}" },
                 ue.malus?.takeIf { (it.replace(',', '.').toDoubleOrNull() ?: 0.0) > 0 }?.let { "Malus −${fmt(it)}" },
-                ue.moyenne?.min?.let { "Promo min ${fmt(it)}" },
-                ue.moyenne?.max?.let { "max ${fmt(it)}" },
             )
-            if (extras.isNotEmpty()) item { Text(extras.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp)) }
+            if (extras.isNotEmpty()) item { Text(extras.joinToString(" · ").glued(), style = MaterialTheme.typography.bodySmall,
+                color = rootInk(MaterialTheme.colorScheme.onSurfaceVariant), modifier = Modifier.padding(horizontal = 4.dp)) }
 
             if (mods.isNotEmpty()) {
                 item { SectionTitle("Ce qui compte dans cette UE") }
@@ -268,6 +265,7 @@ private fun ContributionRow(vm: MainViewModel, um: UeModule, totalCoef: Double, 
             Text("coef ${um.coef?.let { fmt(it) } ?: "?"} · ${(share * 100).roundToInt()} % de l'UE",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Spacer(Modifier.width(12.dp))
         Text(um.moyenne?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, fontSize = 18.sp,
             color = um.moyenne?.let { onCard(noteColor(it)) } ?: MaterialTheme.colorScheme.outline)
     }

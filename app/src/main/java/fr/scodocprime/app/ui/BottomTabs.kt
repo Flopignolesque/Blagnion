@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,8 +35,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +48,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,13 +101,25 @@ val NavItem.label: String
 
 val NavItem.barLabel: String get() = if (this == NavItem.News) "Récentes" else label
 
+private val AbsenceIcon: ImageVector by lazy {
+    ImageVector.Builder("Absences", 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            addPathNodes(
+                "M9.31 17l2.44-2.44L14.19 17l1.06-1.06-2.44-2.44 2.44-2.44L14.19 10l-2.44 2.44L9.31 10l-1.06 1.06 2.44 2.44-2.44 2.44L9.31 17z" +
+                    "M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z",
+            ),
+            fill = SolidColor(Color.Black),
+        )
+        .build()
+}
+
 private val SchoolIcon: ImageVector by lazy {
-    ImageVector.Builder("Examens", 24.dp, 24.dp, 24f, 24f)
+    ImageVector.Builder("Iris", 24.dp, 24.dp, 24f, 24f)
         .addPath(addPathNodes("M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"), fill = SolidColor(Color.Black))
         .build()
 }
 
-private val CutleryIcon: ImageVector by lazy {
+internal val CutleryIcon: ImageVector by lazy {
     ImageVector.Builder("Menu", 24.dp, 24.dp, 24f, 24f)
         .addPath(
             addPathNodes("M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z"),
@@ -136,11 +146,11 @@ private val NavItem.icon: ImageVector
         NavItem.Notes -> Icons.AutoMirrored.Filled.List
         NavItem.Edt -> Icons.Default.DateRange
         NavItem.Mail -> Icons.Default.Email
-        NavItem.Absences -> Icons.Default.Warning
-        NavItem.Iris -> Icons.Default.Create
+        NavItem.Absences -> AbsenceIcon
+        NavItem.Iris -> SchoolIcon
         NavItem.News -> Icons.Default.Notifications
         NavItem.Settings -> Icons.Default.Settings
-        NavItem.Exams -> SchoolIcon
+        NavItem.Exams -> Icons.Default.Create
         NavItem.Simulator -> CalculatorIcon
         NavItem.Menu -> CutleryIcon
     }
@@ -317,7 +327,7 @@ private fun wiggle(on: Boolean, seed: Int): Modifier {
 
 @Composable
 private fun NavIcon(item: NavItem, unread: Int, modifier: Modifier = Modifier) {
-    BadgedBox(badge = { if (item == NavItem.News && unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) {
+    BadgedBox(badge = { if (item == NavItem.News) CountBadge(unread) }) {
         Icon(item.icon, null, modifier)
     }
 }
@@ -398,8 +408,10 @@ fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: I
                                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { NavIcon(item, unread, Modifier.size(28.dp)) }
                                     }
                                 }
+                                val big = LocalDensity.current.fontScale.coerceAtLeast(1f) / LocalDensity.current.fontScale.coerceIn(1f, 1.15f)
                                 Text(
-                                    item.label, style = MaterialTheme.typography.labelMedium, lineHeight = 14.sp, textAlign = TextAlign.Center,
+                                    if (cellW < 88.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.15f)) item.barLabel else item.label, style = MaterialTheme.typography.labelMedium,
+                                    fontSize = MaterialTheme.typography.labelMedium.fontSize / big, lineHeight = 14.sp, textAlign = TextAlign.Center,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -408,9 +420,9 @@ fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: I
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
             Text(
-                if (editing) "Place les icônes où tu veux, ici ou dans la barre (5 au maximum)" else "Reste appuyé sur une icône pour les personnaliser",
+                if (editing) "Glisse les icônes où tu veux, ici ou dans la barre du bas" else "Reste appuyé sur une icône pour la déplacer",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp),
             )

@@ -11,22 +11,25 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
@@ -35,7 +38,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,11 +68,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -89,7 +94,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
@@ -112,19 +117,15 @@ fun SettingsScreen(vm: MainViewModel) {
 
     LaunchedEffect(revealed) { if (revealed != null) { delay(20_000); revealed = null } }
     DisposableEffect(Unit) { onDispose { revealed = null } }
-    DisposableEffect(revealed != null) {
-        val w = activity?.window
-        val shown = revealed != null
-        if (shown) w?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { if (shown && !vm.lockEnabled) w?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
-    }
+    SecureWhile(revealed != null, keep = vm.lockEnabled)
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
     }
 
-    fun authThen(title: String, action: () -> Unit) {
+    fun authThen(title: String, needed: Boolean = true, action: () -> Unit) {
         if (activity == null || !Biometric.available(ctx)) {
-            vm.message = "Active un verrouillage d'écran (empreinte, visage ou code) sur ton téléphone."
+            if (needed) vm.message = "Il te faut d'abord un verrouillage d'écran (code, empreinte ou visage) sur ton téléphone."
+            else action()
             return
         }
         Biometric.prompt(activity, title, onError = { }, onSuccess = action)
@@ -133,7 +134,7 @@ fun SettingsScreen(vm: MainViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Paramètres", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, ) },
+                title = { Text("Paramètres", fontWeight = FontWeight.Bold) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -147,11 +148,11 @@ fun SettingsScreen(vm: MainViewModel) {
             item {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
-                        val user = vm.savedUser
+                        val user = vm.savedUser.takeIf { vm.hasCreds }
                         if (user == null) {
                             ListItem(
                                 headlineContent = { Text("Enregistrer mes identifiants") },
-                                supportingContent = { Text("Remplissage auto du CAS et reconnexion automatique. Chiffrés, restent sur le téléphone.") },
+                                supportingContent = { Text("Pour te reconnecter tout seul. Chiffrés, ils restent sur ce téléphone.") },
                                 leadingContent = { Icon(Icons.Default.Person, null) },
                                 modifier = Modifier.clickable { showCredDialog = true },
                                 colors = transparent(),
@@ -182,22 +183,22 @@ fun SettingsScreen(vm: MainViewModel) {
                                 },
                                 colors = transparent(),
                             )
-                            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { authThen("Modifier les identifiants") { showCredDialog = true } }) {
+                            FlowRow(Modifier.padding(start = ROW_TEXT, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { authThen("Modifier les identifiants", needed = false) { showCredDialog = true } }) {
                                     Icon(Icons.Default.Edit, null)
                                     Text(" Modifier")
                                 }
-                                OutlinedButton(onClick = { authThen("Supprimer les identifiants") { revealed = null; vm.deleteCreds() } }) {
+                                OutlinedButton(onClick = { authThen("Supprimer les identifiants", needed = false) { revealed = null; vm.deleteCreds() } }) {
                                     Icon(Icons.Default.Delete, null)
                                     Text(" Supprimer")
                                 }
                             }
                         }
                         SwitchRow(
-                            "Reconnexion automatique",
-                            "Se reconnecte tout seul quand la session expire",
-                            vm.autoLogin && vm.savedUser != null,
-                            enabled = vm.savedUser != null,
+                            Icons.Default.Refresh, "Reconnexion automatique",
+                            if (vm.hasCreds) "Quand la session ScoDoc expire" else "Enregistre d'abord tes identifiants",
+                            vm.autoLogin && vm.hasCreds,
+                            enabled = vm.hasCreds,
                         ) { vm.setAutoLoginEnabled(it) }
                         ListItem(
                             headlineContent = { Text("Se déconnecter") },
@@ -214,11 +215,11 @@ fun SettingsScreen(vm: MainViewModel) {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         SwitchRow(
-                            "Verrouiller l'appli",
-                            "Sécurise l'appli par code, biométrie ou reconnaissance faciale à chaque ouverture",
+                            Icons.Default.Lock, "Verrouiller l'appli",
+                            "Demande ton code, ton empreinte ou ton visage à l'ouverture",
                             vm.lockEnabled,
                         ) { on ->
-                            authThen(if (on) "Activer le verrouillage" else "Désactiver le verrouillage") { vm.setLock(on) }
+                            authThen(if (on) "Activer le verrouillage" else "Désactiver le verrouillage", needed = on) { vm.setLock(on) }
                         }
                         if (vm.lockEnabled) {
                             ChoiceRow("Redemander après", listOf(0 to "Immédiat", 60 to "1 min", 300 to "5 min"), vm.lockDelay) {
@@ -231,21 +232,21 @@ fun SettingsScreen(vm: MainViewModel) {
                                 supportingContent = {
                                     Text("Le CAS a refusé ton mot de passe enregistré. La connexion auto est en pause pour ne pas bloquer ton compte : mets-le à jour.")
                                 },
-                                leadingContent = { Icon(Icons.Default.Lock, null, tint = MaterialTheme.colorScheme.error) },
-                                modifier = Modifier.clickable { authThen("Modifier les identifiants") { showCredDialog = true } },
+                                leadingContent = { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error) },
+                                modifier = Modifier.clickable { authThen("Modifier les identifiants", needed = false) { showCredDialog = true } },
                                 colors = transparent(),
                             )
                         }
-                        ListItem(
+                        if (trustedHosts.isNotEmpty()) ListItem(
                             headlineContent = { Text("Sites autorisés") },
-                            supportingContent = {
-                                Text("Le CAS, Iris et la messagerie se connectent tout seuls. Sur les sites ci-dessous, tes identifiants sont seulement pré-remplis : c'est toi qui appuies sur Connexion.")
-                            },
+                            supportingContent = { Text("Blagnion y remplit tes identifiants à ta place.") },
+                            leadingContent = { Icon(Icons.Default.CheckCircle, null) },
                             colors = transparent(),
                         )
                         trustedHosts.forEach { h ->
                             ListItem(
-                                headlineContent = { Text(h, fontFamily = FontFamily.Monospace) },
+                                headlineContent = { Text(h, fontFamily = FontFamily.Monospace, fontSize = 14.sp) },
+                                leadingContent = { Spacer(Modifier.width(24.dp)) },
                                 trailingContent = {
                                     TextButton(onClick = {
                                         vm.prefs.extraCasHosts = vm.prefs.extraCasHosts - h
@@ -272,16 +273,18 @@ fun SettingsScreen(vm: MainViewModel) {
                                 colors = transparent(),
                             )
                         }
-                        SwitchRow("Nouvelles notes", "Une notif dès qu'une note apparaît", vm.notifEnabled) { vm.toggleNotif(it) }
+                        SwitchRow(Icons.Default.Notifications, "Nouvelles notes", "Une notif dès qu'une note apparaît", vm.notifEnabled) { vm.toggleNotif(it) }
                         SwitchRow(
-                            "Nouveaux mails",
-                            if (vm.mailTesting) "Connexion à la messagerie…" else "Expéditeur et objet, masqués sur l'écran verrouillé",
+                            Icons.Default.Email, "Nouveaux mails",
+                            if (vm.mailTesting) "Connexion à la messagerie…" else "Une notif avec l'expéditeur et l'objet",
                             vm.mailNotif, enabled = !vm.mailTesting,
                         ) { vm.toggleMailNotif(it) }
                         if (vm.notifEnabled || vm.mailNotif) {
                             SwitchRow(
-                                "Détail sur l'écran verrouillé",
-                                if (vm.lockEnabled) "Impossible tant que l'appli est verrouillée" else "Notes, mails et téléchargements. Sinon, seul « Nouvelle note » ou « Nouveau mail » s'affiche",
+                                ImageVector.vectorResource(R.drawable.ic_visibility), "Détail sur l'écran verrouillé",
+                                if (vm.lockEnabled) "Impossible tant que « Verrouiller l'appli » est activé"
+                                else if (vm.notesOnLockScreen) "La note ou l'objet du mail se lit sans déverrouiller"
+                                else "Masqué : seul « Nouvelle note » ou « Nouveau mail » s'affiche",
                                 vm.notesOnLockScreen && !vm.lockEnabled,
                                 enabled = !vm.lockEnabled,
                             ) { on -> if (on) authThen("Afficher le détail sur l'écran verrouillé") { vm.changeNotesOnLockScreen(true) } else vm.changeNotesOnLockScreen(false) }
@@ -290,12 +293,12 @@ fun SettingsScreen(vm: MainViewModel) {
                             ChoiceRow("Vérifier toutes les", listOf(15 to "15 min", 30 to "30 min", 60 to "1 h"), vm.freq) {
                                 vm.setFrequency(it)
                             }
-                            SwitchRow("Heures calmes", "Coupe les notifications entre deux heures. Utile la nuit.", vm.quietEnabled) {
+                            SwitchRow(MoonIcon, "Heures calmes", "Aucune notif pendant ces heures, elles arrivent après", vm.quietEnabled) {
                                 vm.setQuiet(it)
                             }
                             if (vm.quietEnabled) {
                                 Row(
-                                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                    Modifier.padding(start = ROW_TEXT, end = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text("De ")
@@ -306,8 +309,9 @@ fun SettingsScreen(vm: MainViewModel) {
                             }
                             ListItem(
                                 headlineContent = { Text("Vérifier maintenant") },
+                                supportingContent = if (vm.checkingNow) { { Text("Vérification en cours…") } } else null,
                                 leadingContent = { Icon(Icons.Default.Refresh, null) },
-                                modifier = Modifier.clickable { vm.checkNow() },
+                                modifier = Modifier.clickable(enabled = !vm.checkingNow) { vm.checkNow() },
                                 colors = transparent(),
                             )
                         }
@@ -316,7 +320,7 @@ fun SettingsScreen(vm: MainViewModel) {
             }
 
             item { SectionTitle("Emploi du temps") }
-            item { AppCard(Modifier.fillMaxWidth()) { fr.scodocprime.app.ui.edt.EdtSettingsCard() } }
+            item { AppCard(Modifier.fillMaxWidth()) { fr.scodocprime.app.ui.edt.EdtSettingsCard { vm.pickGroup() } } }
 
             item { SectionTitle("Apparence") }
             item {
@@ -326,12 +330,12 @@ fun SettingsScreen(vm: MainViewModel) {
                         if (current.hasModes) ChoiceRow("Mode", current.modes(), current.shownMode(vm.theme)) { vm.setThemeMode(it) }
                         ListItem(
                             headlineContent = { Text("Thème") },
-                            supportingContent = { Text("${current.emoji} ${current.name}") },
+                            supportingContent = { Text(current.name) },
                             leadingContent = {
                                 ThemePreview(
                                     current,
-                                    Modifier.size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
-                                    emojiSize = 20,
+                                    Modifier.size(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(7.dp)),
+                                    emojiSize = 12,
                                 )
                             },
                             modifier = Modifier.clickable { vm.open(Route.Themes) },
@@ -341,7 +345,7 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
 
-            item { SectionTitle("Données") }
+            item { SectionTitle("À propos") }
             item {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
@@ -374,7 +378,7 @@ fun SettingsScreen(vm: MainViewModel) {
                             leadingContent = { Icon(Icons.Default.Edit, null) },
                             modifier = Modifier.clickable {
                                 if (vm.hasCreds || vm.lockEnabled) {
-                                    authThen("Modifier l'adresse ScoDoc") { showUrlDialog = true }
+                                    authThen("Modifier l'adresse ScoDoc", needed = false) { showUrlDialog = true }
                                 } else {
                                     showUrlDialog = true
                                 }
@@ -455,7 +459,7 @@ fun SettingsScreen(vm: MainViewModel) {
     }
     if (showCredDialog) {
         CredentialsDialog(
-            initialUser = vm.savedUser ?: "",
+            initialUser = vm.savedUser ?: "", locked = vm.lockEnabled,
             onDismiss = { showCredDialog = false },
             onSave = { u, p ->
                 vm.saveCreds(u, p)
@@ -470,10 +474,13 @@ fun SettingsScreen(vm: MainViewModel) {
             onDismissRequest = { showUrlDialog = false },
             title = { Text("Adresse ScoDoc étudiant") },
             text = {
-                OutlinedTextField(
-                    value = url, onValueChange = { url = it }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("À changer seulement si ton ScoDoc a une autre adresse. Passer à un autre site te déconnecte et efface tes notes et tes identifiants de ce téléphone.")
+                    OutlinedTextField(
+                        value = url, onValueChange = { url = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = { showUrlDialog = false; vm.setUrl(url) }) { Text("Valider") }
@@ -522,11 +529,23 @@ fun VersionRow(onTap: () -> Unit, onHold: () -> Unit) {
     )
 }
 
+private val ROW_TEXT = 56.dp
+
+private val MoonIcon: ImageVector by lazy {
+    ImageVector.Builder("Lune", 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            addPathNodes("M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02C13.15 16.73 8.57 8.55 12.34 2.02z"),
+            fill = SolidColor(androidx.compose.ui.graphics.Color.Black),
+        )
+        .build()
+}
+
 @Composable
-private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (subtitle != null) { { Text(subtitle) } } else null,
+        leadingContent = { Icon(icon, null) },
         trailingContent = { Switch(checked = checked, onCheckedChange = onChange, enabled = enabled) },
         modifier = Modifier.clickable(enabled = enabled) { onChange(!checked) },
         colors = transparent(),
@@ -535,7 +554,7 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enable
 
 @Composable
 private fun ChoiceRow(title: String, options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.padding(start = ROW_TEXT, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -565,28 +584,31 @@ private fun HourPicker(hour: Int, onPick: (Int) -> Unit) {
 }
 
 @Composable
-private fun CredentialsDialog(initialUser: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun CredentialsDialog(initialUser: String, locked: Boolean, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
     var user by remember { mutableStateOf(initialUser) }
     var pass by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            securePolicy = if (show || locked) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit,
+        ),
         title = { Text("Identifiants de l'université") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = user, onValueChange = { user = it }, singleLine = true,
-                    label = { Text("Identifiant ou email") },
+                    label = { Text("Identifiant ou email") }, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 )
                 OutlinedTextField(
                     value = pass, onValueChange = { pass = it }, singleLine = true,
-                    label = { Text("Mot de passe") },
+                    label = { Text("Mot de passe") }, modifier = Modifier.fillMaxWidth(),
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
                         IconButton(onClick = { show = !show }) {
-                            Icon(painterResource(if (show) R.drawable.ic_visibility_off else R.drawable.ic_visibility), null)
+                            Icon(painterResource(if (show) R.drawable.ic_visibility_off else R.drawable.ic_visibility), if (show) "Masquer" else "Afficher")
                         }
                     },
                 )
@@ -594,7 +616,7 @@ private fun CredentialsDialog(initialUser: String, onDismiss: () -> Unit, onSave
                     Icon(Icons.Default.Lock, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "Chiffré avec le coffre-fort du téléphone, jamais envoyé ailleurs que sur le CAS de la fac.",
+                        "Chiffrés avec le coffre-fort du téléphone, envoyés uniquement aux pages de connexion de l'université.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

@@ -1,5 +1,6 @@
 package fr.scodocprime.app.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,14 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -38,7 +39,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,9 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,13 +56,17 @@ import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.data.Absence
 import fr.scodocprime.app.data.Module
 import fr.scodocprime.app.data.NewNote
+import fr.scodocprime.app.data.NoteVal
 import fr.scodocprime.app.data.NoteEvent
 import fr.scodocprime.app.data.Releve
 import fr.scodocprime.app.data.Ue
 import fr.scodocprime.app.data.absTotals
+import fr.scodocprime.app.data.absUnit
 import fr.scodocprime.app.data.absWithoutDetail
 import fr.scodocprime.app.data.latestNotes
+import fr.scodocprime.app.data.notesCount
 import fr.scodocprime.app.data.notesOutsideHistory
+import fr.scodocprime.app.edt.foldSearch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -72,7 +75,7 @@ import java.util.Locale
 fun LazyListScope.homeTab(vm: MainViewModel) {
     val r = vm.releve
     if (r == null) {
-        if (!vm.loading) item(key = "empty") { InfoCard("Aucun relevé pour l'instant. Tire vers le bas pour actualiser.") }
+        item(key = "empty") { if (vm.loading) LoadingCards(150.dp) else NoReleve(vm) }
         return
     }
     item(key = "header") {
@@ -80,9 +83,9 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
     }
     val latest = latestNotes(r, vm.events, vm.selected)
     item(key = "recent_title") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle("Dernières notes", Modifier.weight(1f))
-            TextButton(onClick = { vm.openNews() }, modifier = Modifier.padding(top = 8.dp)) { Text("Tout voir") }
+        Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Dernières notes", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (latest.size > 0) TextButton(onClick = { vm.openNews() }) { Text("Tout voir", color = rootInk(MaterialTheme.colorScheme.primary)) }
         }
     }
     if (latest.size == 0) item(key = "recent_none") { CardSlot(0) { InfoCard("Pas encore de note ce semestre.") } }
@@ -96,6 +99,12 @@ fun LazyListScope.homeTab(vm: MainViewModel) {
         cardItems(r.ues, maxOf(latest.size, 1), key = { "ue_" + it.code }) { ue -> UeCard(ue) { vm.open(Route.UeDetail(ue.code)) } }
     }
 }
+
+@Composable
+private fun NoReleve(vm: MainViewModel) = InfoCard(
+    if (vm.sessionProblem != null || vm.error != null) "Aucun relevé enregistré sur ce téléphone pour l'instant."
+    else "Aucun relevé pour l'instant. Tire vers le bas pour actualiser.",
+)
 
 @Composable
 fun HeaderCard(r: Releve) {
@@ -120,8 +129,9 @@ fun HeaderCard(r: Releve) {
     )
     val spec = LocalAppTheme.current
     val ink = cs.onBackground
-    val soft = cs.onSurfaceVariant
-    val big = if (spec.light == null && spec.dark == null) noteColor(r.moyenne?.numeric).takeIf { r.moyenne?.numeric != null } ?: cs.primary else cs.primary
+    val soft = rootInk(cs.onSurfaceVariant)
+    val hasAverage = r.moyenne?.numeric != null
+    val big = rootInk(if (hasAverage && spec.light == null && spec.dark == null) noteColor(r.moyenne?.numeric) else cs.primary, 3f)
     val shadow = if (spec.deco != Deco.None)
         androidx.compose.ui.graphics.Shadow(LocalRootBackground.current.takeIf { it.alpha > 0f }?.copy(alpha = 0.9f) ?: cs.surface.copy(alpha = 0.9f), blurRadius = 10f)
     else null
@@ -137,7 +147,7 @@ fun HeaderCard(r: Releve) {
         val portraitMod = Modifier.align(Alignment.TopEnd).padding(12.dp).width(96.dp).height(128.dp)
             .graphicsLayer { rotationZ = 4f - wobble * 3 }
         if (kawaii) KawaiiPortrait(portraitMod)
-        Column(Modifier.padding(horizontal = 6.dp, vertical = 10.dp)) {
+        Column(Modifier.padding(horizontal = if (spec.id == "noiror") 16.dp else 4.dp, vertical = 10.dp)) {
             val endGap = if (kawaii) Modifier.padding(end = 104.dp) else Modifier
             r.nom?.let { Text(it, color = ink, style = st(MaterialTheme.typography.titleMedium), fontWeight = FontWeight.SemiBold, modifier = endGap) }
             val sub = listOfNotNull(r.titreSemestre, r.formation).joinToString(" · ")
@@ -148,7 +158,8 @@ fun HeaderCard(r: Releve) {
                 color = soft, style = st(MaterialTheme.typography.labelLarge),
                 modifier = endGap,
             )
-            Row(
+            if (!hasAverage) Text("Pas encore de moyenne", color = ink, style = st(MaterialTheme.typography.titleLarge), modifier = endGap.padding(vertical = 6.dp))
+            else Row(
                 verticalAlignment = Alignment.Bottom,
                 modifier = Modifier
                     .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -171,18 +182,15 @@ fun HeaderCard(r: Releve) {
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                r.rang?.let { Stat(vocab.rang, it, ::st, Modifier.weight(1f)) }
-                r.moyenne?.moy?.let { Stat("Promo", fmt(it), ::st, Modifier.weight(1f)) }
-                r.ects?.let { Stat("ECTS", it, ::st, Modifier.weight(1f)) }
-                if (r.absTotal != null) Stat("Abs.", fmt(r.absTotal) + (r.absTotals().injust?.let { " (${fmt(it)} inj.)" } ?: ""), ::st, Modifier.weight(1f))
-            }
-            if (r.moyenne?.min != null || r.moyenne?.max != null) {
+            val stats = listOfNotNull(
+                r.rang?.let { vocab.rang to it },
+                r.ects?.let { "ECTS" to it },
+                r.absTotal?.let { "Absences" to fmt(it) + (r.absTotals().injust?.takeIf { n -> n > 0 }?.let { n -> " (${fmt(n)} inj.)" } ?: "") },
+            )
+            EvenRows(stats, 84.dp) { (label, value) -> Stat(label, value, ::st, Modifier.weight(1f)) }
+            promoLine(r.moyenne)?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    "Promo : min ${fmt(r.moyenne?.min)} · max ${fmt(r.moyenne?.max)}", color = soft,
-                    style = st(MaterialTheme.typography.bodySmall),
-                )
+                Text(it, color = soft, style = st(MaterialTheme.typography.bodySmall))
             }
             r.situation?.let {
                 Spacer(Modifier.height(8.dp))
@@ -211,7 +219,7 @@ private fun Stat(
             )
             .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
-        Text(label, color = cs.onSurfaceVariant, style = st(MaterialTheme.typography.labelSmall), maxLines = 1)
+        Text(label, color = rootInk(cs.onSurfaceVariant), style = st(MaterialTheme.typography.labelSmall), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             value, color = cs.onBackground, style = st(MaterialTheme.typography.titleSmall),
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -245,6 +253,10 @@ private fun KnownNoteRow(vm: MainViewModel, n: NewNote) {
     RecentRow(n.module.code, n.eval.description, n.eval.note?.value, fmtDate(n.eval.date), false) { vm.open(Route.ModuleDetail(n.module.code)) }
 }
 
+private fun promoLine(n: NoteVal?, average: String = "moyenne"): String? = listOfNotNull(
+    n?.moy?.let { "$average ${fmt(it)}" }, n?.min?.let { "min ${fmt(it)}" }, n?.max?.let { "max ${fmt(it)}" },
+).ifEmpty { null }?.let { "Promo : " + it.joinToString(" · ").glued() }
+
 @Composable
 fun UeCard(ue: Ue, onClick: (() -> Unit)? = null) {
     val color = parseColor(ue.color, MaterialTheme.colorScheme.primary)
@@ -253,19 +265,22 @@ fun UeCard(ue: Ue, onClick: (() -> Unit)? = null) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             if (LocalAppTheme.current.card != CardKind.Glass) Box(Modifier.width(8.dp).fillMaxHeight().background(color))
             Column(Modifier.weight(1f).padding(16.dp)) {
-                Text(ue.code, style = MaterialTheme.typography.labelMedium, color = ueInk(color), fontWeight = FontWeight.Bold)
-                Text(ue.titre, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (onClick != null) Text(ue.code, style = MaterialTheme.typography.labelMedium, color = ueInk(color), fontWeight = FontWeight.Bold)
+                Text(ue.titre, style = MaterialTheme.typography.bodyLarge, maxLines = if (onClick != null) 2 else 5, overflow = TextOverflow.Ellipsis)
                 val details = listOfNotNull(
-                    ue.rang?.let { "Rang $it" },
-                    ue.ects?.let { "ECTS $it" },
-                    ue.moyenne?.moy?.let { "Promo ${fmt(it)}" },
+                    ue.rang?.let { "Rang ${it.replace(" / ", "/")}" },
+                    ue.ects?.let { "ECTS ${it.replace(" / ", "/")}" },
+                    if (onClick != null) ue.moyenne?.moy?.let { "Promo ${fmt(it)}" } else null,
                 )
                 if (details.isNotEmpty()) {
-                    Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(details.joinToString(" · ").glued(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (onClick == null) promoLine(ue.moyenne, "moy.")?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Row(Modifier.padding(end = 8.dp).align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-                Text(fmt(ue.moyenne?.value), fontSize = 26.sp, fontWeight = FontWeight.Black, style = androidx.compose.material3.LocalTextStyle.current.merge(ueGradeStyle(v, noteColor(v))))
+            Row(Modifier.padding(end = if (onClick != null) 8.dp else 16.dp).align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                Text(fmt(ue.moyenne?.value), fontSize = 26.sp, fontWeight = FontWeight.Black, style = androidx.compose.material3.LocalTextStyle.current.merge(ueGradeStyle(v, onCard(noteColor(v), 3f))))
                 if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -278,29 +293,34 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
         OutlinedTextField(
             value = vm.query,
             onValueChange = { vm.query = it },
-            placeholder = { Text("Rechercher une matière, un DS…") },
+            placeholder = { Text("Rechercher une matière, un DS…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = {
                 if (vm.query.isNotEmpty()) IconButton(onClick = { vm.query = "" }) { Icon(Icons.Default.Clear, "Effacer") }
             },
             singleLine = true,
             shape = RoundedCornerShape(28.dp),
+            colors = fieldColors(),
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (r == null) return
+    if (r == null) {
+        item(key = "notes_empty") { if (vm.loading) LoadingCards() else NoReleve(vm) }
+        return
+    }
     item(key = "sim_btn") { CardSlot(NO_COLOR) { SimulatorButton { vm.open(Route.Simulator(vm.filter.takeIf { f -> r.ue(f) != null })) } } }
     item(key = "filters") {
         val opts = listOf("all" to "Tout", "res" to "Ressources", "sae" to "SAÉ") + r.ues.map { it.code to it.code }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "sort") { SortSelector(vm) }
             items(opts, key = { "f_" + it.first }) { (k, label) ->
-                FilterChip(selected = vm.filter == k, onClick = { vm.filter = k }, label = { Text(label) })
+                FilterChip(selected = vm.filter == k, onClick = { vm.filter = k }, label = { Text(label) }, colors = chipColors())
             }
         }
     }
-    item(key = "sort") { SortSelector(vm) }
 
-    val q = vm.query.trim().lowercase()
+    val q = foldSearch(vm.query)
+    fun hit(s: String) = q in foldSearch(s)
     val ueCodes = r.ue(vm.filter)?.modules?.map { it.code }?.toSet()
     val list = r.modules
         .filter {
@@ -312,8 +332,7 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
             }
         }
         .filter { m ->
-            q.isEmpty() || m.code.lowercase().contains(q) || m.titre.lowercase().contains(q) ||
-                m.evaluations.any { it.description.lowercase().contains(q) }
+            q.isEmpty() || hit(m.code) || hit(m.titre) || m.evaluations.any { hit(it.description) }
         }
         .let { l ->
             when (vm.sort) {
@@ -334,10 +353,12 @@ fun LazyListScope.notesTab(vm: MainViewModel) {
 private fun SortSelector(vm: MainViewModel) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) {
-            Text("Tri : ${vm.sort.label}")
-            Icon(Icons.Default.ArrowDropDown, null)
-        }
+        FilterChip(
+            selected = vm.sort != SortMode.Code, onClick = { open = true },
+            label = { Text("Tri : ${vm.sort.label}") },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(18.dp)) },
+            colors = chipColors(),
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             SortMode.entries.forEach { s ->
                 DropdownMenuItem(text = { Text(s.label) }, onClick = { vm.sort = s; open = false })
@@ -367,12 +388,13 @@ private fun ModuleRow(m: Module, avgs: List<Pair<String, Double>>, inUe: Boolean
                 }
                 Text(m.titre, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (m.evaluations.isEmpty()) "Aucune évaluation" else "${m.graded} / ${m.evaluations.size} notes",
+                    notesCount(m),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.width(8.dp))
             when {
-                avgs.size == 1 -> Text(fmt(avgs[0].second), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = onCard(noteColor(avgs[0].second)))
+                avgs.distinctBy { it.second }.size == 1 -> Text(fmt(avgs[0].second), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = onCard(noteColor(avgs[0].second)))
                 avgs.size > 1 -> Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     avgs.forEach { (ue, v) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -456,7 +478,7 @@ private fun NewsRow(e: NoteEvent, semLabel: String?, onClick: () -> Unit) {
 fun LazyListScope.absencesTab(vm: MainViewModel) {
     val r = vm.releve
     if (r == null) {
-        item(key = "abs_empty") { InfoCard("Aucune donnée pour l'instant.") }
+        item(key = "abs_empty") { if (vm.loading) LoadingCards(110.dp) else NoReleve(vm) }
         return
     }
     val list = r.absences
@@ -470,9 +492,9 @@ fun LazyListScope.absencesTab(vm: MainViewModel) {
     }
 
     item(key = "abs_filters") {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Toutes", "Injustifiées", "Retards").forEachIndexed { i, l ->
-                FilterChip(selected = vm.absFilter == i, onClick = { vm.absFilter = i }, label = { Text(l) })
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(listOf("Toutes", "Injustifiées", "Retards")) { i, l ->
+                FilterChip(selected = vm.absFilter == i, onClick = { vm.absFilter = i }, label = { Text(l) }, colors = chipColors())
             }
         }
     }
@@ -483,17 +505,19 @@ fun LazyListScope.absencesTab(vm: MainViewModel) {
         item(key = "abs_by_mat") {
             AppCard(Modifier.fillMaxWidth(), spectrum = 1) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Par matière", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Séances manquées par matière", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     val maxN = byMatiere.first().value.toFloat()
                     byMatiere.take(8).forEach { (mat, n) ->
                         Column {
                             Row {
-                                Text(mat, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(mat, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(end = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("$n", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                             }
                             LinearProgressIndicator(
                                 progress = { n / maxN },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                                modifier = Modifier.padding(top = 3.dp).fillMaxWidth().height(6.dp),
+                                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                                gapSize = 0.dp, drawStopIndicator = {},
                             )
                         }
                     }
@@ -524,17 +548,18 @@ private fun AbsSummary(r: Releve) {
         t.injust > 0 -> Color(0xFFD64545)
         else -> Color(0xFF43A047)
     }
+    val stats = listOfNotNull(
+        Triple("Total", t.total?.let { fmt(it) } ?: "—", MaterialTheme.colorScheme.primary),
+        Triple("Injustifiées", t.injust?.let { fmt(it) } ?: "—", injColor),
+        Triple("Justifiées", t.just?.let { fmt(it) } ?: "—", Color(0xFF43A047)),
+        if (retards > 0) Triple("Retards", "$retards", Color(0xFFE6891A)) else null,
+    )
     AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                BigStat("Total", t.total?.let { fmt(it) } ?: "–", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                BigStat("Injustifiées", t.injust?.let { fmt(it) } ?: "–", injColor, Modifier.weight(1f))
-                BigStat("Justifiées", t.just?.let { fmt(it) } ?: "–", Color(0xFF43A047), Modifier.weight(1f))
-                if (retards > 0) BigStat("Retards", "$retards", Color(0xFFE6891A), Modifier.weight(1f))
-            }
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
+            EvenRows(stats, 66.dp) { (label, value, color) -> BigStat(label, value, onCard(color, 3f), Modifier.weight(1f)) }
             r.absMetrique?.let {
-                Spacer(Modifier.height(8.dp))
-                Text("Unité : $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Text(absUnit(it), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -550,11 +575,12 @@ private fun BigStat(label: String, value: String, color: Color, modifier: Modifi
 
 @Composable
 private fun AbsenceRow(a: Absence) {
-    val (label, color) = when {
+    val (label, base) = when {
         a.isRetard -> "Retard" to Color(0xFFE6891A)
         a.justifie -> "Justifiée" to Color(0xFF43A047)
         else -> "Injustifiée" to Color(0xFFD64545)
     }
+    val color = tintInk(base)
     AppCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -566,7 +592,8 @@ private fun AbsenceRow(a: Absence) {
                 Text(a.matiere ?: "Matière non précisée", style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 a.enseignant?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Surface(color = color.copy(alpha = 0.15f), shape = RoundedCornerShape(50)) {
+            Spacer(Modifier.width(8.dp))
+            Surface(color = base.copy(alpha = 0.15f), shape = RoundedCornerShape(50)) {
                 Text(label, color = color, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
             }

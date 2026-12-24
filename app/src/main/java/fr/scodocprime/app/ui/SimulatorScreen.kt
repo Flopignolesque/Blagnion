@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,8 +80,8 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
         LaunchedEffect(Unit) { if (vm.stack.lastOrNull() == Route.Simulator(ueCode)) vm.back() }
         return
     }
-    var focus by remember { mutableStateOf(ueCode?.takeIf { r.ue(it) != null }) }
-    val f = focus
+    var focus by rememberSaveable { mutableStateOf(ueCode) }
+    val f = focus?.takeIf { r.ue(it) != null }
     val notes: Map<String, Double> = vm.simNotes.toMap()
 
     val real = remember(r) { Sim.compute(r) }
@@ -102,9 +103,9 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
             if (r.ues.size > 1) {
                 item(key = "sim_focus") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterChip(selected = focus == null, onClick = { focus = null }, label = { Text("Tout le semestre") }) }
+                        item { FilterChip(selected = f == null, onClick = { focus = null }, label = { Text("Tout le semestre") }, colors = chipColors()) }
                         items(r.ues, key = { "f_" + it.code }) { ue ->
-                            FilterChip(selected = focus == ue.code, onClick = { focus = ue.code }, label = { Text(ue.code) })
+                            FilterChip(selected = f == ue.code, onClick = { focus = ue.code }, label = { Text(ue.code) }, colors = chipColors())
                         }
                     }
                 }
@@ -116,6 +117,11 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
                 }
             }
 
+            if (r.modules.all { it.evaluations.isEmpty() }) {
+                item(key = "sim_empty") { InfoCard("ScoDoc n'a encore aucune évaluation pour ce semestre. Le simulateur servira dès qu'un prof en ajoutera une.") }
+                return@LazyColumn
+            }
+
             item(key = "sim_obj_t") { SectionTitle("Objectifs") }
             item(key = "sim_obj") { CardSlot(1) { Objectives(vm, r, notes, pending, sim, f) } }
 
@@ -125,7 +131,7 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
             if (shown.isEmpty()) {
                 item(key = "sim_rem_none") {
                     InfoCard(
-                        if (pending.isEmpty()) "Toutes les évaluations du semestre sont notées : la moyenne ne bougera plus (sauf rattrapage)."
+                        if (pending.isEmpty()) "Toutes les évaluations présentes sur ScoDoc sont notées. Si un prof en ajoute une, elle apparaîtra ici."
                         else "Aucune éval restante dans cette UE."
                     )
                 }
@@ -136,7 +142,7 @@ fun SimulatorScreen(vm: MainViewModel, ueCode: String?) {
                 EvalSlider(
                     module = p.module, e = p.eval,
                     value = notes[p.eval.key], realValue = null,
-                    impact = "1 pt ici = ${signed(weight)} sur ${f ?: "la générale"}",
+                    impact = "1 point ici = ${signed(weight)} sur ${f ?: "la générale"}",
                     onChange = { vm.simNotes[p.eval.key] = it },
                     onClear = { vm.simNotes.remove(p.eval.key) },
                 )
@@ -195,7 +201,7 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(ue.code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(v?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, style = androidx.compose.material3.LocalTextStyle.current.merge(ueGradeStyle(v, c)))
+                            Text(v?.let { fmt(it) } ?: "—", fontWeight = FontWeight.Bold, style = androidx.compose.material3.LocalTextStyle.current.merge(ueGradeStyle(v, onCard(c))))
                         }
                     }
                 }
@@ -204,8 +210,8 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
                 val verdict = when {
                     graded.isEmpty() -> "Pas encore assez de notes pour un verdict."
                     failing == 0 -> "Toutes les UE notées sont au-dessus de 10."
-                    failing == 1 -> "⚠️ 1 UE sous 10 dans ce scénario."
-                    else -> "⚠️ $failing UE sous 10 dans ce scénario."
+                    failing == 1 -> "1 UE sous 10 dans ce scénario."
+                    else -> "$failing UE sous 10 dans ce scénario."
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(verdict, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
@@ -221,7 +227,7 @@ private fun Objectives(
     sim: Sim.Result, focus: String?,
 ) {
     val realGen = remember(r) { Sim.compute(r).general }
-    var target by remember { mutableFloatStateOf(((realGen ?: 10.0).let { ceil(it) }.coerceIn(10.0, 18.0)).toFloat()) }
+    var target by rememberSaveable { mutableFloatStateOf(((realGen ?: 10.0).let { ceil(it) }.coerceIn(10.0, 18.0)).toFloat()) }
     val n = pending.size
 
     fun fillAll(x: Double) {
@@ -231,7 +237,7 @@ private fun Objectives(
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
             if (n == 0) {
-                Text("Plus aucune éval à venir : rien à viser.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                Text("Aucune évaluation à venir pour l'instant.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                 return@Column
             }
             Text(
@@ -253,7 +259,8 @@ private fun Objectives(
             rows.forEachIndexed { i, (label, need) ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 val hardest = if (focus == null && i == 0 && need !is Sim.Need.Safe) hardestUe else null
-                NeedRow(androidx.compose.ui.text.AnnotatedString(label), need, hardest?.let { "C'est $it qui demande le plus" }) { fillAll(it) }
+                val why = hardest?.let { if (need is Sim.Need.Impossible) "C'est $it qui bloque" else "C'est $it qui demande le plus" }
+                NeedRow(androidx.compose.ui.text.AnnotatedString(label), need, why) { fillAll(it) }
             }
 
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
@@ -282,8 +289,8 @@ private fun NeedRow(label: androidx.compose.ui.text.AnnotatedString, need: Sim.N
                 when (need) {
                     Sim.Need.Safe -> "Déjà assuré, même avec 0 partout"
                     is Sim.Need.AtLeast -> "Il te faut au moins ${fmt(need.note)} de moyenne sur ce qui reste"
-                    is Sim.Need.Impossible -> need.note?.let { "❌ Impossible : il faudrait ${fmt(it)}/20" }
-                        ?: "❌ Impossible avec les évals qui restent"
+                    is Sim.Need.Impossible -> need.note?.let { "Impossible : il faudrait ${fmt(it)}/20" }
+                        ?: "Impossible avec les évals qui restent"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = when (need) {
@@ -322,10 +329,11 @@ private fun EvalSlider(
                         fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val meta = listOfNotNull(
                         fmtDate(e.date), e.coef?.let { "coef ${fmt(it)}" },
-                        realValue?.let { if (Sim.isAbsent(e)) "réel ABS (compte comme 0)" else "réel ${fmt(it)}" }, impact,
+                        realValue?.let { if (Sim.isAbsent(e)) "réel ABS (compte comme 0)" else "réel ${fmt(it)}" },
                     ).joinToString(" · ")
-                    Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    listOfNotNull(meta.ifEmpty { null }, impact).forEach {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 Text(shownValue?.let { fmt(it) } ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Black,
                     color = if (value != null) onCard(noteColor(value)) else MaterialTheme.colorScheme.outline,
@@ -375,7 +383,7 @@ internal fun NoteDialog(title: String, current: Double?, onDismiss: () -> Unit, 
 
 @Composable
 private fun GradedSection(vm: MainViewModel, r: Releve, notes: Map<String, Double>, focus: String?) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     val graded = r.modules
         .filter { m -> focus == null || r.ue(focus)?.modules?.any { it.code == m.code && (it.coef ?: 0.0) > 0 } == true }
         .flatMap { m -> m.evaluations.mapNotNull { e -> Sim.realNote(e)?.let { Triple(m, e, it) } } }

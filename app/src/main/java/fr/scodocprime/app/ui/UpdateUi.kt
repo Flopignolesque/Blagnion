@@ -100,7 +100,7 @@ fun UpdateDialogs(vm: MainViewModel) {
             title = { Text("Téléchargement de la ${step.update.version}") },
             text = {
                 Column {
-                    LinearProgressIndicator(progress = { step.progress }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = { step.progress }, modifier = Modifier.fillMaxWidth(), drawStopIndicator = {})
                     Spacer(Modifier.height(12.dp))
                     Text("${(step.progress * 100).toInt()} %. L'appli se fermera pour s'installer, tu n'auras plus qu'à la rouvrir.")
                 }
