@@ -1,15 +1,20 @@
 package fr.scodocprime.app.ui.edt
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,10 +24,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.edt.Course
@@ -50,16 +55,17 @@ private sealed interface Loaded {
     data object Failed : Loaded
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EdtLister(client: FlopClient, dept: String, target: Target, own: GroupKey?, onWeek: () -> Unit, onTimetable: (Target, IsoWeek) -> Unit, onLister: (Target) -> Unit) {
     val now = rememberNow()
-    var weeks by remember { mutableIntStateOf(LISTER_WEEKS) }
+    var weeks by rememberSaveable { mutableIntStateOf(LISTER_WEEKS) }
     var attempt by remember { mutableIntStateOf(0) }
     val loaded = remember { mutableStateMapOf<String, Loaded>() }
     var tutors by remember { mutableStateOf<List<Tutor>>(emptyList()) }
     var index by remember { mutableStateOf<GroupIndex?>(null) }
     var noIndex by remember { mutableStateOf(false) }
-    var wide by remember { mutableStateOf(false) }
+    var wide by rememberSaveable { mutableStateOf(false) }
     var open by remember { mutableStateOf<Course?>(null) }
     val muted = EdtPalette.muted(LocalEdtDark.current)
 
@@ -108,24 +114,14 @@ fun EdtLister(client: FlopClient, dept: String, target: Target, own: GroupKey?, 
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Prochains cours de $title", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        Row {
-            Text(if (pending) "Chargement…" else "${list.size} cours sur les $weeks prochaines semaines", color = muted)
-            Text(" · ", color = muted)
-            Text(
-                "Voir", color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
-                modifier = Modifier.clickable(onClick = onWeek),
-            )
-        }
-        if (own != null && !noIndex) {
-            Row {
-                Text(if (wide) "Toute la promo" else "Ton groupe : ${targetTitle(Target.Group(own), index, emptyMap(), emptyList())}", color = muted)
-                Text(" · ", color = muted)
-                Text(
-                    if (wide) "Seulement mon groupe" else "Toute la promo", color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
-                    modifier = Modifier.clickable { wide = !wide },
-                )
+        Text(title, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        Text(if (pending) "Chargement…" else "${list.size} cours sur les $weeks prochaines semaines", color = muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (own != null && !noIndex) {
+                FilterChip(selected = !wide, onClick = { wide = false }, label = { Text(targetTitle(Target.Group(own), index, emptyMap(), emptyList())) })
+                FilterChip(selected = wide, onClick = { wide = true }, label = { Text("Toute la promo") })
             }
+            AssistChip(onClick = onWeek, label = { Text("Voir la semaine") }, leadingIcon = { Icon(Icons.Default.DateRange, null, Modifier.size(18.dp)) })
         }
         if (failed) {
             Text("Certaines semaines n'ont pas pu être chargées", fontWeight = FontWeight.Bold)

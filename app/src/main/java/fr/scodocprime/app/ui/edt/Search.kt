@@ -11,8 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -20,11 +26,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.edt.Department
@@ -62,15 +71,16 @@ private suspend fun loadItems(client: FlopClient, dept: String, kind: Kind): Lis
 @Composable
 fun EdtSearch(client: FlopClient, initialDept: String?, onPick: (String, Target) -> Unit) {
     var depts by remember { mutableStateOf<List<Department>>(emptyList()) }
-    var dept by remember { mutableStateOf(initialDept ?: "RT") }
-    var kind by remember { mutableStateOf(Kind.Tutor) }
-    var q by remember { mutableStateOf("") }
+    var dept by rememberSaveable { mutableStateOf(initialDept ?: "RT") }
+    var kind by rememberSaveable { mutableStateOf(Kind.Tutor) }
+    var q by rememberSaveable { mutableStateOf("") }
+    var attempt by remember { mutableIntStateOf(0) }
     var items by remember { mutableStateOf<List<Item>?>(null) }
     var failed by remember { mutableStateOf(false) }
     val muted = EdtPalette.muted(LocalEdtDark.current)
 
     LaunchedEffect(Unit) { depts = client.departments() }
-    LaunchedEffect(dept, kind) {
+    LaunchedEffect(dept, kind, attempt) {
         items = null
         failed = false
         try { items = loadItems(client, dept, kind) } catch (e: FlopError) { failed = true }
@@ -81,23 +91,27 @@ fun EdtSearch(client: FlopClient, initialDept: String?, onPick: (String, Target)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Chercher", fontWeight = FontWeight.Bold, fontSize = 22.sp)
                 Text("Un prof, un module ou une salle : vois sa semaine ou ses prochains cours.", color = muted)
                 if (depts.size > 1) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (d in depts) FilterChip(selected = d.code == dept, onClick = { dept = d.code }, label = { Text(d.code) })
                     }
                 }
-                SecondaryTabRow(selectedTabIndex = kind.ordinal) {
+                SecondaryTabRow(selectedTabIndex = kind.ordinal, containerColor = Color.Transparent) {
                     for (k in Kind.entries) Tab(selected = k == kind, onClick = { kind = k }, text = { Text(k.label) })
                 }
                 OutlinedTextField(
                     value = q, onValueChange = { q = it }, singleLine = true,
-                    placeholder = { Text(kind.placeholder) }, modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(kind.placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Clear, "Effacer") } },
                 )
-                if (failed) Text("Impossible de charger la liste depuis flopEDT.")
+                if (failed) {
+                    Text("Impossible de charger la liste depuis flopEDT.")
+                    Button(onClick = { attempt++ }) { Text("Réessayer") }
+                }
                 if (items == null && !failed) Skeletons()
-                if (items != null && results.isEmpty()) Text("Aucun résultat pour « $q ».")
+                if (items != null && results.isEmpty()) Text(if (q.isBlank()) "Rien à afficher pour ce département." else "Aucun résultat pour « $q ».")
             }
         }
         items(results, key = { it.target.toString() }) { r ->

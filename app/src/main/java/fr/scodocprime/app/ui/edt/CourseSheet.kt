@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -25,6 +24,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.edt.Course
+import fr.scodocprime.app.edt.NO_ROOM
 import fr.scodocprime.app.edt.Target
 import fr.scodocprime.app.edt.Tutor
 import fr.scodocprime.app.edt.courseTypeLabel
@@ -52,8 +52,8 @@ fun CourseSheet(course: Course, tutors: Map<String, Tutor>, onClose: () -> Unit,
 
                 @Composable
                 fun line(label: String, content: @Composable () -> Unit) {
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Text(label, color = muted, modifier = Modifier.width(84.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(label, color = muted, modifier = Modifier.width(84.dp).padding(vertical = 5.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { content() }
                     }
                 }
@@ -61,17 +61,17 @@ fun CourseSheet(course: Course, tutors: Map<String, Tutor>, onClose: () -> Unit,
                 @Composable
                 fun link(text: String, onClick: () -> Unit) {
                     Text(
-                        text, color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline,
-                        modifier = Modifier.clickable(onClick = onClick),
+                        text, color = edtAccent(), textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 5.dp),
                     )
                 }
 
                 line("Prof") {
-                    if (c.tutors.isEmpty()) Text("—")
+                    if (c.tutors.isEmpty()) Text("—", Modifier.padding(vertical = 5.dp))
                     for (t in c.tutors) link(tutorName(tutors[t], t)) { onTimetable(Target.Tutor(t)) }
                 }
                 line("Salle") {
-                    if (rooms.isEmpty()) Text("Distanciel")
+                    if (rooms.isEmpty()) Text(NO_ROOM, Modifier.padding(vertical = 5.dp))
                     for (r in rooms) link(r) { onTimetable(Target.Room(r)) }
                 }
                 line("Groupes") {
@@ -81,9 +81,8 @@ fun CourseSheet(course: Course, tutors: Map<String, Tutor>, onClose: () -> Unit,
                     if (c.moduleAbbrev.isNotEmpty()) {
                         link(c.moduleAbbrev) { onTimetable(Target.Module(c.moduleAbbrev)) }
                         link("Prochains cours") { onLister(Target.Module(c.moduleAbbrev)) }
-                    } else Text("—")
+                    } else Text("—", Modifier.padding(vertical = 5.dp))
                 }
-                line("Type") { Text(c.type) }
             }
         }
     }

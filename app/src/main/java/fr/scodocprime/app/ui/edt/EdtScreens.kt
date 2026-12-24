@@ -1,12 +1,10 @@
 package fr.scodocprime.app.ui.edt
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Scaffold
@@ -18,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +43,11 @@ fun EdtTab(vm: MainViewModel) {
         val d = prefs.edtDept
         val g = prefs.edtGroup
         if (!picking && d != null && g != null) evm.bind(d, Target.Group(g), null)
+    }
+    LaunchedEffect(vm.groupPickAsked) {
+        if (!vm.groupPickAsked) return@LaunchedEffect
+        vm.groupPickAsked = false
+        picking = true
     }
     val index = evm.meta.index
     LaunchedEffect(index) {
@@ -86,7 +90,11 @@ fun EdtTab(vm: MainViewModel) {
 @Composable
 fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: IsoWeek?) {
     val evm: EdtViewModel = viewModel(key = "edt-$dept-$target-${week?.year}-${week?.week}")
-    LaunchedEffect(dept, target) { evm.bind(dept, target, week) }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(dept, target) {
+        evm.bind(dept, target, week, fresh = !opened)
+        opened = true
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { evm.refreshOnResume() }
     DisposableEffect(Unit) { onDispose { evm.refreshFailed = false } }
     EdtScaffold(vm, "Emploi du temps", failed = evm.refreshFailed, updatedAt = evm.data.updatedAt) {
@@ -133,8 +141,8 @@ fun EdtScaffold(vm: MainViewModel, title: String, failed: Boolean = false, updat
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Column {
+                        Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Freshness(updatedAt, failed)
                     }
                 },

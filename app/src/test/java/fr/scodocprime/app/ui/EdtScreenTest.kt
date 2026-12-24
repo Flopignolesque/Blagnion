@@ -25,6 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -69,7 +70,17 @@ class EdtScreenTest {
         throw AssertionError("« $text » n'apparaît pas")
     }
 
+    private fun waitUntil(done: () -> Boolean) {
+        repeat(150) {
+            rule.waitForIdle()
+            if (done()) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("trop long")
+    }
+
     @Before fun prepare() {
+        freshViewModels()
         Prefs(rule.activity).apply {
             notifEnabled = false
             edtDept = "RT"
@@ -91,7 +102,7 @@ class EdtScreenTest {
         start(Tab.Edt)
         waitFor("Non actualisé")
         rule.onNodeWithText("Impossible de joindre flopEDT").assertDoesNotExist()
-        rule.onNodeWithText("Non actualisé\nà l'instant").assertExists()
+        rule.onNodeWithText("Non actualisé").assertExists()
         down = false
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.45f, endY = height * 0.85f) }
         rule.waitUntil(15_000) { rule.onAllNodesWithText("Non actualisé", substring = true).fetchSemanticsNodes().isEmpty() }
@@ -113,13 +124,55 @@ class EdtScreenTest {
         val top = rule.onNodeWithText("TP · R101").fetchSemanticsNode().let { it.positionOnScreen.y }
         assertTrue(top > 1600 * 0.55f, "haut de la fiche à $top")
         rule.onNodeWithText("Prochains cours").performClick()
-        waitFor("Ton groupe")
-        rule.onNodeWithText("Voir").assertExists()
+        waitFor("Toute la promo")
+        rule.onNodeWithText("Voir la semaine").assertExists()
+    }
+
+    @Test fun examsPageSaysWhenItCouldNotLoad() {
+        down = true
+        start(Tab.Exams)
+        waitFor("Impossible de charger les examens")
+        rule.onNodeWithText("Aucun examen annoncé", substring = true).assertDoesNotExist()
+        down = false
+        rule.onNodeWithText("Réessayer").performClick()
+        waitFor("prochaines semaines")
+    }
+
+    @Test fun timetableGoesBackToTodayTheNextDay() {
+        useClient(FlopClient(fetcher, dir))
+        val evm = EdtViewModel(rule.activity.application)
+        val monday = java.time.LocalDate.of(2026, 11, 23)
+        evm.today = { monday }
+        rule.runOnUiThread { evm.bind("RT", fr.scodocprime.app.edt.Target.Group("BUT1|1E"), null) }
+        waitUntil { evm.data.status == fr.scodocprime.app.ui.edt.LoadStatus.Ready }
+        rule.runOnUiThread { evm.goWeek(fr.scodocprime.app.edt.IsoWeek(2026, 50)) }
+        rule.runOnUiThread { evm.refreshOnResume() }
+        assertEquals(50, evm.week.week)
+        evm.today = { monday.plusDays(9) }
+        rule.runOnUiThread { evm.refreshOnResume() }
+        waitUntil { evm.data.status == fr.scodocprime.app.ui.edt.LoadStatus.Ready }
+        assertEquals(49, evm.week.week)
+        assertEquals(fr.scodocprime.app.edt.DayRef.W, evm.day)
+    }
+
+    @Test fun reopeningATimetableShowsTheAskedWeekAgain() {
+        useClient(FlopClient(fetcher, dir))
+        val evm = EdtViewModel(rule.activity.application)
+        val prof = fr.scodocprime.app.edt.Target.Tutor("SA")
+        val asked = fr.scodocprime.app.edt.IsoWeek(2026, 48)
+        rule.runOnUiThread {
+            evm.bind("RT", prof, asked, fresh = true)
+            evm.goWeek(fr.scodocprime.app.edt.IsoWeek(2026, 51))
+            evm.bind("RT", prof, asked, fresh = false)
+        }
+        assertEquals(51, evm.week.week)
+        rule.runOnUiThread { evm.bind("RT", prof, asked, fresh = true) }
+        assertEquals(48, evm.week.week)
     }
 
     @Test fun examsPageListsTheGroup() {
         start(Tab.Exams)
         waitFor("prochaines semaines")
-        rule.waitUntil(15_000) { rule.onAllNodesWithText("Coef", substring = true).fetchSemanticsNodes().isNotEmpty() || rule.onAllNodesWithText("Aucun examen", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { listOf("SAE12 · ", "Aucun examen").any { rule.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().isNotEmpty() } }
     }
 }

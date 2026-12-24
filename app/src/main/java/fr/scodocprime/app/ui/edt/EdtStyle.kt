@@ -15,15 +15,20 @@ import androidx.compose.ui.graphics.luminance
 import fr.scodocprime.app.edt.ModuleColors
 import fr.scodocprime.app.edt.moduleColor
 import fr.scodocprime.app.ui.LocalAppTheme
+import fr.scodocprime.app.ui.readable
 
 val LocalEdtDark = staticCompositionLocalOf { false }
 
 object EdtPalette {
     fun muted(dark: Boolean) = if (dark) Color(0xFF9AA4B1) else Color(0xFF5F6977)
-    fun accent(dark: Boolean) = if (dark) Color(0xFF8FB0DC) else Color(0xFF3D5A80)
     fun now(dark: Boolean) = if (dark) Color(0xFFF59E6B) else Color(0xFFC2410C)
     fun exam(dark: Boolean) = if (dark) ModuleColors(0xFF7A1F1A, 0xFFFDE8E6, 0xFFFF8A80) else ModuleColors(0xFFF4C7C3, 0xFF3B0D0A, 0xFFB42318)
 }
+
+@Composable
+fun edtAccent(): Color = readable(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.background)
+
+fun ModuleColors.ink(): Color = readable(Color(accent), Color(bg))
 
 @Composable
 fun edtColors(abbrev: String): ModuleColors = moduleColor(abbrev, LocalEdtDark.current)
@@ -31,7 +36,7 @@ fun edtColors(abbrev: String): ModuleColors = moduleColor(abbrev, LocalEdtDark.c
 @Composable
 fun EdtSurface(modifier: Modifier = Modifier, fill: Boolean = true, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val bg = cs.surfaceContainerLow.copy(alpha = 1f)
+    val bg = (if (LocalAppTheme.current.id == "auto") cs.surface else cs.surfaceContainerLow).copy(alpha = 1f)
     val dark = bg.luminance() < 0.5f
     MaterialTheme(colorScheme = cs.copy(background = bg), typography = Typography(), shapes = MaterialTheme.shapes) {
         CompositionLocalProvider(LocalEdtDark provides dark, LocalContentColor provides cs.onSurface) {

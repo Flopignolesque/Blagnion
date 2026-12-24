@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.data.Module
@@ -83,7 +83,7 @@ fun ExamsTab(vm: MainViewModel) {
     val dept = vm.prefs.edtDept
     val key = vm.prefs.edtGroup
     val now = rememberNow()
-    var weeks by remember { mutableIntStateOf(EXAM_WEEKS) }
+    var weeks by rememberSaveable { mutableIntStateOf(EXAM_WEEKS) }
     val loaded = remember { mutableStateMapOf<Int, List<Course>>() }
     var index by remember { mutableStateOf<GroupIndex?>(null) }
     var tutors by remember { mutableStateOf<Map<String, Tutor>>(emptyMap()) }
@@ -134,6 +134,9 @@ fun ExamsTab(vm: MainViewModel) {
         PullBox(pulled, onRefresh = { pulled = true; vm.refreshEdt() }) {
             ExamList(
                 exams, targetTitle(Target.Group(key), idx, tutors, emptyList()), weeks, busy, now.toLocalDate(), tutors,
+                missing = idx == null || (0 until weeks).any { it !in loaded },
+                hasReleve = releves.isNotEmpty(),
+                onRetry = { vm.refreshEdt() },
                 coefs = { examCoefs(it.moduleAbbrev, it.moduleName, releves, vm.examLinks["$dept|${it.moduleAbbrev}"]) },
                 onPick = { picking = it },
                 onOpen = { open = it }, onMore = { weeks += EXAM_WEEKS },
@@ -159,6 +162,7 @@ fun ExamsTab(vm: MainViewModel) {
 @Composable
 fun ExamList(
     exams: List<Course>, group: String, weeks: Int, busy: Boolean, today: LocalDate, tutors: Map<String, Tutor>,
+    missing: Boolean, hasReleve: Boolean, onRetry: () -> Unit,
     coefs: (Course) -> CoefMatch?, onPick: (Course) -> Unit, onOpen: (Course) -> Unit, onMore: () -> Unit,
 ) {
     val muted = EdtPalette.muted(LocalEdtDark.current)
@@ -167,21 +171,25 @@ fun ExamList(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(group, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text(
-            when {
-                busy && exams.isEmpty() -> "Chargement…"
-                exams.size == 1 -> "1 examen sur les $weeks prochaines semaines"
-                else -> "${exams.size} examens sur les $weeks prochaines semaines"
-            },
-            color = muted,
-        )
-        if (exams.isEmpty() && busy) Skeletons()
-        if (exams.isEmpty() && !busy) Text("Aucun examen annoncé dans l'emploi du temps pour l'instant.", fontWeight = FontWeight.Bold)
-        for (c in exams) ExamCard(c, today, tutors, coefs(c), onPick = { onPick(c) }) { onOpen(c) }
-        if (exams.isNotEmpty()) {
+        when {
+            exams.isNotEmpty() -> Text("${exams.size} examen${if (exams.size > 1) "s" else ""} sur les $weeks prochaines semaines", color = muted)
+            busy -> Skeletons()
+            missing -> {
+                Text("Impossible de charger les examens", fontWeight = FontWeight.Bold)
+                Text("Vérifie ta connexion, puis réessaie. Il y en a peut-être de prévus.", color = muted)
+                Button(onClick = onRetry) { Text("Réessayer") }
+            }
+            else -> {
+                Text("Aucun examen annoncé", fontWeight = FontWeight.Bold)
+                Text("Rien dans l'emploi du temps sur les $weeks prochaines semaines.", color = muted)
+            }
+        }
+        if (exams.isNotEmpty() && missing && !busy) Text("Liste peut-être incomplète : certaines semaines n'ont pas pu être chargées.", color = muted, fontSize = 13.sp)
+        for (c in exams) ExamCard(c, today, tutors, hasReleve, coefs(c), onPick = { onPick(c) }) { onOpen(c) }
+        if (exams.isNotEmpty() && hasReleve) {
             Text("Le coef est celui de la ressource entière : l'examen n'en est souvent qu'une partie.", color = muted, fontSize = 13.sp)
         }
-        OutlinedButton(onClick = onMore, enabled = !busy) { Text("Chercher $EXAM_WEEKS semaines de plus") }
+        if (exams.isNotEmpty() || !missing) OutlinedButton(onClick = onMore, enabled = !busy) { Text("Chercher $EXAM_WEEKS semaines de plus") }
     }
 }
 
@@ -216,7 +224,7 @@ private fun ModulePicker(name: String, modules: List<Module>, current: String?, 
 }
 
 @Composable
-private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, match: CoefMatch?, onPick: () -> Unit, onOpen: () -> Unit) {
+private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, hasReleve: Boolean, match: CoefMatch?, onPick: () -> Unit, onOpen: () -> Unit) {
     val col = EdtPalette.exam(LocalEdtDark.current)
     val fg = Color(col.fg)
     val accent = Color(col.accent)
@@ -231,6 +239,7 @@ private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, ma
             Text("${c.moduleAbbrev} · ${c.moduleName.ifEmpty { c.moduleAbbrev }}", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("${formatTime(c.start)}–${formatTime(c.end)} (${formatGap(c.end - c.start)}) · ${examLabel(c.type)} · ${c.room ?: "salle non précisée"}", color = soft, fontSize = 14.sp)
             if (c.tutors.isNotEmpty()) Text(c.tutors.joinToString(", ") { tutorName(tutors[it], it) }, color = soft, fontSize = 14.sp)
+            if (!hasReleve) return@Column
             Spacer(Modifier.height(6.dp))
             if (match != null) {
                 Text(if (match.chosen) "Coefs de ${match.code}" else "Coefs de la ressource", color = soft, fontSize = 13.sp)
@@ -242,7 +251,7 @@ private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, ma
                 }
                 if (match.chosen) PickLink("Changer de matière", accent, onPick)
             } else {
-                Text("Coefs introuvables : flop et ScoDoc ne donnent pas le même nom.", color = soft, fontSize = 13.sp)
+                Text("Coefs introuvables : cette matière n'a pas le même nom dans l'emploi du temps et sur ScoDoc.", color = soft, fontSize = 13.sp)
                 PickLink("Choisir la matière", accent, onPick)
             }
         }

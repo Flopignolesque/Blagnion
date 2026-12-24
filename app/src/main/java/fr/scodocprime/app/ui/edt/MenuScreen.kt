@@ -102,6 +102,7 @@ fun MenuPage(menu: List<DayMenu>?, start: LocalDate, today: LocalDate, onRetry: 
         }
         DayStrip(
             week, days, dayRefOf(date), days.filter { menuFor(known, dateOf(week, it)) != null }.toSet(), today,
+            short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP,
             onSelect = { go(dateOf(week, it)) },
             onSwipeWeek = { n ->
                 val w = addWeeks(week, n)
@@ -129,7 +130,7 @@ fun MenuPage(menu: List<DayMenu>?, start: LocalDate, today: LocalDate, onRetry: 
                     day == null -> StateBox {
                         Text("Pas de menu publié pour ce jour", fontWeight = FontWeight.Bold)
                         val next = nextMenuDay(menu, shown) ?: menu.maxOf { it.date }
-                        OutlinedButton(onClick = { go(next) }) { Text("Voir le ${formatLongDay(next)}") }
+                        OutlinedButton(onClick = { go(next) }) { Text("Voir le ${formatLongDay(next).lowercase()}") }
                         if (today != shown && menuFor(menu, today) != null && next != today) {
                             TextButton(onClick = { go(today) }) { Text("Aujourd'hui") }
                         }
@@ -147,10 +148,7 @@ fun MenuPage(menu: List<DayMenu>?, start: LocalDate, today: LocalDate, onRetry: 
 @Composable
 private fun MealView(meal: Meal) {
     val dark = LocalEdtDark.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("🍽 $CROUS_RESTAURANT", fontWeight = FontWeight.Bold)
-        Text(meal.title, color = EdtPalette.muted(dark))
-    }
+    MealTitle(CROUS_RESTAURANT, meal.title)
     for ((course, sections) in menuRows(meal)) CourseRow(course, sections)
     if (meal.subjectToChange) Text("Sous réserve de changement.", color = EdtPalette.muted(dark), fontSize = 13.sp)
 }
@@ -163,7 +161,7 @@ private fun CourseRow(course: MenuCourse, sections: List<MenuSection>) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(12.dp)).background(Color(col.bg))) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(accent))
         Column(Modifier.padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(course.label, color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(course.label, color = col.ink(), fontWeight = FontWeight.Bold, fontSize = 16.sp)
             if (sections.isEmpty()) Text("Non précisé", color = fg.copy(alpha = 0.7f), fontSize = 14.sp)
             for (s in sections) {
                 if (sections.size > 1) Text(s.title, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))

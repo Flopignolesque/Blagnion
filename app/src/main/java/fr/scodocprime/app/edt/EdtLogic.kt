@@ -5,6 +5,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
+const val NO_ROOM = "Salle non précisée"
+
 private val WEEKDAYS = listOf(DayRef.M, DayRef.TU, DayRef.W, DayRef.TH, DayRef.F)
 
 fun weekDays(courses: List<Course>): List<DayRef> =

@@ -27,6 +27,7 @@ class FlopClientTest {
                 "structural/tree" in url -> fixture("tree-RT.json")
                 "transversal" in url -> fixture("transversal-RT.json")
                 "rooms/all" in url -> fixture("rooms-RT.json")
+                "crous" in url -> fixture("crous-blagnac.html")
                 else -> throw FlopError(FlopError.Kind.Http, 404)
             }
         }
@@ -139,6 +140,18 @@ class FlopClientTest {
     @Test
     fun crousFailureIsEmpty() = runTest {
         fake.fail = FlopError(FlopError.Kind.Network)
+        assertEquals(emptyList(), client.crousMenu())
+    }
+
+    @Test
+    fun menuOfTheComingDaysStaysReadableOffline() = runTest {
+        now = java.time.LocalDate.of(2026, 11, 25).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals(3, client.crousMenu().size)
+        client.clearMemory()
+        fake.fail = FlopError(FlopError.Kind.Network)
+        now += 86_400_000L
+        assertEquals(listOf(26, 27), client.crousMenu().map { it.date.dayOfMonth })
+        now += 7 * 86_400_000L
         assertEquals(emptyList(), client.crousMenu())
     }
 

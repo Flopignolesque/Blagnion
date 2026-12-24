@@ -44,6 +44,7 @@ data class WeekState(val status: LoadStatus = LoadStatus.Loading, val courses: L
 class EdtViewModel(app: Application) : AndroidViewModel(app) {
     val client = sharedClient(app)
     val prefs = Prefs(app)
+    internal var today: () -> LocalDate = { LocalDate.now() }
 
     var dept by mutableStateOf<String?>(null)
         private set
@@ -51,7 +52,7 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var meta by mutableStateOf(MetaState())
         private set
-    var week by mutableStateOf(displayWeekFor(LocalDate.now()))
+    var week by mutableStateOf(displayWeekFor(today()))
         private set
     var day by mutableStateOf(DayRef.M)
     var data by mutableStateOf(WeekState())
@@ -67,6 +68,7 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingDay: DayRef? = null
     private var weekJob: Job? = null
     private var loadedAt = 0L
+    private var openedOn: LocalDate = today()
 
     val courses: List<Course> by derivedStateOf {
         val t = target ?: return@derivedStateOf emptyList()
@@ -82,14 +84,17 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
 
     val days: List<DayRef> by derivedStateOf { weekDays(courses) }
 
-    fun bind(dept: String, target: Target, week: IsoWeek?) {
-        if (this.dept == dept && this.target == target) return
+    fun bind(dept: String, target: Target, week: IsoWeek?, fresh: Boolean = false) {
+        if (this.dept == dept && this.target == target) {
+            if (fresh) goWeek(week ?: displayWeekFor(today()))
+            return
+        }
         val deptChanged = this.dept != dept
         this.dept = dept
         this.target = target
         if (deptChanged) meta = MetaState()
         if (meta.status != LoadStatus.Ready) loadMeta()
-        goWeek(week ?: displayWeekFor(LocalDate.now()))
+        goWeek(week ?: displayWeekFor(today()))
         loadMenu()
     }
 
@@ -128,6 +133,7 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun goWeek(w: IsoWeek, nextDay: DayRef? = null) {
+        openedOn = today()
         val a = dateOf(w, DayRef.M)
         val b = dateOf(week, DayRef.M)
         dir = a.compareTo(b).coerceIn(-1, 1)
@@ -157,7 +163,7 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
             placed = true
             val next = pendingDay
             pendingDay = null
-            day = next?.takeIf { it in days } ?: defaultDay(w, days, LocalDate.now())
+            day = next?.takeIf { it in days } ?: defaultDay(w, days, today())
         }
         weekJob = viewModelScope.launch {
             if (!silent) client.storedCourses(d, w)?.let { show(it.value, it.at) }
@@ -195,7 +201,16 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshOnResume() {
-        if (dept == null || weekJob?.isActive == true) return
+        if (dept == null) return
+        val now = today()
+        if (openedOn != now) {
+            client.clearMemory()
+            if (meta.status == LoadStatus.Error) loadMeta()
+            goWeek(displayWeekFor(now))
+            loadMenu()
+            return
+        }
+        if (weekJob?.isActive == true) return
         if (meta.status == LoadStatus.Error) loadMeta()
         if (data.status == LoadStatus.Error) load(week, silent = false)
         else if (System.currentTimeMillis() - loadedAt > RESUME_MS) {

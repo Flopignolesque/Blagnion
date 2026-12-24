@@ -11,6 +11,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
 class FlopError(val kind: Kind, val status: Int? = null) : Exception("flopEDT ${kind.name.lowercase()} error${status?.let { " ($it)" } ?: ""}") {
@@ -188,7 +190,8 @@ class FlopClient(
     suspend fun icsLinks(dept: String): IcsLinks = cached("/$FLOP_LANG/ics/${URLEncoder.encode(dept, "UTF-8")}/") { parseIcsLinks(it) }
 
     suspend fun crousMenu(): List<DayMenu> = try {
-        cached("crous:menu", CROUS_URL) { parseCrousMenu(it) }
+        val all = cached(MENU_PATH, CROUS_URL) { parseCrousMenu(it) }
+        if (offlineSince(MENU_PATH) == null) all else all.filter { it.date >= Instant.ofEpochMilli(clock()).atZone(ZoneId.systemDefault()).toLocalDate() }
     } catch (e: FlopError) {
         emptyList()
     }
@@ -196,12 +199,14 @@ class FlopClient(
     companion object {
         const val CACHE_TTL_MS = 5 * 60_000L
         const val MAX_STORED = 40
+        private const val MENU_PATH = "crous:menu"
         private val PERSISTED = listOf(
             "/api/fetch/scheduledcourses/",
             "/api/fetch/constraints/",
             "/api/groups/structural/tree/",
             "/api/groups/transversal/",
             "/api/user/tutor/",
+            MENU_PATH,
         )
     }
 }
