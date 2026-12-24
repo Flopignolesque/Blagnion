@@ -1,7 +1,9 @@
 const BASE = "https://scodocetudiant.iut-blagnac.fr";
 const KC_USER = "scodocprime_user";
 const KC_PASS = "scodocprime_pass";
-const KC_CAS = "scodocprime_cashost";
+const KC_BAD = "scodocprime_refuse";
+const KC_JAR = "scodocprime_jar";
+const CAS_HOST = "authc.univ-toulouse.fr";
 const REFRESH_MIN = 30;
 
 const fm = FileManager.local();
@@ -55,7 +57,16 @@ function resolveUrl(loc, base) {
 const hostOf = (u) => (parseUrl(u) || {}).host || "";
 const isHttps = (u) => /^https:\/\//i.test(String(u));
 
-let jar = readJSON(F_JAR, {});
+function readJar() {
+  if (fm.fileExists(F_JAR)) fm.remove(F_JAR);
+  try {
+    return Keychain.contains(KC_JAR) ? JSON.parse(Keychain.get(KC_JAR)) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+let jar = readJar();
 
 function storeCookies(url, resp) {
   const host = hostOf(url);
@@ -141,7 +152,7 @@ async function request(url, opts = {}) {
       url = next;
       continue;
     }
-    writeJSON(F_JAR, jar);
+    Keychain.set(KC_JAR, JSON.stringify(jar));
     return { code, body: text || "", url: (resp.url || url) };
   }
   throw new Error("Trop de redirections");
@@ -204,10 +215,8 @@ async function login(page, creds, interactive) {
   const form = findForm(page.body, page.url);
   if (!form) throw new AuthError();
   const pageHost = hostOf(page.url);
-  const known = Keychain.contains(KC_CAS) ? Keychain.get(KC_CAS) : null;
   const sameOrigin = isHttps(page.url) && isHttps(form.action) && hostOf(form.action) === pageHost && pageHost;
-  const university = ["univ-toulouse.fr", "univ-tlse2.fr", "iut-blagnac.fr"].some((d) => pageHost === d || pageHost.endsWith("." + d));
-  const trusted = pageHost === known || pageHost === hostOf(BASE) || ((interactive || known == null) && university);
+  const trusted = pageHost === CAS_HOST;
   if (!isHttps(BASE) || !sameOrigin || !trusted) {
     throw new AuthError(`Page de connexion non reconnue (${pageHost}) : mot de passe non envoyé`);
   }
@@ -219,7 +228,6 @@ async function login(page, creds, interactive) {
     .join("&");
   const res = await request(form.action, { method: "POST", body, referer: page.url });
   if (findForm(res.body, res.url)) throw new BadCreds();
-  if (pageHost !== hostOf(BASE)) Keychain.set(KC_CAS, pageHost);
 }
 
 function parseJson(text) {
@@ -375,11 +383,12 @@ function getCreds() {
   return { user: Keychain.get(KC_USER), pass: Keychain.get(KC_PASS) };
 }
 function saveCreds(c) {
+  if (Keychain.contains(KC_BAD)) Keychain.remove(KC_BAD);
   Keychain.set(KC_USER, c.user);
   Keychain.set(KC_PASS, c.pass);
 }
 function clearCreds() {
-  for (const k of [KC_USER, KC_PASS]) if (Keychain.contains(k)) Keychain.remove(k);
+  for (const k of [KC_USER, KC_PASS, KC_BAD, KC_JAR]) if (Keychain.contains(k)) Keychain.remove(k);
   for (const f of [F_JAR, F_CACHE, F_SEEN, F_FRESH]) if (fm.fileExists(f)) fm.remove(f);
   jar = {};
 }
@@ -632,12 +641,17 @@ async function runWidget() {
   let err = null;
   if (!creds) {
     err = "Touche pour te connecter";
+  } else if (Keychain.contains(KC_BAD)) {
+    err = shortErr(new BadCreds());
+    data = readJSON(F_CACHE, null);
+    if (data) data.fresh = readJSON(F_FRESH, []);
   } else {
     try {
       data = await fetchAll(creds, false);
       markFresh(data);
       writeJSON(F_CACHE, data);
     } catch (e) {
+      if (e instanceof BadCreds) Keychain.set(KC_BAD, "1");
       err = shortErr(e);
       data = readJSON(F_CACHE, null);
       if (data) data.fresh = readJSON(F_FRESH, []);
@@ -661,6 +675,7 @@ async function runApp() {
     try {
       data = await fetchAll(creds, interactive);
       if (interactive) saveCreds(creds);
+      else if (Keychain.contains(KC_BAD)) Keychain.remove(KC_BAD);
       markFresh(data);
       writeJSON(F_CACHE, data);
       err = null;
