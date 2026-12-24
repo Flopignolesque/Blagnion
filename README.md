@@ -39,10 +39,10 @@ ce qui est stocké et les risques restants sont dans [`docs/web/SECURITE.md`](do
 ## Sécurité
 
 - **Pas de serveur intermédiaire (appli Android)** : l'appli parle directement aux services de l'université (CAS, ScoDoc, Iris, messagerie). Tes identifiants et tes notes ne partent nulle part ailleurs.
-- **Mot de passe chiffré** : stocké en AES-GCM avec une clé du Keystore Android. La clé reste dans le matériel du téléphone et ne peut pas en être extraite.
+- **Mot de passe chiffré** : stocké en AES-GCM avec une clé du Keystore Android. La clé reste dans le coffre-fort du téléphone (matériel sur presque tous les modèles) : l'appli s'en sert sans jamais pouvoir la lire. Un mot de passe refusé n'est pas renvoyé en boucle.
 - **Pas de sauvegarde cloud** : la sauvegarde Android et le transfert vers un nouveau téléphone sont désactivés, rien ne part chez Google.
 - **HTTPS obligatoire** : le trafic non chiffré et le contenu mixte sont refusés, sur toutes les versions d'Android. Un formulaire de connexion n'est jamais renvoyé vers un autre site par une redirection.
-- **Pages web cloisonnées** : les pages Iris et Mails n'ont pas accès aux fichiers du téléphone. Lors d'un téléchargement, les cookies ne sont envoyés qu'aux domaines de l'université. Un lien ou une redirection qui sort des domaines de l'université s'ouvre dans ton navigateur, jamais dans l'appli, et Blagnion ne propose de remplir tes identifiants que sur les sites de l'université.
+- **Pages web cloisonnées** : les pages Iris et Mails n'ont pas accès aux fichiers du téléphone. Lors d'un téléchargement, les cookies ne sont envoyés qu'aux domaines de l'université. Un lien ou une redirection qui sort des domaines de l'université s'ouvre dans ton navigateur ; si une page envoie malgré tout un formulaire vers un autre site, un bandeau le signale et propose de revenir. Tes identifiants ne sont remplis que sur les pages de connexion de l'université.
 - **Verrouillage biométrique** en option, avec masquage de l'appli dans les apps récentes. Changer l'adresse ScoDoc demande aussi l'empreinte et efface les identifiants enregistrés.
 - **Code ouvert** : tout est lisible ici. Aucune clé ni aucun mot de passe n'est posté.
 

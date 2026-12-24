@@ -30,7 +30,7 @@ jobs:
 
   deploy-site:
     needs: site
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     environment: site
     concurrency: deploy-site
@@ -88,7 +88,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - name: Tests et compilation, sans aucun secret
         env:
-          MAIN: ${{ github.ref_name == github.event.repository.default_branch }}
+          MAIN: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         run: |
           chmod +x gradlew
           if [ "$MAIN" = true ]; then
@@ -131,7 +131,7 @@ jobs:
 
   signature:
     needs: emulateur
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     environment: publication
     steps:
@@ -158,7 +158,7 @@ jobs:
 
   release:
     needs: signature
-    if: github.ref_name == github.event.repository.default_branch
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       contents: write
