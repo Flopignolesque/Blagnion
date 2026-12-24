@@ -118,7 +118,7 @@ async function loadSession(env, req, now) {
   const s = await env.DB.prepare("SELECT * FROM web_sessions WHERE id_hash = ?").bind(hash).first();
   if (!s) return null;
   if (now - s.last_seen > SESSION_TTL) {
-    await forgetDevice(env, s);
+    await forgetDevice(env, s).catch(() => {});
     await env.DB.prepare("DELETE FROM web_sessions WHERE id_hash = ?").bind(hash).run();
     return null;
   }
@@ -131,12 +131,17 @@ async function loadSession(env, req, now) {
 }
 
 async function createSession(env, req, now) {
-  await rateLimit(env, "ws:" + (await hmac(env, "ip", clientNet(req))), now, 30, 3600 * 1000);
+  await rateLimit(env, "ws:" + (await hmac(env, "ip", clientNet(req))), now, 300, 3600 * 1000);
   const sid = randomId(32);
   const s = { id_hash: await sha256(sid), pub_id: randomId(18), csrf: randomId(32), user_id: null, created: now, last_seen: now };
   await env.DB.prepare("INSERT INTO web_sessions(id_hash, pub_id, csrf, user_id, created, last_seen) VALUES(?, ?, ?, ?, ?, ?)")
     .bind(s.id_hash, s.pub_id, s.csrf, null, now, now).run();
   return { s, sid };
+}
+
+function askedByThisSite(req) {
+  if (req.headers.get("x-sp") === "1") return true;
+  return req.headers.get("sec-fetch-site") === "same-origin" && req.headers.get("sec-fetch-mode") !== "navigate";
 }
 
 async function requireWrite(env, req, now) {
@@ -183,8 +188,9 @@ async function parseJson(req) {
 }
 
 async function forgetDevice(env, s) {
+  const r = await env.AUTH.fetch("https://auth.internal/notify/forget", { method: "POST", headers: { "x-sp-pub": s.pub_id } }).catch(() => null);
+  if (!r || !r.ok) throw new HttpError(502, "Effacement impossible pour le moment, réessaie");
   await env.DB.prepare("DELETE FROM push_subs WHERE pub_id = ?").bind(s.pub_id).run();
-  await env.AUTH.fetch("https://auth.internal/notify/forget", { method: "POST", headers: { "x-sp-pub": s.pub_id } }).catch(() => {});
 }
 
 const PURGE_BATCH = 200;
@@ -196,12 +202,12 @@ async function purge(env, now, subject) {
     if (row.notes_notify && row.endpoint) {
       await sendPush(env, row, { title: "Notifications de notes coupées", body: "Session expirée après 30 jours sans ouvrir Blagnion : identifiants effacés du serveur.", tag: "notes" }, subject, now).catch(() => {});
     }
-    await forgetDevice(env, row);
+    await forgetDevice(env, row).catch(() => {});
     await env.DB.prepare("DELETE FROM web_sessions WHERE pub_id = ?").bind(row.pub_id).run();
   }
   const orphans = (await env.DB.prepare("SELECT pub_id FROM push_subs WHERE failures >= 20 OR pub_id NOT IN (SELECT pub_id FROM web_sessions) LIMIT ?")
     .bind(PURGE_BATCH).all()).results;
-  for (const row of orphans) await forgetDevice(env, row);
+  for (const row of orphans) await forgetDevice(env, row).catch(() => {});
   await env.DB.prepare("DELETE FROM ratelimit WHERE exp < ?").bind(now).run();
 }
 
@@ -264,21 +270,28 @@ async function pushRoutes(req, env, now, url, p) {
     if (!row) throw new HttpError(400, "Active d'abord les notifications sur cet appareil");
     const body = await readBody(req);
     const r = await toAuth(env, "/notify/enable", { method: "POST", body }, s, req);
-    if (r.status === 200) await env.DB.prepare("UPDATE push_subs SET notes_notify = 1, last_notes_check = ? WHERE pub_id = ?").bind(now, s.pub_id).run();
+    if (r.status === 200) {
+      const u = await env.DB.prepare("UPDATE push_subs SET notes_notify = 1, last_notes_check = ? WHERE pub_id = ?").bind(now, s.pub_id).run();
+      if (!u.meta.changes) {
+        await forgetDevice(env, s);
+        throw new HttpError(401, "Session expirée, recharge la page");
+      }
+    }
     return r;
   }
   if (p === "/api/push/notes/disable" && req.method === "POST") {
     await env.DB.prepare("UPDATE push_subs SET notes_notify = 0 WHERE pub_id = ?").bind(s.pub_id).run();
     const r = await env.AUTH.fetch("https://auth.internal/notify/forget", { method: "POST", headers: { "x-sp-pub": s.pub_id } });
+    if (!r.ok) throw new HttpError(502, "Effacement impossible pour le moment, réessaie");
     const j = await r.json().catch(() => ({}));
-    return json({ ok: r.ok, erased: !!j.erased });
+    return json({ ok: true, erased: !!j.erased });
   }
   throw new HttpError(404, "Introuvable");
 }
 
 async function deliver(env, row, msg, subject, now) {
   const r = await sendPush(env, row, msg, subject, now);
-  if (r === "gone") await env.DB.prepare("DELETE FROM push_subs WHERE pub_id = ?").bind(row.pub_id).run();
+  if (r === "gone") await forgetDevice(env, row).catch(() => {});
   else if (r === "error") await env.DB.prepare("UPDATE push_subs SET failures = failures + 1 WHERE pub_id = ?").bind(row.pub_id).run();
   else if (row.failures) await env.DB.prepare("UPDATE push_subs SET failures = 0 WHERE pub_id = ?").bind(row.pub_id).run();
   return r;
@@ -339,6 +352,7 @@ async function api(req, env, now) {
   const m = req.method;
 
   if (p === "/api/session" && m === "GET") {
+    if (!askedByThisSite(req)) throw new HttpError(403, "Requête refusée");
     let s = await loadSession(env, req, now);
     const headers = {};
     if (!s) {

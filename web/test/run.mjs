@@ -85,6 +85,7 @@ export class Client {
   async req(method, p, { body, headers = {}, raw = false } = {}) {
     const h = { ...headers };
     if (this.cookies.size) h.cookie = this.cookieHeader();
+    if (method === "GET" && p === "/api/session") h["x-sp"] = "1";
     if (body !== undefined && !h["content-type"]) h["content-type"] = "application/json";
     const r = await fetch(BASE + p, { method, headers: h, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body), redirect: "manual" });
     for (const sc of r.headers.getSetCookie()) {
@@ -104,7 +105,7 @@ export class Client {
     return { status: r.status, headers: r.headers, text, json, raw: raw ? r : undefined };
   }
   async session() {
-    const r = await this.req("GET", "/api/session", { headers: this.ip ? { "cf-connecting-ip": this.ip } : {} });
+    const r = await this.req("GET", "/api/session", { headers: { "x-sp": "1", ...(this.ip ? { "cf-connecting-ip": this.ip } : {}) } });
     this.csrf = r.json.csrf;
     this.pub = r.json.pub;
     return r;
@@ -171,7 +172,11 @@ async function main() {
     await waitReady(proc, logs);
 
     ctx_codes = [];
-    const ctx = { fake, push, BASE, USER, CANARY, Client, ok, section, responses, secrets, codes: ctx_codes };
+    const sql = (db, command) => {
+      const out = wrangler(["d1", "execute", db, "--local", "--persist-to", PERSIST, "--json", "--command", command], db === "scodocprime" ? WEB : AUTH);
+      return JSON.parse(out.slice(out.indexOf("[")))[0].results;
+    };
+    const ctx = { fake, push, sql, BASE, USER, CANARY, Client, ok, section, responses, secrets, codes: ctx_codes };
     await (await import("./api.test.mjs")).default(ctx);
     await (await import("./notify.test.mjs")).default(ctx);
     if (!process.env.SKIP_E2E) await (await import("./e2e.test.mjs")).default(ctx);

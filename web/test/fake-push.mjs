@@ -8,7 +8,7 @@ export function createFakePush() {
     req.on("data", (d) => chunks.push(d));
     req.on("end", () => {
       received.push({ path: req.url, headers: req.headers, body: Buffer.concat(chunks) });
-      res.writeHead(201);
+      res.writeHead(createFakePush.gone && req.url.includes(createFakePush.gone) ? 410 : 201);
       res.end();
     });
   });

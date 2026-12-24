@@ -85,6 +85,7 @@ export function createFake({ user, pass }) {
       return res.end();
     }
     if (url.pathname === "/services/data.php") {
+      if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));
       res.setHeader("content-type", "application/json");
       if (!logged) return res.end(JSON.stringify({ redirect: "/services/doAuth.php?href=" + encodeURIComponent(SCODOC + "/") }));
       const q = url.searchParams.get("q");
@@ -121,6 +122,7 @@ export function createFake({ user, pass }) {
       return res.end();
     }
     const service = url.searchParams.get("service") || "";
+    if (state.casDelayMs) await new Promise((r) => setTimeout(r, state.casDelayMs));
     if (req.method === "POST") {
       const f = new URLSearchParams(body);
       if (f.get("username") === state.user && f.get("password") === state.pass && f.get("execution") === "e1s1") {

@@ -1,4 +1,4 @@
-const VERSION = "sp-v9";
+const VERSION = "sp-v10";
 const SHELL = [
   "/", "/index.html", "/css/app.css", "/manifest.webmanifest", "/fonts/bricolage.woff2",
   "/js/app.js", "/js/api.js", "/js/dom.js", "/js/envelope.js", "/js/vault.js", "/js/state.js", "/js/notes.js",

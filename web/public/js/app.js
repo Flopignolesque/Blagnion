@@ -27,7 +27,9 @@ function wantedDist(r, fresh) {
   return out.slice(0, MAX_DIST).map((e) => String(e.id));
 }
 
-async function accept(releve) {
+let epoch = 0;
+
+async function accept(releve, who) {
   const prev = (await vault.loadSeen()) || null;
   const now = noteMap(releve);
   const fresh = new Set();
@@ -35,32 +37,39 @@ async function accept(releve) {
   if (releve.dist) {
     for (const [id, d] of Object.entries(releve.dist)) if (d) state.dist[id] = d;
     delete releve.dist;
-    await vault.saveDist(state.dist).catch(() => {});
+    if (state.keep) await vault.saveDist(state.dist).catch(() => {});
   }
   state.releve = releve;
   state.fetchedAt = Date.now();
   state.fresh = fresh;
   state.offline = false;
   state.netDown = false;
-  await vault.saveReleve(releve);
-  await vault.saveSeen(now);
+  if (state.keep) {
+    await vault.saveReleve(releve);
+    await vault.saveSeen(now);
+    if (who) await vault.savePref("who", who);
+  }
   if (actions.onReleve) actions.onReleve(releve);
 }
 
 async function refresh(sem, opts = {}) {
+  const at = epoch;
   const s = await session();
   const sealed = await vault.loadSealed(s.pub);
   state.hasSealed = !!sealed;
   if (!sealed) return false;
+  state.keep = true;
   state.busy = true;
   state.distLoading = true;
   render();
   try {
     const dist = state.releve && (!sem || (state.releve.semestre && sem === state.releve.semestre.id)) ? wantedDist(state.releve, state.fresh) : [];
     const res = await sealedPost("/api/notes/refresh", "refresh", { sealed, sem: sem || undefined, dist: opts.dist || dist });
+    if (at !== epoch) return true;
     await accept(res.releve);
     state.error = null;
   } catch (e) {
+    if (at !== epoch) return true;
     if (e instanceof ApiError && e.data && e.data.relogin) {
       await vault.forgetSealed();
       state.hasSealed = false;
@@ -125,6 +134,7 @@ function showLogin(message) {
           const payload = { user: user.value.trim(), pass: pass.value, remember: remember.checked };
           pass.value = "";
           try {
+            await finishLogout();
             const res = await sealedPost("/api/notes/login", "login", payload);
             if (res.sealed) {
               const s = await session();
@@ -134,7 +144,10 @@ function showLogin(message) {
               await vault.forgetSealed();
               state.hasSealed = false;
             }
-            await accept(res.releve);
+            state.keep = state.hasSealed;
+            const who = payload.user.toLowerCase();
+            if (!state.keep || (await vault.loadPref("who").catch(() => null)) !== who) await forgetNotes();
+            await accept(res.releve, who);
             state.error = null;
             state.tab = "accueil";
             state.stack = [];
@@ -182,7 +195,7 @@ function showLogin(message) {
         el("p", {
           text:
             "Avec « Rester connecté », ton téléphone garde une version chiffrée que seul notre serveur sait ouvrir, et seulement depuis cette session. " +
-            "« Se déconnecter » dans les réglages l'efface.",
+            "« Se déconnecter » dans les réglages l'efface. Sans « Rester connecté », ni tes identifiants ni tes notes ne restent sur l'appareil.",
         }),
       ),
     ),
@@ -190,20 +203,45 @@ function showLogin(message) {
   (user.value ? pass : user).focus();
 }
 
+async function forgetNotes() {
+  await vault.forgetNotes().catch(() => {});
+  state.dist = {};
+  state.fresh = new Set();
+  state.simNotes = {};
+  if (actions.onForget) actions.onForget();
+}
+
+async function finishLogout() {
+  if (!(await vault.loadPref("logout-pending").catch(() => null))) return;
+  await logout();
+  await vault.wipe();
+  await session(true);
+}
+
 async function wipeAll() {
+  epoch++;
+  state.releve = null;
+  mount(root, el("main", { class: "screen boot" }, el("p", { class: "boot-mark", text: "Blagnion" })));
   if (actions.beforeWipe) await actions.beforeWipe().catch(() => {});
   await vault.wipe();
+  let done = true;
   try {
     await logout();
   } catch {
+    done = false;
+    await vault.savePref("logout-pending", true).catch(() => {});
   }
-  state.releve = null;
   state.fetchedAt = null;
   state.dist = {};
   state.stack = [];
   state.hasSealed = false;
-  await session(true).catch(() => {});
-  showLogin("Déconnecté. Tout a été effacé de cet appareil.");
+  state.keep = false;
+  state.fresh = new Set();
+  state.simNotes = {};
+  if (done) await session(true).catch(() => {});
+  showLogin(done
+    ? "Déconnecté. Tout a été effacé de cet appareil."
+    : "Tout est effacé de cet appareil, mais le serveur n'a pas pu être prévenu. Rouvre le site avec du réseau pour finir la déconnexion.");
 }
 
 function settingsScreen() {
@@ -221,7 +259,7 @@ function settingsScreen() {
       "section",
       { class: "block prose" },
       el("h2", { text: "Ce que garde ton téléphone" }),
-      el("p", { text: "Ton dernier relevé et, si tu as choisi « Rester connecté », tes identifiants chiffrés. Le tout est chiffré par une clé que ce navigateur ne peut pas exporter." }),
+      el("p", { text: "Avec « Rester connecté » : ton dernier relevé et tes identifiants, chiffrés par une clé que ce navigateur ne peut pas exporter. Sans, rien de tes notes." }),
       el("h2", { text: "Ce que garde le serveur" }),
       el("p", { text: "Rien de tes notes ni de ton mot de passe (sauf si tu actives les notifications site fermé). Seulement une session et des compteurs anti-abus." }),
     ),
@@ -323,8 +361,10 @@ async function boot() {
   }
   history.replaceState({ depth: 0 }, "");
 
+  if (!(await vault.mayShowNotes().catch(() => false))) await forgetNotes();
   const [cached, dist] = await Promise.all([vault.loadReleve().catch(() => null), vault.loadDist().catch(() => null)]);
   if (dist && typeof dist === "object") state.dist = dist;
+  state.keep = !!cached;
   if (cached) {
     state.releve = cached.r;
     state.fetchedAt = cached.at;
@@ -343,6 +383,7 @@ async function boot() {
     }
     return;
   }
+  await finishLogout().catch(() => {});
   if (actions.onBoot) actions.onBoot();
   if (!(await refresh())) {
     if (!cached) showLogin();
@@ -353,4 +394,6 @@ async function boot() {
   }
 }
 
-Promise.allSettled([import("./notify.js"), import("./themes.js"), import("./edt/screens.js"), import("./news.js"), import("./lock.js")]).finally(boot);
+Promise.allSettled([import("./notify.js"), import("./themes.js"), import("./edt/screens.js"), import("./news.js"), import("./lock.js")]).then((r) =>
+  r[4].status === "fulfilled" ? boot() : mount(root, el("main", { class: "screen" }, el("p", { class: "form-error", role: "alert", text: "Chargement incomplet : recharge la page." }))),
+);

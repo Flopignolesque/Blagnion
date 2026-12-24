@@ -26,7 +26,7 @@ export async function session(force = false) {
   if (sess && !force) return sess;
   let r;
   try {
-    r = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
+    r = await fetch("/api/session", { credentials: "same-origin", cache: "no-store", headers: { "x-sp": "1" } });
   } catch {
     throw new ApiError("Pas de connexion Internet", 0);
   }

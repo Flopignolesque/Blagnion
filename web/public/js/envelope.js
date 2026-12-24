@@ -44,7 +44,9 @@ export async function sealForServer(serverKey, purpose, pub, payload, now = Date
     ["encrypt"],
   );
   const iv = rand(12);
-  const clear = te.encode(JSON.stringify({ ...payload, ts: now, nonce: b64uEnc(rand(16)) }));
+  const body = { ...payload, ts: now, nonce: b64uEnc(rand(16)), pad: "" };
+  body.pad = "0".repeat((512 - (te.encode(JSON.stringify(body)).length % 512)) % 512);
+  const clear = te.encode(JSON.stringify(body));
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: envAad(serverKey.kid, purpose, pub) }, key, clear);
   clear.fill(0);
   const epk = await crypto.subtle.exportKey("raw", eph.publicKey);

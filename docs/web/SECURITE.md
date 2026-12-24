@@ -1,15 +1,20 @@
 # Blagnion (site web) — sécurité
 
 ## Chemin du mot de passe
-1. Navigateur : `{identifiant, mot de passe, horodatage, nonce}` chiffré par ECDH P-256 (clé éphémère) → HKDF-SHA256 → AES-256-GCM,
+1. Navigateur : `{identifiant, mot de passe, horodatage, nonce, remplissage}` chiffré par ECDH P-256 (clé éphémère) → HKDF-SHA256 → AES-256-GCM,
    avec la clé publique du Worker auth. AAD = version | kid | action | id public de session. Puis HTTPS.
-2. Worker web : vérifie session (cookie `__Host-sid`), Origin, Sec-Fetch-Site, X-CSRF, et relaie l'enveloppe telle quelle (il ne peut pas la lire).
+   Le remplissage donne la même taille à toutes les enveloppes : elle ne dit rien de la longueur du mot de passe.
+2. Worker web : vérifie session (cookie `__Host-sid`), Origin, Sec-Fetch-Site, X-CSRF, et relaie l'enveloppe telle quelle (il n'a pas la clé qui l'ouvre).
 3. Worker auth (aucune adresse publique, joignable seulement par service binding) : déchiffre, refuse si horodatage hors ±2 min
    ou nonce déjà vu, se connecte au CAS (`authc.univ-toulouse.fr`) puis lit ScoDoc (`scodocetudiant.iut-blagnac.fr`) — liste blanche
    stricte, HTTPS, chaque redirection revérifiée, mot de passe posté seulement si page ET formulaire sont sur le CAS ; une redirection 307/308
    qui renverrait le formulaire vers un autre hôte est refusée, et un cookie n'est jamais partagé au-delà de l'hôte ou de son domaine (pas de `Domain=fr`).
 4. Le mot de passe n'est écrit nulle part côté serveur. Si « Rester connecté » : le navigateur reçoit un blob scellé
    (AES-256-GCM, clé connue du seul Worker auth, lié à la session, expire en 30 j), re-chiffré localement par une clé non exportable (IndexedDB).
+   Le dernier relevé et l'historique des nouveautés suivent la même case : sans « Rester connecté », rien de tout ça n'est écrit sur l'appareil,
+   et un autre identifiant qui se connecte repart de zéro.
+5. `GET /api/session` ne répond qu'aux pages du site (en-tête `X-SP`, ou `Sec-Fetch-Site: same-origin`) : un lien ou une image d'un autre site
+   ne peut ni remplacer la session, ni en créer à la chaîne.
 
 ## Ce qui est stocké côté serveur
 - `web_sessions` : empreinte SHA-256 du cookie, id public, jeton CSRF. Aucune donnée de la fac. Purgées par le cron après 30 jours sans visite
@@ -28,8 +33,10 @@
 - Vérification par le cron (toutes les 5 min) seulement quand l'intervalle choisi est écoulé, et jamais pendant les heures calmes :
   une note tombée la nuit est annoncée à la première vérification après la fin des heures calmes.
 - Effacement : bouton « Effacer mes identifiants du serveur », « Couper » les notifications, déconnexion,
-  mot de passe changé (détecté au prochain essai), 14 jours sans vérification réussie, ou 30 jours sans ouvrir le site
-  (session expirée : une dernière notification prévient que l'option est coupée).
+  abonnement mort (icône supprimée, autorisation retirée), mot de passe changé (détecté au prochain essai),
+  14 jours sans vérification réussie, ou 30 jours sans ouvrir le site (une dernière notification prévient que l'option est coupée).
+  Déconnexion sans réseau : l'appareil est vidé tout de suite, le site dit que le serveur n'a pas été prévenu et termine à la prochaine ouverture.
+  Cloudflare garde quelques jours de retour en arrière sur D1 : une ligne effacée y reste, toujours chiffrée, récupérable par le propriétaire du compte.
 - Trois appareils au plus par compte : en activer un quatrième efface le plus ancien.
 - Rotation de la clé maîtresse : poser `AUTH_MASTER_KEY_V2` puis `AUTH_MASTER_KEY_VERSION=2` (secrets du Worker auth) ; le cron horaire
   rechiffre les DEK ; quand `SELECT COUNT(*) FROM notify WHERE kv = 1` vaut 0, supprimer `AUTH_MASTER_KEY_V1`.
@@ -37,11 +44,12 @@
 ## Emploi du temps et menu du Crous (relais public)
 - Le navigateur ne peut pas lire flopEDT ni la page du Crous (autre origine, pas de CORS) : le Worker web les relaie
   (`GET /api/edt/…`, `GET /api/crous`), seulement pour une session ouverte (sinon 401).
-- Limites : 600 requêtes par heure et par session, 2 000 par réseau (IP, ou /64 en IPv6).
+- Limites : 600 requêtes par heure et par session, 2 000 par réseau (IP, ou /56 en IPv6).
 - Liste blanche stricte (`web/src/upstream.js`) : les seuls chemins de flopEDT utilisés par l'appli, les seuls paramètres
   `dept`, `week`, `year`, `work_copy` (lettres, chiffres, `-`, `_`) ; tout le reste (admin, `..`, autre hôte) : 404.
-  Hôtes fixes (`flopedt.iut-blagnac.fr`, `www.crous-toulouse.fr`), redirection suivie seulement sur le même hôte.
-- Aucune donnée personnelle : pas de cookie ni d'identifiant envoyés, réponses publiques gardées 10 min (EDT) / 1 h (menu) dans le cache Cloudflare.
+  Hôtes fixes (`flopedt.iut-blagnac.fr`, `www.crous-toulouse.fr`), réponse jetée si une redirection mène ailleurs.
+- Aucune donnée personnelle : pas de cookie ni d'identifiant envoyés, réponses publiques gardées 10 min (EDT) / 1 h (menu) dans le cache Cloudflare
+  (peut-être sans effet sur une adresse `workers.dev`).
 - Côté site : affichage 100 % `textContent` (test : un nom de module piégé reste du texte). Le groupe choisi, les réglages et
   une copie hors ligne des dernières semaines sont dans le coffre chiffré de l'appareil (IndexedDB), effacés par « Tout effacer ».
   Le mail des profs renvoyé par flopEDT n'est jamais gardé.
@@ -51,14 +59,20 @@
   le déverrouillage exige le bit « personne vérifiée » de la réponse. Seul l'identifiant de la clé est gardé (coffre local) ; rien ne part au serveur.
 - C'est un écran de confidentialité local (quelqu'un qui prend le téléphone déverrouillé ne voit pas tes notes), pas une
   protection contre quelqu'un qui contrôle déjà le navigateur. Redemandé après 0, 1 ou 5 min en arrière-plan, et à chaque réouverture.
+- Verrou activé : l'écran est masqué dès que l'appli passe en arrière-plan. « Tout effacer et se reconnecter » vide l'écran avant toute chose,
+  et l'appli ne démarre pas si le module du verrou n'a pas pu se charger.
 
 ## Limites de tentatives
-- Les adresses IPv6 sont regroupées par /64 (une box = un seul compteur), sinon une seule connexion donnerait des milliards d'adresses.
-- Par IP : 30 essais / 10 min, bloquée après 5 échecs / 10 min. Par session : 30 / h.
+- Les adresses IPv6 sont regroupées par /56 (le bloc qu'une box reçoit en général), sinon une seule connexion donnerait des milliards d'adresses.
+- Chaque essai de connexion est compté comme un échec avant de parler au CAS, puis décompté s'il réussit : lancer des centaines d'essais
+  au même instant ne passe pas entre les compteurs.
+- Par réseau : 300 connexions et 30 échecs / 10 min (un amphi entier peut sortir par une seule adresse). Par session : 30 / h.
+  300 nouvelles sessions par heure et par réseau.
 - Par identifiant : 10 essais et 5 échecs / 10 min depuis une même IP, 30 essais et 15 échecs / 10 min toutes IP confondues.
-  Quelqu'un qui tape 5 faux mots de passe sur ton identifiant ne te bloque donc pas depuis ton propre réseau.
-- Disjoncteur : à partir de 50 échecs (tous comptes) dans la tranche de 10 min, les nouvelles connexions sont refusées jusqu'à la tranche suivante
-  (les rafraîchissements avec un blob scellé continuent). Le site ne peut donc pas servir à essayer des mots de passe en masse sur le CAS.
+  Quelqu'un qui tape 5 faux mots de passe sur ton identifiant ne te bloque donc pas depuis ton propre réseau, et les actualisations
+  d'un étudiant déjà connecté ont leurs propres compteurs : personne ne peut les couper en se trompant exprès.
+- Disjoncteur : à partir de 100 échecs (tous comptes) dans la tranche de 10 min, les nouvelles connexions sont refusées jusqu'à la tranche suivante
+  (les rafraîchissements avec un blob scellé continuent). Le site ne laisse donc jamais passer plus de 100 mauvais mots de passe par tranche.
 - Plus de 20 échecs (tous comptes) en 10 min : notification « ⚠️ Alerte sécurité » (une par tranche de 10 min) aux appareils listés
   dans le secret `ADMIN_PUBS` du Worker web (ids d'appareil séparés par des virgules, visibles dans Réglages → Avancé).
   Tant que `ADMIN_PUBS` n'est pas posé, le compteur existe mais personne n'est prévenu.
@@ -74,7 +88,9 @@ Tableau de bord Cloudflare → Mon profil → Jetons d'API → Créer un jeton p
 - Compte → **Workers Scripts : Modifier**
 - Compte → **D1 : Modifier**
 - Ressources du compte : seulement ton compte. Rien d'autre (pas de zone, pas de DNS).
-Puis GitHub → Settings → Secrets → Actions → remplacer `CLOUDFLARE_API_TOKEN`. Révoquer l'ancien jeton.
+Puis GitHub → Settings → Environments → **site** → Environment secrets → `CLOUDFLARE_API_TOKEN` (et rien au niveau du dépôt :
+un secret du dépôt est lisible depuis n'importe quelle branche). Dans ce même environnement, cocher « Required reviewers » et limiter
+le déploiement à `main`. Révoquer l'ancien jeton.
 
 ## Tests (`cd web && npm test`)
 Faux CAS + faux ScoDoc locaux, mot de passe canari : absent de toutes les réponses, de tous les logs, de tous les fichiers D1 (SQLite + WAL),
@@ -98,5 +114,5 @@ verrou Face ID (authentificateur WebAuthn virtuel : activation, réouverture, é
 - `.github/workflows/build.yml` : actions tierces figées par SHA de commit. Les tests (qui installent Playwright hors lockfile) tournent dans un job
   sans aucun secret ; le déploiement Cloudflare et la release GitHub sont des jobs à part, lancés seulement depuis la branche par défaut,
   avec `npm ci` sur le lockfile et `contents: write` réservé au job de release.
-- Disjoncteur : quelqu'un qui provoque 50 échecs en 10 min (avec beaucoup de réseaux différents) bloque les nouvelles connexions
+- Disjoncteur : quelqu'un qui provoque 100 échecs en 10 min (il lui faut au moins quatre réseaux) bloque les nouvelles connexions
   de tout le monde jusqu'à la tranche suivante. C'est voulu : mieux vaut 10 min sans connexion qu'un relais d'attaque contre le CAS.

@@ -859,3 +859,5 @@ button.edt-title { cursor: pointer; }
 .lock-delay .field-label { margin: 0; }
 .lock-delay .seg { align-self: flex-start; }
 .lock-toggle .row-main { display: flex; flex-direction: column; }
+
+html.masque body > * { visibility: hidden; }

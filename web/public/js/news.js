@@ -13,7 +13,7 @@ let loaded = Promise.all([vault.loadPref("news"), vault.loadPref("news-sem")])
     lastSem = typeof sem === "string" ? sem : null;
   })
   .catch(() => {});
-const save = () => vault.savePref("news", events).catch(() => {});
+const save = () => (state.keep ? vault.savePref("news", events).catch(() => {}) : Promise.resolve());
 
 export const unread = () => events.filter((e) => !e.read).length;
 
@@ -22,7 +22,7 @@ async function record(releve) {
   const sem = (releve.semestre && releve.semestre.id) || "";
   if (sem !== lastSem) {
     lastSem = sem;
-    await vault.savePref("news-sem", sem).catch(() => {});
+    if (state.keep) await vault.savePref("news-sem", sem).catch(() => {});
     return;
   }
   if (!state.fresh.size) return;
@@ -140,6 +140,15 @@ const prevReleve = actions.onReleve;
 actions.onReleve = (r) => {
   if (prevReleve) prevReleve(r);
   record(r);
+};
+
+const empty = () => {
+  events = [];
+  lastSem = null;
+};
+actions.onForget = () => {
+  empty();
+  loaded = loaded.then(empty);
 };
 
 const prevWipe = actions.beforeWipe;

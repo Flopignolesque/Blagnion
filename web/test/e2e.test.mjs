@@ -334,6 +334,96 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     });
     ok(!cachedApi, "aucune réponse /api dans le cache du service worker");
     await ctx2.close();
+
+    section("Navigateur : déconnexion et appareil partagé");
+    fake.state.xss = false;
+    const ctx3 = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR", serviceWorkers: "block" });
+    let p3;
+    const open = async () => {
+      p3 = await ctx3.newPage();
+      p3.on("dialog", (d) => d.accept());
+      p3.on("pageerror", (e) => pageErrors.push(String(e)));
+      await p3.goto(BASE + "/");
+    };
+    const signIn = async (user, remember = true) => {
+      fake.state.user = user;
+      await p3.waitForSelector("#user");
+      await p3.fill("#user", user);
+      await p3.fill("#pass", CANARY);
+      if (!remember) await p3.uncheck("#remember");
+      await p3.click("button[type=submit]");
+      await p3.waitForSelector(".hero", { timeout: 20000 });
+    };
+    const settled = () => p3.waitForFunction(() => /À jour/.test(document.querySelector(".status")?.textContent || ""), null, { timeout: 20000 });
+    const wipe = async () => {
+      await p3.click("[data-tab=plus]");
+      await p3.click(".plus-entry[data-k=settings]");
+      await p3.click("text=Se déconnecter et tout effacer");
+      await p3.waitForSelector("#user");
+    };
+    const kept = () =>
+      p3.evaluate(
+        () =>
+          new Promise((res) => {
+            const r = indexedDB.open("scodocprime", 1);
+            r.onupgradeneeded = () => r.result.createObjectStore("kv");
+            r.onsuccess = () => {
+              const q = r.result.transaction("kv").objectStore("kv").getAllKeys();
+              q.onsuccess = () => {
+                r.result.close();
+                res(q.result);
+              };
+            };
+          }),
+      );
+    const sid3 = async () => (await ctx3.cookies()).find((c) => c.name === "__Host-sid")?.value;
+
+    await open();
+    fake.state.delayMs = 900;
+    await signIn("prete.test");
+    await wipe();
+    await p3.waitForTimeout(6000);
+    fake.state.delayMs = 0;
+    const left = (await kept()).filter((k) => ["releve", "seen", "dist", "sealed"].includes(k));
+    ok(left.length === 0 && (await p3.locator("#user").count()) === 1 && (await p3.locator(".hero").count()) === 0, "déconnexion pendant une actualisation : les notes ne reviennent pas" + (left.length ? " (reste : " + left.join(", ") + ")" : ""));
+
+    await signIn("poste.partage", false);
+    await settled().catch(() => {});
+    await p3.close();
+    await open();
+    await p3.waitForSelector("#user", { timeout: 20000 }).catch(() => {});
+    ok((await p3.locator("#user").count()) === 1 && !/Camille Test/.test(await p3.textContent("body")), "« Rester connecté » décoché : plus aucune note à la réouverture");
+    ok(!(await kept()).some((k) => ["releve", "seen", "dist", "sealed", "pref:who", "pref:news"].includes(k)), "« Rester connecté » décoché : aucune note enregistrée sur l'appareil");
+
+    await signIn("premier.test");
+    await settled();
+    fake.state.extraNote = true;
+    await p3.click(".status .btn");
+    await p3.waitForTimeout(300);
+    await settled();
+    await p3.click("[data-tab=plus]");
+    ok((await p3.locator(".plus-entry[data-k=news] .badge").count()) === 1, "premier étudiant : une nouveauté");
+    fake.state.user = "second.test";
+    await p3.click("[data-tab=accueil]");
+    await p3.click(".status .btn");
+    await signIn("second.test");
+    await settled();
+    await p3.click("[data-tab=plus]");
+    await p3.click(".plus-entry[data-k=news]");
+    ok((await p3.locator(".news-row").count()) === 0, "second étudiant sur le même appareil : ne voit pas les nouveautés du premier");
+    fake.state.extraNote = false;
+    await p3.goBack();
+
+    const before3 = await sid3();
+    await ctx3.setOffline(true);
+    await wipe();
+    ok(/n'a pas pu être prévenu/.test(await p3.textContent(".form-error")), "déconnexion sans réseau : le site le dit");
+    await ctx3.setOffline(false);
+    await p3.reload();
+    await p3.waitForSelector("#user");
+    ok((await sid3()) !== before3 && !(await kept()).includes("pref:logout-pending"), "de retour en ligne : la déconnexion est terminée sur le serveur");
+    await ctx3.close();
+    ok(pageErrors.length === 0, "appareil partagé : aucune erreur JavaScript" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
   } catch (e) {
     ok(false, "parcours navigateur : " + e.message);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "erreur.png") }).catch(() => {});

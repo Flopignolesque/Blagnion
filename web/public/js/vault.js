@@ -92,6 +92,12 @@ export const loadPref = (k) => getSecret("pref:" + k);
 export const saveSeen = (map) => putSecret("seen", map);
 export const loadSeen = () => getSecret("seen");
 
+export const mayShowNotes = async () => !!((await rawGet("pref:who")) || (await rawGet("sealed")));
+
+export async function forgetNotes() {
+  for (const k of ["releve", "seen", "dist", "pref:news", "pref:news-sem", "pref:who"]) await rawDel(k);
+}
+
 export async function wipe() {
   keyPromise = null;
   await new Promise((resolve) => {

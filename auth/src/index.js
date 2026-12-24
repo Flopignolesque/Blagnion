@@ -1,7 +1,7 @@
 import { AuthError, CasSession, getData } from "./cas.js";
 import { CryptoError, hmacHex, openEnvelope, publicKey, seal, unseal } from "./crypto.js";
 import { current, releve, semestres } from "./releve.js";
-import { NotifyError, noteHashes, rewrap, unwrapCreds, wrapCreds } from "./notify.js";
+import { NotifyError, masterKeyVersion, noteHashes, rewrap, unwrapCreds, wrapCreds } from "./notify.js";
 import { ipBucket } from "../../web/src/ip.js";
 
 const MIN = 60 * 1000;
@@ -9,16 +9,16 @@ const SEAL_TTL = 30 * 24 * 60 * MIN;
 const MAX_BODY = 16 * 1024;
 
 const LIMITS = {
-  ipTry: { max: 30, win: 10 * MIN },
+  ipTry: { max: 300, win: 10 * MIN },
   userTry: { max: 10, win: 10 * MIN },
   userTryAll: { max: 30, win: 10 * MIN },
   sessTry: { max: 30, win: 60 * MIN },
-  ipFail: { max: 5, win: 10 * MIN },
+  ipFail: { max: 30, win: 10 * MIN },
   userFail: { max: 5, win: 10 * MIN },
   userFailAll: { max: 15, win: 10 * MIN },
 };
 const ALERT_FAILS = 20;
-const BLOCK_FAILS = 50;
+const BLOCK_FAILS = 100;
 const NOTIFY_PER_ACCOUNT = 3;
 
 class HttpError extends Error {
@@ -82,13 +82,45 @@ async function globalFails(env, now) {
 }
 
 async function recordFailure(env, keys, now) {
-  await bump(env, keys.ipFail, LIMITS.ipFail, now);
-  if (keys.userFail) await bump(env, keys.userFail, LIMITS.userFail, now);
-  if (keys.userFailAll) await bump(env, keys.userFailAll, LIMITS.userFailAll, now);
-  const b = Math.floor(now / (10 * MIN));
+  await bump(env, keys.userFail, LIMITS.userFail, now);
+  await bump(env, keys.userFailAll, LIMITS.userFailAll, now);
   await env.AUTH_DB.prepare(
     "INSERT INTO alerts(bucket, fails) VALUES(?, 1) ON CONFLICT(bucket) DO UPDATE SET fails = fails + 1",
-  ).bind(b).run();
+  ).bind(Math.floor(now / (10 * MIN))).run();
+}
+
+async function unbump(env, key, lim, now) {
+  await env.AUTH_DB.prepare("UPDATE rl SET c = c - 1 WHERE k = ? AND c > 0").bind(`${key}@${Math.floor(now / lim.win)}`).run();
+}
+
+async function reserveFailure(env, keys, now) {
+  const taken = [];
+  const b = Math.floor(now / (10 * MIN));
+  const undo = async () => {
+    for (const [k, lim] of taken) await unbump(env, k, lim, now);
+  };
+  for (const [k, lim] of keys) {
+    taken.push([k, lim]);
+    if ((await bump(env, k, lim, now)) > lim.max) {
+      await undo();
+      throw new HttpError(429, MSG.rate);
+    }
+  }
+  const g = await env.AUTH_DB.prepare(
+    "INSERT INTO alerts(bucket, fails) VALUES(?, 1) ON CONFLICT(bucket) DO UPDATE SET fails = fails + 1 RETURNING fails",
+  ).bind(b).first();
+  const release = async () => {
+    try {
+      await undo();
+      await env.AUTH_DB.prepare("UPDATE alerts SET fails = fails - 1 WHERE bucket = ? AND fails > 0").bind(b).run();
+    } catch {
+    }
+  };
+  if (g.fails > BLOCK_FAILS) {
+    await release();
+    throw new HttpError(429, MSG.busy);
+  }
+  return release;
 }
 
 const MAX_DIST = 30;
@@ -153,12 +185,15 @@ function sessionInfo(req) {
 async function loginOrRefresh(req, env, now, purpose) {
   const { pub, ip } = sessionInfo(req);
   const envelope = await readEnvelope(req);
-  const ipKey = "ip:" + (await hmacHex(env, "ip", ip));
+  const isLogin = purpose === "login";
+  const ipKey = (isLogin ? "ip:" : "ipr:") + (await hmacHex(env, "ip", ip));
 
-  if ((await peek(env, ipKey + ":f", LIMITS.ipFail, now)) >= LIMITS.ipFail.max) throw new HttpError(429, MSG.rate);
-  if ((await bump(env, ipKey, LIMITS.ipTry, now)) > LIMITS.ipTry.max) throw new HttpError(429, MSG.rate);
+  if (isLogin) {
+    if ((await peek(env, ipKey + ":f", LIMITS.ipFail, now)) >= LIMITS.ipFail.max) throw new HttpError(429, MSG.rate);
+    if ((await bump(env, ipKey, LIMITS.ipTry, now)) > LIMITS.ipTry.max) throw new HttpError(429, MSG.rate);
+  }
   if ((await bump(env, "s:" + pub, LIMITS.sessTry, now)) > LIMITS.sessTry.max) throw new HttpError(429, MSG.rate);
-  if (purpose === "login" && (await globalFails(env, now)) >= BLOCK_FAILS) throw new HttpError(429, MSG.busy);
+  if (isLogin && (await globalFails(env, now)) >= BLOCK_FAILS) throw new HttpError(429, MSG.busy);
 
   let payload;
   try {
@@ -185,7 +220,7 @@ async function loginOrRefresh(req, env, now, purpose) {
     payload.pass = null;
     payload.sealed = null;
 
-    const userKey = "u:" + (await hmacHex(env, "user", creds.user.toLowerCase()));
+    const userKey = (isLogin ? "u:" : "ur:") + (await hmacHex(env, "user", creds.user.toLowerCase()));
     const userIpFail = userKey + ":f:" + ipKey;
     if ((await peek(env, userIpFail, LIMITS.userFail, now)) >= LIMITS.userFail.max) throw new HttpError(429, MSG.rate);
     if ((await peek(env, userKey + ":fa", LIMITS.userFailAll, now)) >= LIMITS.userFailAll.max) throw new HttpError(429, MSG.rate);
@@ -199,16 +234,21 @@ async function loginOrRefresh(req, env, now, purpose) {
       ? [...new Set(payload.dist.filter((x) => typeof x === "string" && /^\d{1,12}$/.test(x)))].slice(0, MAX_DIST)
       : null;
 
+    const release = isLogin
+      ? await reserveFailure(env, [[ipKey + ":f", LIMITS.ipFail], [userIpFail, LIMITS.userFail], [userKey + ":fa", LIMITS.userFailAll]], now)
+      : null;
     let data;
     try {
       data = await fetchReleve(env, creds, semId, distIds);
     } catch (e) {
       if (e instanceof AuthError && e.code === "badcreds") {
-        await recordFailure(env, { ipFail: ipKey + ":f", userFail: userIpFail, userFailAll: userKey + ":fa" }, now);
-        throw new HttpError(401, MSG.badcreds, { relogin: purpose === "refresh" });
+        if (!isLogin) await recordFailure(env, { userFail: userIpFail, userFailAll: userKey + ":fa" }, now);
+        throw new HttpError(401, MSG.badcreds, { relogin: !isLogin });
       }
+      if (release) await release();
       throw new HttpError(502, MSG.upstream);
     }
+    if (release) await release();
     return { releve: data, sealed: purpose === "login" ? sealed : undefined };
   } finally {
     if (creds) {
@@ -321,7 +361,7 @@ async function notifyStatus(req, env) {
 
 async function notifyMaintenance(env, now) {
   await env.AUTH_DB.prepare("DELETE FROM notify WHERE last_ok < ?").bind(now - NOTIFY_STALE).run();
-  const rows = (await env.AUTH_DB.prepare("SELECT pub, kv, wdek FROM notify LIMIT 200").all()).results;
+  const rows = (await env.AUTH_DB.prepare("SELECT pub, kv, wdek FROM notify WHERE kv <> ? LIMIT 200").bind(masterKeyVersion(env)).all()).results;
   for (const row of rows) {
     try {
       const w = await rewrap(env, row);

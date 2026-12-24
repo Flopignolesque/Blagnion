@@ -11,6 +11,7 @@ export const state = {
   offline: false,
   netDown: false,
   hasSealed: false,
+  keep: false,
   simNotes: {},
 };
 

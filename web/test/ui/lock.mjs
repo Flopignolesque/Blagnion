@@ -67,8 +67,9 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.click(".plus-entry[data-k=settings]");
     await page.click(".lock-delay .seg-btn[data-k='300']");
     await visibility("hidden");
+    ok(await page.evaluate(() => getComputedStyle(document.getElementById("app")).visibility === "hidden"), "en arrière-plan : notes masquées dans l'aperçu");
     await visibility("visible");
-    ok(!(await locked()), "délai 5 min : pas reverrouillé après un court passage en arrière-plan");
+    ok(!(await locked()) && (await page.evaluate(() => getComputedStyle(document.getElementById("app")).visibility === "visible")), "délai 5 min : pas reverrouillé après un court passage en arrière-plan");
     await page.click(".lock-delay .seg-btn[data-k='0']");
     await visibility("hidden");
     await visibility("visible");
@@ -81,6 +82,24 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
     await page.reload();
     await page.waitForSelector(".tabs", { timeout: 20000 });
     ok(!(await locked()), "désactivé : plus de verrou à la réouverture");
+
+    await page.click("[data-tab=plus]");
+    await page.click(".plus-entry[data-k=settings]");
+    await page.locator(".lock-toggle input").check();
+    await page.waitForSelector(".lock-delay");
+    await page.reload();
+    await page.waitForSelector("#lock", { timeout: 20000 });
+    await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: false });
+    await page.click("#lock .btn");
+    await page.waitForSelector("#lock .lock-reset", { timeout: 10000 });
+    await page.route("**/api/session/logout", async (route) => {
+      await new Promise((r) => setTimeout(r, 3000));
+      await route.continue();
+    });
+    await page.click("#lock .lock-reset");
+    await page.waitForSelector("#lock", { state: "detached", timeout: 10000 }).catch(() => null);
+    ok((await page.locator(".hero, .tabs, .avg-n").count()) === 0 && !/Camille/.test(await page.textContent("body")), "« Tout effacer » depuis le verrou : aucune note visible en attendant le serveur");
+    await page.waitForSelector("#user", { timeout: 20000 });
     ok(errors.length === 0, "verrou : aucune erreur JavaScript" + (errors.length ? " — " + errors[0] : ""));
     await context.close();
   } finally {

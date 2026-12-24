@@ -1,11 +1,11 @@
 import { sealForServer } from "../public/js/envelope.js";
-import { decrypt, fakeDevice, verifyVapid } from "./fake-push.mjs";
+import { createFakePush, decrypt, fakeDevice, verifyVapid } from "./fake-push.mjs";
 
 let ipSeq = 100;
 const freshIp = () => `198.51.100.${ipSeq++}`;
 
 export default async function (ctx) {
-  const { Client, ok, section, BASE, fake, push, CANARY } = ctx;
+  const { Client, ok, section, BASE, fake, push, sql, CANARY } = ctx;
   const newClient = async () => {
     const c = new Client();
     c.ip = freshIp();
@@ -128,4 +128,34 @@ export default async function (ctx) {
   ok((await W(n, "/api/session/logout", {})).status === 200, "déconnexion");
   const n2 = await newClient();
   ok((await W(n2, "/api/push/notes/disable", {})).json.erased === false, "nouvelle session : rien à effacer");
+
+  const stored = (c) => sql("scodocprime-auth", `SELECT COUNT(*) AS n FROM notify WHERE pub = '${c.pub}'`)[0].n;
+  const armed = async (name) => {
+    const c = await newClient();
+    const k = (await G(c, "/api/notes/pubkey")).json;
+    const blob = (await W(c, "/api/notes/login", await sealForServer(k, "login", c.pub, { user: userN, pass: CANARY, remember: true }))).json.sealed;
+    await W(c, "/api/push/subscribe", (await fakeDevice(name + uniq)).sub);
+    return { c, enable: async () => W(c, "/api/push/notes/enable", await sealForServer(k, "notify", c.pub, { sealed: blob })) };
+  };
+  const gone = await armed("dev-parti-");
+  await gone.enable();
+  await cron();
+  await new Promise((res) => setTimeout(res, 1500));
+  ok(stored(gone.c) === 1, "option activée : identifiants chiffrés présents");
+  createFakePush.gone = "dev-parti-";
+  fake.state.extraNote = true;
+  await cron();
+  await new Promise((res) => setTimeout(res, 2500));
+  fake.state.extraNote = false;
+  createFakePush.gone = null;
+  ok(stored(gone.c) === 0, "icône supprimée du téléphone (abonnement mort) : identifiants effacés du serveur");
+
+  const race = await armed("dev-course-");
+  fake.state.delayMs = 800;
+  const enabling = race.enable();
+  await new Promise((res) => setTimeout(res, 400));
+  await W(race.c, "/api/session/logout", {});
+  await enabling;
+  fake.state.delayMs = 0;
+  ok(stored(race.c) === 0, "déconnexion pendant l'activation : rien ne reste sur le serveur");
 }

@@ -101,6 +101,7 @@ async function unlock() {
 
 document.addEventListener("visibilitychange", () => {
   if (!lk.cred) return;
+  document.documentElement.classList.toggle("masque", document.visibilityState === "hidden");
   if (document.visibilityState === "hidden") lk.hiddenAt = Date.now();
   else if (lk.hiddenAt != null && !lk.locked && Date.now() - lk.hiddenAt >= lk.delay * 1000) showLock();
   if (document.visibilityState === "visible") lk.hiddenAt = null;

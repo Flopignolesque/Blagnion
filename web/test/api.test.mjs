@@ -30,6 +30,12 @@ export default async function (ctx) {
   ok(c.csrf && c.csrf.length >= 43 && !s.text.includes(c.cookies.get("__Host-sid")), "jeton CSRF renvoyé, le cookie de session jamais dans le corps");
   const s2 = await c.req("GET", "/api/session");
   ok(s2.json.csrf === c.csrf && s2.headers.getSetCookie().length === 0, "même session au rechargement");
+  const plain = async (headers) => {
+    const r = await fetch(BASE + "/api/session", { headers: { "cf-connecting-ip": c.ip, ...headers } });
+    return r.status + ":" + r.headers.getSetCookie().length;
+  };
+  ok((await plain({})) === "403:0" && (await plain({ "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" })) === "403:0", "lien ou image d'un autre site vers /api/session : refusé, cookie intact");
+  ok((await plain({ "sec-fetch-site": "same-origin", "sec-fetch-mode": "cors" })) === "200:1", "page restée ouverte avec l'ancien script : toujours servie");
 
   for (const p of ["/", "/api/session", "/js/app.js", "/nimporte-quoi"]) {
     const r = await c.req("GET", p);
@@ -193,7 +199,7 @@ export default async function (ctx) {
     r = await login(x, { user: "limite.test", pass: CANARY });
     ok(r.status === 429, "15 échecs sur un identifiant, toutes IP confondues : bloqué partout");
     const v6 = "2001:db8:42:7::";
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 30; i++) {
       const y = await newClient();
       y.ip = v6 + i.toString(16);
       await login(y, { user: "v6.test" + i, pass: "faux" });
@@ -201,10 +207,58 @@ export default async function (ctx) {
     x = await newClient();
     x.ip = v6 + "beef";
     r = await login(x, { user: "v6.autre", pass: CANARY });
-    ok(r.status === 429, "IPv6 : 5 échecs depuis des adresses du même /64 bloquent tout le /64");
+    ok(r.status === 429, "IPv6 : 30 échecs depuis des adresses du même /64 bloquent tout le /56");
     useUser("autre.compte");
     x = await newClient();
     r = await login(x, { user: "autre.compte", pass: CANARY });
     ok(r.status === 200, "autre compte depuis une autre IP : non affecté");
+
+    useUser("campus.test");
+    const campus = freshIp();
+    const owner = await newClient();
+    owner.ip = campus;
+    const kept = (await login(owner, { user: "campus.test", pass: CANARY, remember: true })).json.sealed;
+    for (let i = 0; i < 12; i++) {
+      const y = await newClient();
+      y.ip = campus;
+      await login(y, { user: "autre" + i + ".campus", pass: "faux" });
+    }
+    x = await newClient();
+    x.ip = campus;
+    r = await login(x, { user: "campus.test", pass: CANARY });
+    ok(r.status === 200, "réseau partagé : 12 fautes de frappe d'autres étudiants ne bloquent personne");
+    for (let k = 0; k < 3; k++) {
+      const other = freshIp();
+      for (let i = 0; i < 5; i++) {
+        const y = await newClient();
+        y.ip = other;
+        await login(y, { user: "campus.test", pass: "faux" + k + i });
+      }
+    }
+    r = await owner.write("/api/notes/refresh", await env(owner, "refresh", { sealed: kept }), as(owner));
+    ok(r.status === 200, "étudiant déjà connecté : 15 faux mots de passe sur son identifiant ne coupent pas ses actualisations");
+    const visits = [];
+    for (let i = 0; i < 40; i++) {
+      const y = new Client();
+      y.ip = campus;
+      visits.push((await y.session()).status);
+    }
+    ok(visits.every((x) => x === 200), "40 premières visites depuis le même réseau : toutes servies");
+
+    section("Essais simultanés");
+    const crowd = [];
+    for (let i = 0; i < 160; i++) {
+      const y = new Client();
+      y.ip = `2001:db8:${(0x1000 + (i % 16)).toString(16)}::${i + 1}`;
+      crowd.push(y);
+    }
+    await Promise.all(crowd.map((y) => y.session()));
+    const sealedTries = await Promise.all(crowd.map((y, i) => env(y, "login", { user: "rafale" + i, pass: "faux" })));
+    fake.state.casDelayMs = 1500;
+    const posts = () => fake.state.log.filter((l) => l.host === "cas" && l.method === "POST" && l.body.includes("username=rafale")).length;
+    const codes = (await Promise.all(crowd.map((y, i) => y.write("/api/notes/login", sealedTries[i], as(y))))).map((x) => x.status);
+    fake.state.casDelayMs = 0;
+    ok(posts() > 0 && posts() <= 100, `160 essais lancés d'un coup : ${posts()} seulement arrivent au CAS`);
+    ok(codes.every((x) => x === 401 || x === 429), "essais simultanés : refusés proprement");
   };
 }
