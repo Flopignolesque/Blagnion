@@ -1,10 +1,5 @@
 package fr.scodocprime.app.edt
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import org.json.JSONException
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -14,6 +9,14 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONException
 
 class FlopError(val kind: Kind, val status: Int? = null) : Exception("flopEDT ${kind.name.lowercase()} error${status?.let { " ($it)" } ?: ""}") {
     enum class Kind { Network, Http, Parse }
@@ -98,7 +101,7 @@ class FlopClient(
             val others = offlineDir.listFiles().orEmpty().filter { it.isFile && it != target }.sortedBy { savedAt(it) }
             others.take(maxOf(0, others.size - MAX_STORED + 1)).forEach { it.delete() }
             val tmp = File(offlineDir, target.name + ".tmp")
-            tmp.writeText("${clock()}\n$body")
+            tmp.writeText("${clock()}\n${if (TUTORS in path) tutorsToKeep(body) else body}")
             if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
         }
     }
@@ -179,13 +182,23 @@ class FlopClient(
     suspend fun modules(dept: String): List<ModuleInfo> =
         cached("/$FLOP_LANG/edt/${URLEncoder.encode(dept, "UTF-8")}/fetch_all_modules_with_desc") { parseModules(it) }
 
-    suspend fun rooms(dept: String): List<String> = cached(api("rooms/all/", "dept" to dept)) { parseRooms(it) }
+    suspend fun rooms(dept: String): Rooms = cached(api("rooms/all/", "dept" to dept)) { parseRooms(it) }
+
+    suspend fun roomsSharing(id: String, depts: List<String>): Set<String> = coroutineScope {
+        depts.map { d -> async { try { roomsSharing(id, rooms(d).groups) } catch (e: FlopError) { setOf(id) } } }.awaitAll().flatten().toSet()
+    }
 
     suspend fun departments(): List<Department> = try {
         cached("/") { parseDepartments(it) }.ifEmpty { FALLBACK_DEPARTMENTS }
     } catch (e: FlopError) {
         FALLBACK_DEPARTMENTS
     }
+
+    suspend fun departmentsOf(t: Target, dept: String): List<String> = departmentsForTarget(
+        t, dept,
+        tutors = if (t is Target.Tutor) try { tutors(dept) } catch (e: FlopError) { emptyList() } else emptyList(),
+        all = if (t is Target.Room) departments() else emptyList(),
+    )
 
     suspend fun icsLinks(dept: String): IcsLinks = cached("/$FLOP_LANG/ics/${URLEncoder.encode(dept, "UTF-8")}/") { parseIcsLinks(it) }
 
@@ -198,14 +211,16 @@ class FlopClient(
 
     companion object {
         const val CACHE_TTL_MS = 5 * 60_000L
-        const val MAX_STORED = 40
+        const val MAX_STORED = 60
         private const val MENU_PATH = "crous:menu"
+        private const val TUTORS = "/api/user/tutor/"
         private val PERSISTED = listOf(
             "/api/fetch/scheduledcourses/",
             "/api/fetch/constraints/",
             "/api/groups/structural/tree/",
             "/api/groups/transversal/",
-            "/api/user/tutor/",
+            TUTORS,
+            "/api/rooms/all/",
             MENU_PATH,
         )
     }

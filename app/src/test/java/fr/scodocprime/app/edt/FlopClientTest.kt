@@ -28,6 +28,7 @@ class FlopClientTest {
                 "transversal" in url -> fixture("transversal-RT.json")
                 "rooms/all" in url -> fixture("rooms-RT.json")
                 "crous" in url -> fixture("crous-blagnac.html")
+                "user/tutor" in url -> """[{"username":"AB","first_name":"Ada","last_name":"Bel","email":"ada@exemple.fr","departments":[{"id":1,"abbrev":"RT"}]}]"""
                 else -> throw FlopError(FlopError.Kind.Http, 404)
             }
         }
@@ -37,6 +38,13 @@ class FlopClientTest {
     private val dir: File = Files.createTempDirectory("flop").toFile()
     private val fake = FakeFetcher()
     private val client = FlopClient(fake, dir) { now }
+
+    @Test
+    fun theirMailsAreNeverKept() = runTest {
+        val tutors = client.tutors("RT")
+        assertEquals(tutors, client.storedTutors("RT"))
+        assertTrue(dir.walk().filter { it.isFile }.none { '@' in it.readText() })
+    }
 
     @Test
     fun secondCallWithinTtlUsesMemory() = runTest {
@@ -121,20 +129,14 @@ class FlopClientTest {
     }
 
     @Test
-    fun keepsAtMost40Copies() = runTest {
+    fun keepsAtMost60Copies() = runTest {
         var w = IsoWeek(2025, 40)
-        repeat(45) {
+        repeat(65) {
             now += 1000
             client.courses("RT", w)
             w = addWeeks(w, 1)
         }
-        assertEquals(40, dir.listFiles()!!.size)
-    }
-
-    @Test
-    fun otherEndpointsAreNotPersisted() = runTest {
-        client.rooms("RT")
-        assertTrue(dir.listFiles()!!.isEmpty())
+        assertEquals(60, dir.listFiles()!!.size)
     }
 
     @Test

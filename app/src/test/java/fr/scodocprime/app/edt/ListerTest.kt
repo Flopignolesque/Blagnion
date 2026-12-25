@@ -22,8 +22,13 @@ class ListerTest {
     @Test
     fun aTutorIsListedAcrossAllTheirDepartments() {
         val tutors = listOf(Tutor("X", "", "", listOf("RT", "GIM")))
-        assertEquals(listOf("RT", "GIM"), departmentsForTarget(Target.Tutor("X"), "RT", tutors))
-        assertEquals(listOf("RT"), departmentsForTarget(Target.Tutor("Y"), "RT", tutors))
-        assertEquals(listOf("RT"), departmentsForTarget(Target.Module("R101"), "RT", tutors))
+        assertEquals(listOf("RT", "GIM"), departmentsForTarget(Target.Tutor("X"), "RT", tutors, emptyList()))
+        assertEquals(listOf("RT"), departmentsForTarget(Target.Tutor("Y"), "RT", tutors, emptyList()))
+        assertEquals(listOf("RT"), departmentsForTarget(Target.Module("R101"), "RT", tutors, FALLBACK_DEPARTMENTS))
+    }
+
+    @Test
+    fun aRoomIsSharedByEveryDepartment() {
+        assertEquals(listOf("RT", "INFO", "CS", "GIM", "LPMA"), departmentsForTarget(Target.Room("A011"), "RT", emptyList(), FALLBACK_DEPARTMENTS))
     }
 }

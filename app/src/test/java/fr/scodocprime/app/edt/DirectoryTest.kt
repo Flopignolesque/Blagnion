@@ -52,9 +52,18 @@ class DirectoryTest {
     fun modulesAndRooms() {
         val mods = parseModules(fixture("modules-RT.json"))
         assertEquals(ModuleInfo("ACCBUT1", "Accueil BUT1", "BUT1"), mods.first())
-        val rooms = parseRooms(fixture("rooms-RT.json"))
+        val rooms = parseRooms(fixture("rooms-RT.json")).names
         assertEquals(rooms.distinct(), rooms)
         assertTrue("Amphi1" in rooms && "E104" in rooms)
+    }
+
+    @Test
+    fun aRoomSharesItsTimetableWithTheRoomsItIsPartOf() {
+        val groups = parseRooms(fixture("rooms-RT.json")).groups
+        assertEquals(setOf("E104", "E1045"), roomsSharing("E104", groups))
+        assertEquals(setOf("E1045", "E104", "E105", "E1056"), roomsSharing("E1045", groups))
+        assertEquals(setOf("E211"), roomsSharing("E211", groups))
+        assertEquals(setOf("inconnue"), roomsSharing("inconnue", groups))
     }
 
     @Test

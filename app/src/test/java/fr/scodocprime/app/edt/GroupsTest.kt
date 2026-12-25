@@ -45,6 +45,12 @@ class GroupsTest {
     }
 
     @Test
+    fun aParentGroupShowsTheCoursesOfItsSubGroups() {
+        assertEquals(setOf("BUT1|1G3", "BUT1|BUT1", "BUT1|1E", "BUT1|1F"), relevantGroupKeys(rt, "BUT1|1G3"))
+        assertTrue(leavesOf(rt, "BUT1").all { it in relevantGroupKeys(rt, "BUT1|BUT1") })
+    }
+
+    @Test
     fun leavesOfPromo() {
         assertEquals(listOf("BUT1|1A", "BUT1|1B", "BUT1|1C", "BUT1|1D", "BUT1|1E", "BUT1|1F"), leavesOf(rt, "BUT1"))
     }

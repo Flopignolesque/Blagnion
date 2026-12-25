@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,11 +62,10 @@ import fr.scodocprime.app.edt.menuRows
 import fr.scodocprime.app.edt.menuWeekDays
 import fr.scodocprime.app.edt.nextMenuDay
 import fr.scodocprime.app.edt.stepMenuDay
-import fr.scodocprime.app.ui.MainViewModel
 import java.time.LocalDate
 
 @Composable
-fun MenuScreen(vm: MainViewModel, start: LocalDate) {
+fun MenuScreen(start: LocalDate) {
     val ctx = LocalContext.current
     val client = remember { EdtViewModel.sharedClient(ctx) }
     var menu by remember { mutableStateOf<List<DayMenu>?>(null) }
@@ -74,18 +74,22 @@ fun MenuScreen(vm: MainViewModel, start: LocalDate) {
         menu = null
         menu = client.crousMenu()
     }
-    EdtScaffold(vm, "Menu") { MenuPage(menu, start, rememberNow().toLocalDate()) { attempt++ } }
+    EdtScaffold("Resto U'") { MenuPage(menu, start, rememberNow().toLocalDate()) { attempt++ } }
 }
 
 @Composable
 fun MenuPage(menu: List<DayMenu>?, start: LocalDate, today: LocalDate, onRetry: () -> Unit) {
-    var date by remember { mutableStateOf(start) }
+    var date by rememberSaveable { mutableStateOf(start) }
     var dir by remember { mutableIntStateOf(0) }
+    var moved by rememberSaveable { mutableStateOf(false) }
     val known = menu ?: emptyList()
-    val dark = LocalEdtDark.current
     fun go(d: LocalDate) {
         dir = d.compareTo(date).coerceIn(-1, 1)
         date = d
+        moved = true
+    }
+    LaunchedEffect(menu) {
+        if (!moved && date.dayOfWeek.value > 5 && menu != null && menuFor(menu, date) == null) nextMenuDay(menu, date)?.let { date = it }
     }
     val step = { n: Int -> go(stepMenuDay(known, date, n)) }
     val week = isoWeekOf(date)
@@ -101,7 +105,7 @@ fun MenuPage(menu: List<DayMenu>?, start: LocalDate, today: LocalDate, onRetry: 
             IconButton(onClick = { step(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Jour suivant") }
         }
         DayStrip(
-            week, days, dayRefOf(date), days.filter { menuFor(known, dateOf(week, it)) != null }.toSet(), today,
+            week, days, dayRefOf(date), if (menu == null) null else days.filter { menuFor(known, dateOf(week, it)) != null }.toSet(), today,
             short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < SHORT_SCREEN_DP,
             onSelect = { go(dateOf(week, it)) },
             onSwipeWeek = { n ->
@@ -124,7 +128,7 @@ fun MenuPage(menu: List<DayMenu>?, start: LocalDate, today: LocalDate, onRetry: 
                     menu == null -> Skeletons()
                     menu.isEmpty() -> StateBox {
                         Text("Menu indisponible", fontWeight = FontWeight.Bold)
-                        Text("Le site du Crous ne répond pas ou n'a rien publié.", color = EdtPalette.muted(dark), textAlign = TextAlign.Center)
+                        Text("Le site du Crous ne répond pas ou n'a rien publié.", color = edtMuted(), textAlign = TextAlign.Center)
                         Button(onClick = onRetry) { Text("Réessayer") }
                     }
                     day == null -> StateBox {
@@ -147,10 +151,9 @@ fun MenuPage(menu: List<DayMenu>?, start: LocalDate, today: LocalDate, onRetry: 
 
 @Composable
 private fun MealView(meal: Meal) {
-    val dark = LocalEdtDark.current
     MealTitle(CROUS_RESTAURANT, meal.title)
     for ((course, sections) in menuRows(meal)) CourseRow(course, sections)
-    if (meal.subjectToChange) Text("Sous réserve de changement.", color = EdtPalette.muted(dark), fontSize = 13.sp)
+    if (meal.subjectToChange) Text("Sous réserve de changement.", color = edtMuted(), fontSize = 13.sp)
 }
 
 @Composable

@@ -64,9 +64,9 @@ class CoursesTest {
     @Test
     fun roomFilterMatchesCombinedRooms() {
         val c = rt[0].copy(room = "B112+B113")
-        assertEquals(1, filterCourses(listOf(c), Filter.Room("B113")).size)
-        assertEquals(1, filterCourses(listOf(c), Filter.Room("B112+B113")).size)
-        assertEquals(0, filterCourses(listOf(c), Filter.Room("B11")).size)
+        assertEquals(1, filterCourses(listOf(c), Filter.Room(setOf("B113"))).size)
+        assertEquals(1, filterCourses(listOf(c), Filter.Room(setOf("B112+B113"))).size)
+        assertEquals(0, filterCourses(listOf(c), Filter.Room(setOf("B11"))).size)
     }
 
     @Test
@@ -93,7 +93,8 @@ class CoursesTest {
         assertEquals("Examen", courseTypeLabel("Examen"))
         assertEquals("Examen", courseTypeLabel("Exam45"))
         assertEquals("Examen", courseTypeLabel("ExamTP240"))
-        assertEquals("X90", courseTypeLabel("X90"))
+        assertEquals("Contrôle", courseTypeLabel("CTRL90"))
+        assertEquals("", courseTypeLabel("X90"))
     }
 
     @Test

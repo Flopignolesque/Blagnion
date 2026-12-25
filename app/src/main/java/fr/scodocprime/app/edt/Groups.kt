@@ -102,9 +102,6 @@ fun leavesOf(index: GroupIndex, promo: String): List<GroupKey> {
 }
 
 fun relevantGroupKeys(index: GroupIndex, key: GroupKey): Set<GroupKey> {
-    val ancestors = ancestorsOf(index, key)
-    val out = LinkedHashSet(ancestors.ifEmpty { listOf(key) })
-    val overlap = out + descendantsOf(index, key)
-    for (t in index.transversal) if (t.conflicts.any { it in overlap }) out += t.key
-    return out
+    val family = (ancestorsOf(index, key).ifEmpty { listOf(key) } + descendantsOf(index, key)).toSet()
+    return family + index.transversal.filter { t -> t.conflicts.any { it in family } }.map { it.key }
 }

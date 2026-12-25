@@ -47,7 +47,7 @@ import java.util.Locale
 
 private enum class Kind(val label: String, val placeholder: String) {
     Tutor("Profs", "Nom ou initiales du prof"),
-    Module("Modules", "Code ou nom du module"),
+    Module("Matières", "Code ou nom de la matière"),
     Room("Salles", "Nom de la salle"),
 }
 
@@ -57,10 +57,10 @@ private suspend fun loadItems(client: FlopClient, dept: String, kind: Kind): Lis
     val fr = Collator.getInstance(Locale.FRENCH)
     return when (kind) {
         Kind.Tutor -> client.tutors(dept).map { t ->
-            val name = "${t.firstName} ${t.lastName}".trim()
+            val name = "${t.lastName} ${t.firstName}".trim()
             Item(Target.Tutor(t.username), name.ifEmpty { t.username }, t.username, foldSearch("$name ${t.username}"))
         }.sortedWith { a, b -> fr.compare(a.title, b.title) }
-        Kind.Room -> client.rooms(dept).map { Item(Target.Room(it), it, "", foldSearch(it)) }
+        Kind.Room -> client.rooms(dept).names.map { Item(Target.Room(it), it, "", foldSearch(it)) }
         Kind.Module -> client.modules(dept).distinctBy { it.abbrev }.map { m ->
             Item(Target.Module(m.abbrev), "${m.abbrev} · ${m.name}", m.promo, foldSearch("${m.abbrev} ${m.name}"))
         }.sortedWith { a, b -> naturalOrder.compare(a.title, b.title) }
@@ -77,7 +77,7 @@ fun EdtSearch(client: FlopClient, initialDept: String?, onPick: (String, Target)
     var attempt by remember { mutableIntStateOf(0) }
     var items by remember { mutableStateOf<List<Item>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    val muted = EdtPalette.muted(LocalEdtDark.current)
+    val muted = edtMuted()
 
     LaunchedEffect(Unit) { depts = client.departments() }
     LaunchedEffect(dept, kind, attempt) {
@@ -85,13 +85,15 @@ fun EdtSearch(client: FlopClient, initialDept: String?, onPick: (String, Target)
         failed = false
         try { items = loadItems(client, dept, kind) } catch (e: FlopError) { failed = true }
     }
-    val words = foldSearch(q).split(Regex("\\s+")).filter { it.isNotEmpty() }
-    val results = items?.filter { i -> words.all { it in i.haystack } }?.take(60) ?: emptyList()
+    val results = remember(items, q) {
+        val words = foldSearch(q).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        items?.filter { i -> words.all { it in i.haystack } } ?: emptyList()
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Un prof, un module ou une salle : vois sa semaine ou ses prochains cours.", color = muted)
+                Text("Un prof, une matière ou une salle\u00A0: vois sa semaine ou ses prochains cours.", color = muted)
                 if (depts.size > 1) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (d in depts) FilterChip(selected = d.code == dept, onClick = { dept = d.code }, label = { Text(d.code) })
@@ -107,11 +109,11 @@ fun EdtSearch(client: FlopClient, initialDept: String?, onPick: (String, Target)
                     trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Default.Clear, "Effacer") } },
                 )
                 if (failed) {
-                    Text("Impossible de charger la liste depuis flopEDT.")
+                    Text("Impossible de charger la liste. Vérifie ta connexion, puis réessaie.")
                     Button(onClick = { attempt++ }) { Text("Réessayer") }
                 }
                 if (items == null && !failed) Skeletons()
-                if (items != null && results.isEmpty()) Text(if (q.isBlank()) "Rien à afficher pour ce département." else "Aucun résultat pour « $q ».")
+                if (items != null && results.isEmpty()) Text(if (q.isBlank()) "Rien à afficher pour ce département." else "Aucun résultat pour «\u00A0$q\u00A0».")
             }
         }
         items(results, key = { it.target.toString() }) { r ->

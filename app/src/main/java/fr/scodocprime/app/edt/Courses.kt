@@ -76,19 +76,18 @@ fun normalizeCourses(json: String, dept: String, week: IsoWeek, durations: Map<S
 sealed interface Filter {
     data class Group(val key: GroupKey, val index: GroupIndex) : Filter
     data class Tutor(val username: String) : Filter
-    data class Room(val name: String) : Filter
+    data class Room(val names: Set<String>) : Filter
     data class Module(val abbrev: String) : Filter
 }
 
-fun roomMatches(courseRoom: String?, name: String): Boolean {
-    if (courseRoom == null) return false
-    return courseRoom == name || name in courseRoom.split('+')
-}
+private val ROOM_SEPARATOR = Regex("""\s*\+\s*|-(?=\p{L}\d)""")
+
+fun roomParts(room: String?): List<String> = room?.split(ROOM_SEPARATOR)?.filter { it.isNotBlank() } ?: emptyList()
 
 fun filterCourses(courses: List<Course>, f: Filter): List<Course> = when (f) {
     is Filter.Group -> relevantGroupKeys(f.index, f.key).let { keys -> courses.filter { c -> c.groups.any { it.key in keys } } }
     is Filter.Tutor -> courses.filter { f.username in it.tutors }
-    is Filter.Room -> courses.filter { roomMatches(it.room, f.name) }
+    is Filter.Room -> courses.filter { c -> c.room in f.names || roomParts(c.room).any { it in f.names } }
     is Filter.Module -> courses.filter { it.moduleAbbrev == f.abbrev }
 }
 
@@ -117,11 +116,15 @@ fun layoutDay(courses: List<Course>): List<Placed> {
 }
 
 private val EXAM = Regex("^exam", RegexOption.IGNORE_CASE)
-private val CM_TD_TP = Regex("""^(CM|TD|TP)\d*$""", RegexOption.IGNORE_CASE)
 
 fun courseTypeLabel(type: String): String {
     if (EXAM.containsMatchIn(type)) return "Examen"
-    return CM_TD_TP.matchEntire(type)?.groupValues?.get(1)?.uppercase() ?: type
+    val name = type.trimEnd { it.isDigit() }.trim()
+    return when (name.uppercase()) {
+        "CM", "TD", "TP" -> name.uppercase()
+        "CTRL" -> "Contrôle"
+        else -> if (name.length < 2) "" else name
+    }
 }
 
 fun isExam(c: Course): Boolean = c.graded || EXAM.containsMatchIn(c.type)

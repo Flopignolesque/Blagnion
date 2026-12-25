@@ -2,7 +2,6 @@ package fr.scodocprime.app.edt
 
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -65,12 +64,6 @@ class EdtLogicTest {
         assertEquals(CourseState.Past, courseState(c, LocalDateTime.of(2026, 11, 24, 9, 30)))
         assertNull(courseState(c, LocalDateTime.of(2026, 11, 24, 7, 59)))
         assertNull(courseState(c, LocalDateTime.of(2026, 11, 23, 12, 0)))
-    }
-
-    @Test
-    fun stampFormatting() {
-        val ms = LocalDateTime.of(2026, 12, 5, 14, 3).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        assertEquals("05/12 à 14h03", formatStamp(ms))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package fr.scodocprime.app.ui.edt
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -24,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,15 +40,15 @@ import fr.scodocprime.app.edt.GroupKey
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GroupPicker(client: FlopClient, initialDept: String?, onPick: (String, GroupKey) -> Unit, onCancel: (() -> Unit)?) {
+fun GroupPicker(client: FlopClient, initialDept: String?, gone: Boolean = false, onPick: (String, GroupKey) -> Unit, onCancel: (() -> Unit)?) {
     var depts by remember { mutableStateOf<List<Department>?>(null) }
-    var dept by remember { mutableStateOf(initialDept) }
+    var dept by rememberSaveable { mutableStateOf(initialDept) }
     var index by remember { mutableStateOf<GroupIndex?>(null) }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    var promo by remember { mutableStateOf<String?>(null) }
-    var path by remember { mutableStateOf(listOf<GroupKey>()) }
-    val muted = EdtPalette.muted(LocalEdtDark.current)
+    var promo by rememberSaveable { mutableStateOf<String?>(null) }
+    var path by rememberSaveable { mutableStateOf(listOf<GroupKey>()) }
+    val muted = edtMuted()
 
     LaunchedEffect(Unit) { depts = client.departments() }
     LaunchedEffect(dept, attempt) {
@@ -65,9 +67,11 @@ fun GroupPicker(client: FlopClient, initialDept: String?, onPick: (String, Group
         }
     }
 
+    BackHandler(enabled = dept != null) { back() }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Ton emploi du temps", fontWeight = FontWeight.Bold, fontSize = 22.sp)
-        Text("Choisis ton groupe une fois, il est retenu pour la prochaine visite.", color = muted)
+        Text(if (gone) "Ton groupe n'existe plus dans l'emploi du temps. Choisis le nouveau." else "Choisis ton groupe une seule fois, l'appli s'en souvient.", color = muted)
 
         @Composable
         fun level(t: String) = Text(t, color = muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
@@ -140,9 +144,9 @@ fun GroupPicker(client: FlopClient, initialDept: String?, onPick: (String, Group
         }
         val selected = path.lastOrNull()?.let { idx.nodes[it] }
         if (selected != null) {
-            Button(onClick = { onPick(d, selected.key) }) { Text("Tout le groupe ${selected.name}") }
+            OutlinedButton(onClick = { onPick(d, selected.key) }) { Text("Tout le groupe ${selected.name}") }
         } else {
-            Button(onClick = { onPick(d, root.root) }) { Text("Toute la promo ${root.label}") }
+            OutlinedButton(onClick = { onPick(d, root.root) }) { Text("Toute la promo ${root.label}") }
         }
     }
 }

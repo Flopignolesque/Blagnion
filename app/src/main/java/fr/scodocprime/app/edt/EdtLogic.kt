@@ -1,9 +1,7 @@
 package fr.scodocprime.app.edt
 
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
 
 const val NO_ROOM = "Salle non précisée"
 
@@ -59,12 +57,6 @@ fun courseState(c: Course, now: LocalDateTime): CourseState? {
         m >= c.start -> CourseState.Now
         else -> null
     }
-}
-
-fun formatStamp(epochMs: Long): String {
-    val d = LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMs), ZoneId.systemDefault())
-    fun p(n: Int) = n.toString().padStart(2, '0')
-    return "${p(d.dayOfMonth)}/${p(d.monthValue)} à ${d.hour}h${p(d.minute)}"
 }
 
 fun sortDay(courses: List<Course>): List<Course> = courses.sortedWith(compareBy<Course> { it.start }.thenBy { it.end })

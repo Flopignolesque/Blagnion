@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,17 +30,16 @@ private val MAIN = Regex("traditionnel|plat", RegexOption.IGNORE_CASE)
 
 @Composable
 fun MenuCard(day: DayMenu, restaurant: String = CROUS_RESTAURANT, onMore: () -> Unit) {
+    val bg = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f).compositeOver(MaterialTheme.colorScheme.background)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-            .padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         for (meal in day.meals) {
             val main = meal.sections.filter { MAIN.containsMatchIn(it.title) }
             val all = main.isEmpty()
             val shown = if (all) meal.sections else main
-            MealTitle(restaurant, meal.title)
+            MealTitle(restaurant, meal.title, bg)
             for (s in shown) {
                 if (all) Text(s.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
                 for (i in s.items) Text("• $i", fontSize = 14.sp)
@@ -49,8 +50,8 @@ fun MenuCard(day: DayMenu, restaurant: String = CROUS_RESTAURANT, onMore: () -> 
 }
 
 @Composable
-internal fun MealTitle(restaurant: String, meal: String) {
-    val muted = EdtPalette.muted(LocalEdtDark.current)
+internal fun MealTitle(restaurant: String, meal: String, on: Color = MaterialTheme.colorScheme.background) {
+    val muted = edtMuted(on)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(CutleryIcon, null, Modifier.size(18.dp), tint = muted)
         Text(restaurant, fontWeight = FontWeight.Bold)

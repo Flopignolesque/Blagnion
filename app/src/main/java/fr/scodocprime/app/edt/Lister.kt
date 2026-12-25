@@ -14,8 +14,11 @@ private fun endOf(c: Course): LocalDateTime = c.date.atStartOfDay().plusMinutes(
 fun upcoming(courses: List<Course>, now: LocalDateTime): List<Course> =
     courses.filter { endOf(it) > now }.sortedWith(courseOrder)
 
-fun departmentsForTarget(t: Target, dept: String, tutors: List<Tutor>): List<String> {
-    if (t !is Target.Tutor) return listOf(dept)
-    val list = tutors.firstOrNull { it.username == t.id }?.departments ?: emptyList()
-    return if (list.isEmpty()) listOf(dept) else listOf(dept) + list.filter { it != dept }
+fun departmentsForTarget(t: Target, dept: String, tutors: List<Tutor>, all: List<Department>): List<String> {
+    val others = when (t) {
+        is Target.Tutor -> tutors.firstOrNull { it.username == t.id }?.departments ?: emptyList()
+        is Target.Room -> all.map { it.code }
+        is Target.Group, is Target.Module -> emptyList()
+    }
+    return (listOf(dept) + others).distinct()
 }

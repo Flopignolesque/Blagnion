@@ -5,13 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,19 +23,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import fr.scodocprime.app.edt.DayRef
 import fr.scodocprime.app.edt.IsoWeek
 import fr.scodocprime.app.edt.Target
 import fr.scodocprime.app.edt.savedGroupOrNull
+import fr.scodocprime.app.ui.CapFont
+import fr.scodocprime.app.ui.Fresh
 import fr.scodocprime.app.ui.Freshness
 import fr.scodocprime.app.ui.MainViewModel
 import fr.scodocprime.app.ui.Route
+import fr.scodocprime.app.ui.Tab
 import fr.scodocprime.app.ui.ThemedRefreshIndicator
 
 @Composable
 fun EdtTab(vm: MainViewModel) {
     val evm: EdtViewModel = viewModel(key = "edt-own")
     val prefs = evm.prefs
-    var picking by remember { mutableStateOf(prefs.edtDept == null || prefs.edtGroup == null) }
+    var picking by rememberSaveable { mutableStateOf(prefs.edtDept == null || prefs.edtGroup == null) }
+    var gone by rememberSaveable { mutableStateOf(false) }
     val hasSaved = prefs.edtDept != null && prefs.edtGroup != null
 
     LaunchedEffect(picking) {
@@ -52,14 +56,14 @@ fun EdtTab(vm: MainViewModel) {
     val index = evm.meta.index
     LaunchedEffect(index) {
         val t = evm.target
-        if (index != null && t is Target.Group && t.key == prefs.edtGroup && savedGroupOrNull(index, t.key) == null) picking = true
+        if (index != null && t is Target.Group && t.key == prefs.edtGroup && savedGroupOrNull(index, t.key) == null) {
+            gone = true
+            picking = true
+        }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { evm.refreshOnResume() }
-    DisposableEffect(Unit) { onDispose { evm.refreshFailed = false; vm.edtRefreshFailed = false; vm.edtUpdatedAt = null } }
-    LaunchedEffect(evm.refreshFailed, evm.data.updatedAt) {
-        vm.edtRefreshFailed = evm.refreshFailed
-        vm.edtUpdatedAt = evm.data.updatedAt
-    }
+    val fresh = Fresh(evm.data.updatedAt, evm.refreshFailed, evm.busy).takeUnless { picking }
+    LaunchedEffect(fresh) { if (fresh == null) vm.edtFresh.remove(Tab.Edt) else vm.edtFresh[Tab.Edt] = fresh }
     val tick = vm.edtRefreshTick
     val firstTick = remember { tick }
     LaunchedEffect(tick) { if (tick != firstTick) evm.refresh() }
@@ -70,15 +74,16 @@ fun EdtTab(vm: MainViewModel) {
             GroupPicker(
                 client = evm.client,
                 initialDept = prefs.edtDept,
-                onPick = { d, k -> evm.openGroup(d, k); picking = false },
+                gone = gone,
+                onPick = { d, k -> evm.openGroup(d, k); gone = false; picking = false },
                 onCancel = if (hasSaved) ({ picking = false }) else null,
             )
         } else {
             TimetableView(
                 evm,
                 onChangeTarget = { picking = true },
-                onOpenTimetable = { t, w -> evm.dept?.let { vm.open(Route.EdtTimetable(it, t, w)) } },
-                onOpenLister = { t -> evm.dept?.let { vm.open(Route.EdtLister(it, t)) } },
+                onOpenTimetable = { d, t, c -> vm.open(Route.EdtTimetable(d, t, c.week, c.day)) },
+                onOpenLister = { d, t -> vm.open(Route.EdtLister(d, t)) },
                 onSearch = { vm.open(Route.EdtSearch) },
                 onMenu = { vm.open(Route.Menu(it)) },
             )
@@ -88,21 +93,20 @@ fun EdtTab(vm: MainViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: IsoWeek?) {
-    val evm: EdtViewModel = viewModel(key = "edt-$dept-$target-${week?.year}-${week?.week}")
+fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: IsoWeek?, day: DayRef?) {
+    val evm: EdtViewModel = viewModel(key = "edt-$dept-$target-${week?.year}-${week?.week}-$day")
     var opened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(dept, target) {
-        evm.bind(dept, target, week, fresh = !opened)
+        evm.bind(dept, target, week, day, fresh = !opened)
         opened = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { evm.refreshOnResume() }
-    DisposableEffect(Unit) { onDispose { evm.refreshFailed = false } }
-    EdtScaffold(vm, "Emploi du temps", failed = evm.refreshFailed, updatedAt = evm.data.updatedAt) {
+    EdtScaffold("Emploi du temps", Fresh(evm.data.updatedAt, evm.refreshFailed, evm.busy)) {
         TimetableView(
             evm,
             onChangeTarget = null,
-            onOpenTimetable = { t, w -> vm.open(Route.EdtTimetable(dept, t, w)) },
-            onOpenLister = { t -> vm.open(Route.EdtLister(dept, t)) },
+            onOpenTimetable = { d, t, c -> vm.open(Route.EdtTimetable(d, t, c.week, c.day)) },
+            onOpenLister = { d, t -> vm.openOrBack(Route.EdtLister(d, t)) { it == Route.EdtLister(d, t) } },
             onSearch = { vm.open(Route.EdtSearch) },
             onMenu = { vm.open(Route.Menu(it)) },
         )
@@ -113,13 +117,13 @@ fun EdtTimetableScreen(vm: MainViewModel, dept: String, target: Target, week: Is
 fun EdtListerScreen(vm: MainViewModel, dept: String, target: Target) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val client = remember { EdtViewModel.sharedClient(ctx) }
-    EdtScaffold(vm, "Prochains cours") {
+    EdtScaffold("Prochains cours") {
         EdtLister(
             client, dept, target,
             own = vm.prefs.edtGroup?.takeIf { target is Target.Module && vm.prefs.edtDept == dept },
-            onWeek = { vm.open(Route.EdtTimetable(dept, target, null)) },
-            onTimetable = { t, w -> vm.open(Route.EdtTimetable(dept, t, w)) },
-            onLister = { t -> vm.open(Route.EdtLister(dept, t)) },
+            onWeek = { vm.openOrBack(Route.EdtTimetable(dept, target, null)) { it is Route.EdtTimetable && it.dept == dept && it.target == target } },
+            onTimetable = { d, t, c -> vm.open(Route.EdtTimetable(d, t, c.week, c.day)) },
+            onLister = { d, t -> vm.open(Route.EdtLister(d, t)) },
         )
     }
 }
@@ -129,21 +133,23 @@ fun EdtSearchScreen(vm: MainViewModel) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val client = remember { EdtViewModel.sharedClient(ctx) }
     val prefs = remember { fr.scodocprime.app.data.Prefs(ctx) }
-    EdtScaffold(vm, "Chercher") {
+    EdtScaffold("Chercher") {
         EdtSearch(client, prefs.edtDept) { d, t -> vm.open(Route.EdtTimetable(d, t, null)) }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EdtScaffold(vm: MainViewModel, title: String, failed: Boolean = false, updatedAt: Long? = null, content: @Composable () -> Unit) {
+fun EdtScaffold(title: String, fresh: Fresh = Fresh(), content: @Composable () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Freshness(updatedAt, failed)
+                    CapFont {
+                        Column {
+                            Text(title, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Freshness(fresh.at, fresh.failed, fresh.busy)
+                        }
                     }
                 },
             )

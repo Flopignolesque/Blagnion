@@ -1,10 +1,11 @@
 package fr.scodocprime.app.edt
 
 import org.json.JSONArray
+import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ColorsTest {
@@ -25,8 +26,12 @@ class ColorsTest {
     }
 
     @Test
-    fun differentModulesGetDifferentHues() {
-        assertNotEquals(moduleColor("R101", false).bg, moduleColor("R102", false).bg)
+    fun modulesOfASemesterAreEasyToTellApart() {
+        val hues = (101..115).map { moduleHue("R$it") }
+        for (i in hues.indices) for (j in 0 until i) {
+            val gap = abs(hues[i] - hues[j])
+            assertTrue(min(gap, 360 - gap) >= 20, "R${101 + j} et R${101 + i}")
+        }
     }
 
     @Test
@@ -37,15 +42,16 @@ class ColorsTest {
             val c = moduleColor(m, dark)
             assertEquals(if (dark) 0xFFE4E8EEL else 0xFF1C2430L, c.fg)
             assertTrue(contrast(c.fg, c.bg) >= 4.5)
+            assertTrue(contrast(c.accent, c.bg) >= 4.5, m)
             assertEquals(0xFFL, c.bg ushr 24)
         }
     }
 
     @Test
-    fun matchesBetterFlopHex() {
-        assertEquals(ModuleColors(0xFFE5ECF5L, 0xFF1C2430L, 0xFF3F6AA6L), moduleColor("R101", false))
-        assertEquals(ModuleColors(0xFF2A3441L, 0xFFE4E8EEL, 0xFF7E9FCEL), moduleColor("R101", true))
-        assertEquals(ModuleColors(0xFFF5EFE5L, 0xFF1C2430L, 0xFFA67F3FL), moduleColor("SAÉ1.02", false))
-        assertEquals(ModuleColors(0xFF412A2BL, 0xFFE4E8EEL, 0xFFCE7E80L), moduleColor("", true))
+    fun sameColorsAsTheWebsite() {
+        assertEquals(ModuleColors(0xFFE5F0F5L, 0xFF1C2430L, 0xFF377190L), moduleColor("R101", false))
+        assertEquals(ModuleColors(0xFF2A3941L, 0xFFE4E8EEL, 0xFF7EB2CEL), moduleColor("R101", true))
+        assertEquals(ModuleColors(0xFFE5F5EAL, 0xFF1C2430L, 0xFF2E7A45L), moduleColor("SAÉ1.02", false))
+        assertEquals(ModuleColors(0xFF41412AL, 0xFFE4E8EEL, 0xFFCDCE7EL), moduleColor("", true))
     }
 }

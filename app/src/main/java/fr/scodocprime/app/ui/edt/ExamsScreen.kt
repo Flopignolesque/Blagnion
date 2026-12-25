@@ -23,7 +23,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,15 +63,16 @@ import fr.scodocprime.app.edt.modulesWithCoef
 import fr.scodocprime.app.edt.targetTitle
 import fr.scodocprime.app.edt.tutorName
 import fr.scodocprime.app.edt.upcomingExams
+import fr.scodocprime.app.ui.Fresh
 import fr.scodocprime.app.ui.MainViewModel
 import fr.scodocprime.app.ui.Route
 import fr.scodocprime.app.ui.Tab
 import fr.scodocprime.app.ui.fmt
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 const val EXAM_WEEKS = 6
 
@@ -84,7 +84,6 @@ fun ExamsTab(vm: MainViewModel) {
     val key = vm.prefs.edtGroup
     val now = rememberNow()
     var weeks by rememberSaveable { mutableIntStateOf(EXAM_WEEKS) }
-    val loaded = remember { mutableStateMapOf<Int, List<Course>>() }
     var index by remember { mutableStateOf<GroupIndex?>(null) }
     var tutors by remember { mutableStateOf<Map<String, Tutor>>(emptyMap()) }
     var busy by remember { mutableStateOf(true) }
@@ -93,11 +92,12 @@ fun ExamsTab(vm: MainViewModel) {
     var picking by remember { mutableStateOf<Course?>(null) }
     val releves by produceState(emptyList<Releve>(), vm.releve) { value = vm.allReleves() }
     val start = isoWeekOf(now.toLocalDate())
+    val loaded = remember(start) { mutableStateMapOf<Int, List<Course>>() }
 
-    DisposableEffect(Unit) { onDispose { vm.edtRefreshFailed = false; vm.edtUpdatedAt = null } }
     LaunchedEffect(weeks, vm.edtRefreshTick, start) {
         if (dept == null || key == null) return@LaunchedEffect
         busy = true
+        vm.edtFresh[Tab.Exams] = (vm.edtFresh[Tab.Exams] ?: Fresh()).copy(busy = true)
         if (index == null) index = client.storedGroupIndex(dept)
         for (i in 0 until weeks) if (i !in loaded) client.storedCourses(dept, addWeeks(start, i))?.let { loaded[i] = it.value }
         var failed = false
@@ -114,8 +114,7 @@ fun ExamsTab(vm: MainViewModel) {
                 }
             }.forEach { if (it.await()) failed = true }
         }
-        vm.edtRefreshFailed = failed
-        vm.edtUpdatedAt = withContext(Dispatchers.IO) { client.fetchedAt(dept, start) }
+        vm.edtFresh[Tab.Exams] = Fresh(withContext(Dispatchers.IO) { client.fetchedAt(dept, start) }, failed)
         busy = false
         pulled = false
     }
@@ -124,7 +123,7 @@ fun ExamsTab(vm: MainViewModel) {
         if (dept == null || key == null) {
             StateBox {
                 Text("Choisis d'abord ton groupe", fontWeight = FontWeight.Bold)
-                Text("Les examens affichés sont ceux du groupe réglé dans l'emploi du temps.", textAlign = TextAlign.Center, color = EdtPalette.muted(LocalEdtDark.current))
+                Text("Les examens affichés sont ceux du groupe réglé dans l'emploi du temps.", textAlign = TextAlign.Center, color = edtMuted())
                 Button(onClick = { vm.tab = Tab.Edt }) { Text("Ouvrir l'emploi du temps") }
             }
             return@EdtSurface
@@ -136,6 +135,7 @@ fun ExamsTab(vm: MainViewModel) {
                 exams, targetTitle(Target.Group(key), idx, tutors, emptyList()), weeks, busy, now.toLocalDate(), tutors,
                 missing = idx == null || (0 until weeks).any { it !in loaded },
                 hasReleve = releves.isNotEmpty(),
+                showGroups = idx?.nodes?.get(key)?.children?.isNotEmpty() == true,
                 onRetry = { vm.refreshEdt() },
                 coefs = { examCoefs(it.moduleAbbrev, it.moduleName, releves, vm.examLinks["$dept|${it.moduleAbbrev}"]) },
                 onPick = { picking = it },
@@ -144,7 +144,7 @@ fun ExamsTab(vm: MainViewModel) {
         }
         picking?.let { c ->
             ModulePicker(
-                c.moduleName.ifEmpty { c.moduleAbbrev }, releves.firstOrNull()?.let { modulesWithCoef(it) } ?: emptyList(),
+                c.moduleName.ifEmpty { c.moduleAbbrev }, releves.flatMap { modulesWithCoef(it) }.distinctBy { it.code },
                 current = vm.examLinks["$dept|${c.moduleAbbrev}"],
                 onPick = { vm.linkExam("$dept|${c.moduleAbbrev}", it); picking = null }, onClose = { picking = null },
             )
@@ -152,7 +152,7 @@ fun ExamsTab(vm: MainViewModel) {
         open?.let { c ->
             CourseSheet(
                 course = c, tutors = tutors, onClose = { open = null },
-                onTimetable = { t -> open = null; vm.open(Route.EdtTimetable(dept, t, c.week)) },
+                onTimetable = { t -> open = null; vm.open(Route.EdtTimetable(dept, t, c.week, c.day)) },
                 onLister = { t -> open = null; vm.open(Route.EdtLister(dept, t)) },
             )
         }
@@ -163,9 +163,9 @@ fun ExamsTab(vm: MainViewModel) {
 fun ExamList(
     exams: List<Course>, group: String, weeks: Int, busy: Boolean, today: LocalDate, tutors: Map<String, Tutor>,
     missing: Boolean, hasReleve: Boolean, onRetry: () -> Unit,
-    coefs: (Course) -> CoefMatch?, onPick: (Course) -> Unit, onOpen: (Course) -> Unit, onMore: () -> Unit,
+    coefs: (Course) -> CoefMatch?, onPick: (Course) -> Unit, onOpen: (Course) -> Unit, onMore: () -> Unit, showGroups: Boolean = false,
 ) {
-    val muted = EdtPalette.muted(LocalEdtDark.current)
+    val muted = edtMuted()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -184,10 +184,10 @@ fun ExamList(
                 Text("Rien dans l'emploi du temps sur les $weeks prochaines semaines.", color = muted)
             }
         }
-        if (exams.isNotEmpty() && missing && !busy) Text("Liste peut-être incomplète : certaines semaines n'ont pas pu être chargées.", color = muted, fontSize = 13.sp)
-        for (c in exams) ExamCard(c, today, tutors, hasReleve, coefs(c), onPick = { onPick(c) }) { onOpen(c) }
+        if (exams.isNotEmpty() && missing && !busy) Text("Liste peut-être incomplète\u00A0: certaines semaines n'ont pas pu être chargées.", color = muted, fontSize = 13.sp)
+        for (c in exams) ExamCard(c, today, tutors, showGroups, hasReleve, coefs(c), onPick = { onPick(c) }) { onOpen(c) }
         if (exams.isNotEmpty() && hasReleve) {
-            Text("Le coef est celui de la ressource entière : l'examen n'en est souvent qu'une partie.", color = muted, fontSize = 13.sp)
+            Text("Le coef est celui de la matière entière\u00A0: l'examen n'en est souvent qu'une partie.", color = muted, fontSize = 13.sp)
         }
         if (exams.isNotEmpty() || !missing) OutlinedButton(onClick = onMore, enabled = !busy) { Text("Chercher $EXAM_WEEKS semaines de plus") }
     }
@@ -197,7 +197,7 @@ fun ExamList(
 private fun PickLink(text: String, color: Color, onClick: () -> Unit) {
     Text(
         text, color = color, fontWeight = FontWeight.Bold, fontSize = 14.sp, textDecoration = TextDecoration.Underline,
-        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 6.dp),
+        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 14.dp),
     )
 }
 
@@ -209,7 +209,7 @@ private fun ModulePicker(name: String, modules: List<Module>, current: String?, 
         text = {
             if (modules.isEmpty()) Text("Aucune matière avec des coefs dans ton relevé ScoDoc pour l'instant.")
             else Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("À quelle matière de ton relevé correspond cet examen ? Ton choix est retenu.", fontSize = 14.sp)
+                Text("À quelle matière de ton relevé correspond cet examen\u00A0? Ton choix est retenu.", fontSize = 14.sp)
                 for (m in modules) {
                     Text(
                         "${m.code}  ${m.titre}", fontSize = 15.sp, fontWeight = if (m.code == current) FontWeight.Bold else FontWeight.Normal,
@@ -224,7 +224,7 @@ private fun ModulePicker(name: String, modules: List<Module>, current: String?, 
 }
 
 @Composable
-private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, hasReleve: Boolean, match: CoefMatch?, onPick: () -> Unit, onOpen: () -> Unit) {
+private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, showGroups: Boolean, hasReleve: Boolean, match: CoefMatch?, onPick: () -> Unit, onOpen: () -> Unit) {
     val col = EdtPalette.exam(LocalEdtDark.current)
     val fg = Color(col.fg)
     val accent = Color(col.accent)
@@ -238,11 +238,12 @@ private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, ha
             }
             Text("${c.moduleAbbrev} · ${c.moduleName.ifEmpty { c.moduleAbbrev }}", color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("${formatTime(c.start)}–${formatTime(c.end)} (${formatGap(c.end - c.start)}) · ${examLabel(c.type)} · ${c.room ?: "salle non précisée"}", color = soft, fontSize = 14.sp)
+            if (showGroups) Text(c.groups.joinToString(", ") { it.name }, color = soft, fontSize = 14.sp)
             if (c.tutors.isNotEmpty()) Text(c.tutors.joinToString(", ") { tutorName(tutors[it], it) }, color = soft, fontSize = 14.sp)
             if (!hasReleve) return@Column
             Spacer(Modifier.height(6.dp))
             if (match != null) {
-                Text(if (match.chosen) "Coefs de ${match.code}" else "Coefs de la ressource", color = soft, fontSize = 13.sp)
+                Text(if (match.chosen) "Coefs de ${match.code}" else "Coefs de la matière", color = soft, fontSize = 13.sp)
                 for (u in match.coefs) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(u.ue, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.width(58.dp))
@@ -251,7 +252,7 @@ private fun ExamCard(c: Course, today: LocalDate, tutors: Map<String, Tutor>, ha
                 }
                 if (match.chosen) PickLink("Changer de matière", accent, onPick)
             } else {
-                Text("Coefs introuvables : cette matière n'a pas le même nom dans l'emploi du temps et sur ScoDoc.", color = soft, fontSize = 13.sp)
+                Text("Coefs introuvables\u00A0: cette matière n'a pas le même nom dans l'emploi du temps et sur ScoDoc.", color = soft, fontSize = 13.sp)
                 PickLink("Choisir la matière", accent, onPick)
             }
         }

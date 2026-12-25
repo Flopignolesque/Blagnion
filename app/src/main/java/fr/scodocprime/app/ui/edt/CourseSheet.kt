@@ -30,30 +30,30 @@ import fr.scodocprime.app.edt.Tutor
 import fr.scodocprime.app.edt.courseTypeLabel
 import fr.scodocprime.app.edt.formatLongDay
 import fr.scodocprime.app.edt.formatTime
+import fr.scodocprime.app.edt.roomParts
 import fr.scodocprime.app.edt.tutorName
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CourseSheet(course: Course, tutors: Map<String, Tutor>, onClose: () -> Unit, onTimetable: (Target) -> Unit, onLister: (Target) -> Unit) {
     val c = course
-    val muted = EdtPalette.muted(LocalEdtDark.current)
-    val rooms = c.room?.split('+') ?: emptyList()
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        val third = (LocalConfiguration.current.screenHeightDp / 3).coerceAtLeast(220).dp
+    val muted = edtMuted()
+    val rooms = roomParts(c.room)
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = edtBackground()) {
+        val half = (LocalConfiguration.current.screenHeightDp / 2).coerceAtLeast(220).dp
         EdtSurface(Modifier.fillMaxWidth(), fill = false) {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = third).verticalScroll(rememberScrollState())
+                Modifier.fillMaxWidth().heightIn(max = half).verticalScroll(rememberScrollState())
                     .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("${courseTypeLabel(c.type)} · ${c.moduleAbbrev}", color = muted, fontSize = 13.sp)
+                Text(listOf(courseTypeLabel(c.type), c.moduleAbbrev).filter { it.isNotEmpty() }.joinToString(" · "), color = muted, fontSize = 13.sp)
                 Text(c.moduleName.ifEmpty { c.moduleAbbrev }, fontWeight = FontWeight.Bold, fontSize = 20.sp)
                 Text("${formatLongDay(c.date)}, ${formatTime(c.start)}–${formatTime(c.end)}", color = muted)
 
                 @Composable
                 fun line(label: String, content: @Composable () -> Unit) {
                     Row(Modifier.fillMaxWidth()) {
-                        Text(label, color = muted, modifier = Modifier.width(84.dp).padding(vertical = 5.dp))
+                        Text(label, color = muted, modifier = Modifier.width(84.dp).padding(vertical = 12.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { content() }
                     }
                 }
@@ -62,26 +62,26 @@ fun CourseSheet(course: Course, tutors: Map<String, Tutor>, onClose: () -> Unit,
                 fun link(text: String, onClick: () -> Unit) {
                     Text(
                         text, color = edtAccent(), textDecoration = TextDecoration.Underline,
-                        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 5.dp),
+                        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 12.dp),
                     )
                 }
 
                 line("Prof") {
-                    if (c.tutors.isEmpty()) Text("—", Modifier.padding(vertical = 5.dp))
+                    if (c.tutors.isEmpty()) Text("—", Modifier.padding(vertical = 12.dp))
                     for (t in c.tutors) link(tutorName(tutors[t], t)) { onTimetable(Target.Tutor(t)) }
                 }
                 line("Salle") {
-                    if (rooms.isEmpty()) Text(NO_ROOM, Modifier.padding(vertical = 5.dp))
+                    if (rooms.isEmpty()) Text(NO_ROOM, Modifier.padding(vertical = 12.dp))
                     for (r in rooms) link(r) { onTimetable(Target.Room(r)) }
                 }
                 line("Groupes") {
                     for (g in c.groups) link(g.name) { onTimetable(Target.Group(g.key)) }
                 }
-                line("Module") {
+                line("Matière") {
                     if (c.moduleAbbrev.isNotEmpty()) {
                         link(c.moduleAbbrev) { onTimetable(Target.Module(c.moduleAbbrev)) }
                         link("Prochains cours") { onLister(Target.Module(c.moduleAbbrev)) }
-                    } else Text("—", Modifier.padding(vertical = 5.dp))
+                    } else Text("—", Modifier.padding(vertical = 12.dp))
                 }
             }
         }

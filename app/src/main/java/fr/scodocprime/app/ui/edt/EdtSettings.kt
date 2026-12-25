@@ -11,7 +11,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +33,7 @@ import fr.scodocprime.app.edt.FlopError
 import fr.scodocprime.app.edt.Target
 import fr.scodocprime.app.edt.targetTitle
 import fr.scodocprime.app.ui.CutleryIcon
+import fr.scodocprime.app.ui.SwitchRow
 import kotlinx.coroutines.delay
 
 @Composable
@@ -70,22 +70,8 @@ fun EdtSettingsCard(onPickGroup: () -> Unit) {
     }
 
     Column(Modifier.padding(vertical = 8.dp)) {
-        ListItem(
-            headlineContent = { Text("Semaine entière") },
-            supportingContent = { Text("Les 5 jours côte à côte au lieu d'un jour à la fois") },
-            leadingContent = { Icon(Icons.Default.DateRange, null) },
-            trailingContent = { Switch(checked = compact, onCheckedChange = { compact = it; prefs.edtCompactWeek = it }) },
-            modifier = Modifier.clickable { compact = !compact; prefs.edtCompactWeek = compact },
-            colors = clear(),
-        )
-        ListItem(
-            headlineContent = { Text("Menu du Resto U'") },
-            supportingContent = { Text("Celui de Blagnac, sous les cours du jour") },
-            leadingContent = { Icon(CutleryIcon, null) },
-            trailingContent = { Switch(checked = showMenu, onCheckedChange = { showMenu = it; prefs.edtShowMenu = it }) },
-            modifier = Modifier.clickable { showMenu = !showMenu; prefs.edtShowMenu = showMenu },
-            colors = clear(),
-        )
+        SwitchRow(Icons.Default.DateRange, "Semaine entière", "Les 5 jours côte à côte au lieu d'un jour à la fois", compact) { compact = it; prefs.edtCompactWeek = it }
+        SwitchRow(CutleryIcon, "Menu du Resto U'", "Celui de Blagnac, sous les cours du jour", showMenu) { showMenu = it; prefs.edtShowMenu = it }
         val d = dept
         val g = group
         if (d != null && g != null) {

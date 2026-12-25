@@ -24,6 +24,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -36,10 +38,19 @@ class EdtScreenTest {
 
     private val dir: File = Files.createTempDirectory("edt").toFile()
     @Volatile private var down = false
+    @Volatile private var hold = CountDownLatch(0)
     private val fetcher = Fetcher { url ->
         if (down) throw FlopError(FlopError.Kind.Http, 502)
         when {
-            "scheduledcourses" in url -> fixture("sc-RT-2026-48.json")
+            "scheduledcourses" in url -> {
+                hold.await(10, TimeUnit.SECONDS)
+                when {
+                    "dept=INFO" in url -> fixture("sc-INFO-2026-48.json")
+                    "dept=GIM" in url -> fixture("sc-GIM-2026-48.json")
+                    "dept=RT" in url -> fixture("sc-RT-2026-48.json")
+                    else -> "[]"
+                }
+            }
             "constraints" in url -> fixture("constraints-RT.json")
             "structural/tree" in url -> fixture("tree-RT.json")
             "transversal" in url -> fixture("transversal-RT.json")
@@ -101,7 +112,7 @@ class EdtScreenTest {
         down = true
         start(Tab.Edt)
         waitFor("Non actualisé")
-        rule.onNodeWithText("Impossible de joindre flopEDT").assertDoesNotExist()
+        rule.onNodeWithText("Impossible de charger l'emploi du temps").assertDoesNotExist()
         rule.onNodeWithText("Non actualisé").assertExists()
         down = false
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.45f, endY = height * 0.85f) }
@@ -111,7 +122,7 @@ class EdtScreenTest {
     @Test fun withoutAnySavedCopyTheErrorIsExplained() {
         down = true
         start(Tab.Edt)
-        waitFor("Impossible de joindre flopEDT")
+        waitFor("Impossible de charger l'emploi du temps")
     }
 
     @Test fun courseSheetLeavesTheTimetableVisibleAndOpensTheGroupList() {
@@ -124,7 +135,7 @@ class EdtScreenTest {
         val top = rule.onNodeWithText("TP · R101").fetchSemanticsNode().let { it.positionOnScreen.y }
         assertTrue(top > 1600 * 0.55f, "haut de la fiche à $top")
         rule.onNodeWithText("Prochains cours").performClick()
-        waitFor("Toute la promo")
+        waitFor("Tous les groupes")
         rule.onNodeWithText("Voir la semaine").assertExists()
     }
 
@@ -168,6 +179,39 @@ class EdtScreenTest {
         assertEquals(51, evm.week.week)
         rule.runOnUiThread { evm.bind("RT", prof, asked, fresh = true) }
         assertEquals(48, evm.week.week)
+    }
+
+    @Test fun aRoomShowsTheCoursesOfEveryDepartment() {
+        useClient(FlopClient(fetcher, dir))
+        val evm = EdtViewModel(rule.activity.application)
+        rule.runOnUiThread { evm.bind("RT", fr.scodocprime.app.edt.Target.Room("A011"), fr.scodocprime.app.edt.IsoWeek(2026, 48)) }
+        waitUntil { evm.data.status == fr.scodocprime.app.ui.edt.LoadStatus.Ready }
+        assertEquals(setOf("RT", "INFO", "GIM"), evm.courses.map { it.dept }.toSet())
+        assertEquals(evm.courses.sortedWith(fr.scodocprime.app.edt.courseOrder), evm.courses)
+    }
+
+    @Test fun theDayTappedWhileLoadingIsKept() {
+        useClient(FlopClient(fetcher, dir))
+        val evm = EdtViewModel(rule.activity.application)
+        hold = CountDownLatch(1)
+        rule.runOnUiThread {
+            evm.bind("RT", fr.scodocprime.app.edt.Target.Group("BUT1|1E"), fr.scodocprime.app.edt.IsoWeek(2026, 48))
+            assertEquals(fr.scodocprime.app.edt.DayRef.M, evm.day)
+            evm.pickDay(fr.scodocprime.app.edt.DayRef.W)
+        }
+        hold.countDown()
+        waitUntil { evm.data.status == fr.scodocprime.app.ui.edt.LoadStatus.Ready }
+        assertEquals(fr.scodocprime.app.edt.DayRef.W, evm.day)
+    }
+
+    @Test fun aModuleOfAnotherYearIsListedForEveryGroup() {
+        val vm = start(Tab.Edt)
+        waitFor("Mis à jour")
+        rule.runOnUiThread { vm.open(Route.EdtLister("RT", fr.scodocprime.app.edt.Target.Module("R314"))) }
+        waitFor("Tous les groupes")
+        waitFor("cours sur les 4 prochaines semaines")
+        rule.onNodeWithText("Aucun cours prévu").assertDoesNotExist()
+        rule.onAllNodesWithText("R314", substring = true).onFirst().assertExists()
     }
 
     @Test fun examsPageListsTheGroup() {

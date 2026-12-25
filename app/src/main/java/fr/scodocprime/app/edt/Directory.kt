@@ -51,6 +51,10 @@ fun parseTutors(json: String): List<Tutor> {
     }
 }
 
+fun tutorsToKeep(json: String): String = JSONArray(json).let { all ->
+    JSONArray((0 until all.length()).map { JSONObject(all.getJSONObject(it), arrayOf("username", "first_name", "last_name", "departments")) }).toString()
+}
+
 fun tutorName(t: Tutor?, fallback: String): String =
     t?.let { "${it.firstName} ${it.lastName}".trim() }?.takeIf { it.isNotEmpty() } ?: fallback
 
@@ -64,12 +68,21 @@ fun parseModules(json: String): List<ModuleInfo> {
     }
 }
 
-fun parseRooms(json: String): List<String> {
-    val types = JSONObject(json).optJSONObject("roomtypes") ?: return emptyList()
-    val all = LinkedHashSet<String>()
-    for (k in types.keys()) types.optJSONArray(k)?.let { a -> for (i in 0 until a.length()) all += a.getString(i) }
+data class Rooms(val names: List<String>, val groups: Map<String, List<String>>)
+
+fun parseRooms(json: String): Rooms {
+    val root = JSONObject(json)
+    fun lists(key: String): Map<String, List<String>> {
+        val o = root.optJSONObject(key) ?: return emptyMap()
+        return o.keys().asSequence().associateWith { k -> o.optJSONArray(k)?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList() }
+    }
     val coll = Collator.getInstance(Locale.FRENCH)
-    return all.sortedWith { a, b -> coll.compare(a, b) }
+    return Rooms(lists("roomtypes").values.flatten().distinct().sortedWith { a, b -> coll.compare(a, b) }, lists("roomgroups"))
+}
+
+fun roomsSharing(id: String, groups: Map<String, List<String>>): Set<String> {
+    val mine = groups[id].orEmpty().toSet() + id
+    return mine + groups.filterValues { g -> g.any { it in mine } }.keys
 }
 
 data class IcsLinks(val groups: Map<String, String>, val tutors: Map<String, String>, val rooms: Map<String, String>)

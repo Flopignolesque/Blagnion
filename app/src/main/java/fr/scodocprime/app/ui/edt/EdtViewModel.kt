@@ -13,6 +13,7 @@ import fr.scodocprime.app.data.Prefs
 import fr.scodocprime.app.edt.Course
 import fr.scodocprime.app.edt.DayMenu
 import fr.scodocprime.app.edt.DayRef
+import fr.scodocprime.app.edt.FALLBACK_DEPARTMENTS
 import fr.scodocprime.app.edt.Filter
 import fr.scodocprime.app.edt.FlopClient
 import fr.scodocprime.app.edt.FlopError
@@ -20,20 +21,26 @@ import fr.scodocprime.app.edt.GroupIndex
 import fr.scodocprime.app.edt.GroupKey
 import fr.scodocprime.app.edt.HttpFetcher
 import fr.scodocprime.app.edt.IsoWeek
+import fr.scodocprime.app.edt.Stored
 import fr.scodocprime.app.edt.Target
 import fr.scodocprime.app.edt.Tutor
 import fr.scodocprime.app.edt.addWeeks
+import fr.scodocprime.app.edt.courseOrder
 import fr.scodocprime.app.edt.dateOf
 import fr.scodocprime.app.edt.defaultDay
+import fr.scodocprime.app.edt.departmentsForTarget
 import fr.scodocprime.app.edt.displayWeekFor
 import fr.scodocprime.app.edt.filterCourses
 import fr.scodocprime.app.edt.weekDays
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class LoadStatus { Loading, Ready, Error }
 
@@ -64,6 +71,12 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
     var refreshFailed by mutableStateOf(false)
     var pulling by mutableStateOf(false)
         private set
+    var busy by mutableStateOf(false)
+        private set
+
+    private var rooms by mutableStateOf<Set<String>>(emptySet())
+    private var guests by mutableStateOf<Map<String, Tutor>>(emptyMap())
+    val tutors: Map<String, Tutor> get() = guests + meta.tutors
 
     private var pendingDay: DayRef? = null
     private var weekJob: Job? = null
@@ -76,7 +89,7 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         val f = when (t) {
             is Target.Group -> meta.index?.let { Filter.Group(t.key, it) } ?: return@derivedStateOf emptyList()
             is Target.Tutor -> Filter.Tutor(t.id)
-            is Target.Room -> Filter.Room(t.id)
+            is Target.Room -> Filter.Room(rooms + t.id)
             is Target.Module -> Filter.Module(t.id)
         }
         filterCourses(data.courses, f)
@@ -84,9 +97,9 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
 
     val days: List<DayRef> by derivedStateOf { weekDays(courses) }
 
-    fun bind(dept: String, target: Target, week: IsoWeek?, fresh: Boolean = false) {
+    fun bind(dept: String, target: Target, week: IsoWeek?, day: DayRef? = null, fresh: Boolean = false) {
         if (this.dept == dept && this.target == target) {
-            if (fresh) goWeek(week ?: displayWeekFor(today()))
+            if (fresh) goWeek(week ?: displayWeekFor(today()), day)
             return
         }
         val deptChanged = this.dept != dept
@@ -94,7 +107,7 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         this.target = target
         if (deptChanged) meta = MetaState()
         if (meta.status != LoadStatus.Ready) loadMeta()
-        goWeek(week ?: displayWeekFor(today()))
+        goWeek(week ?: displayWeekFor(today()), day)
         loadMenu()
     }
 
@@ -139,7 +152,14 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         dir = a.compareTo(b).coerceIn(-1, 1)
         week = w
         pendingDay = nextDay
+        day = nextDay ?: defaultDay(w, weekDays(emptyList()), today())
         load(w, silent = false)
+    }
+
+    fun pickDay(d: DayRef) {
+        dir = if (days.indexOf(d) >= days.indexOf(day)) 1 else -1
+        day = d
+        if (data.status == LoadStatus.Loading) pendingDay = d
     }
 
     fun swipeDay(step: Int) {
@@ -147,13 +167,25 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
         if (i in days.indices) {
             dir = step
             day = days[i]
+            if (data.status == LoadStatus.Loading) pendingDay = day
         } else {
             goWeek(addWeeks(week, step), if (step > 0) DayRef.M else DayRef.F)
         }
     }
 
+    private suspend fun stored(depts: List<String>, w: IsoWeek): Stored<List<Course>>? {
+        val weeks = depts.mapNotNull { client.storedCourses(it, w) }
+        return if (weeks.isEmpty()) null else Stored(weeks.minOf { it.at }, weeks.flatMap { it.value }.distinctBy { it.id }.sortedWith(courseOrder))
+    }
+
+    private suspend fun nameGuests(depts: List<String>) {
+        if (depts.isEmpty() || courses.flatMap { it.tutors }.all { it in tutors }) return
+        guests = depts.flatMap { try { client.tutors(it) } catch (e: FlopError) { emptyList() } }.associateBy { it.username }
+    }
+
     private fun load(w: IsoWeek, silent: Boolean) {
         val d = dept ?: return
+        val t = target ?: return
         weekJob?.cancel()
         if (!silent) data = WeekState(LoadStatus.Loading)
         var placed = silent
@@ -165,19 +197,29 @@ class EdtViewModel(app: Application) : AndroidViewModel(app) {
             pendingDay = null
             day = next?.takeIf { it in days } ?: defaultDay(w, days, today())
         }
+        busy = true
         weekJob = viewModelScope.launch {
-            if (!silent) client.storedCourses(d, w)?.let { show(it.value, it.at) }
+            val known = if (t is Target.Tutor) client.storedTutors(d) else emptyList()
+            if (!silent) stored(departmentsForTarget(t, d, known, FALLBACK_DEPARTMENTS), w)?.let { show(it.value, it.at) }
             try {
-                val list = client.courses(d, w)
-                val old = client.offlineSince(client.scheduledCoursesPath(d, w))
-                show(list, old ?: withContext(Dispatchers.IO) { client.fetchedAt(d, w) })
-                refreshFailed = old != null
-                if (old == null) loadedAt = System.currentTimeMillis()
+                val depts = client.departmentsOf(t, d)
+                val weeks = coroutineScope {
+                    val shared = async { if (t is Target.Room) client.roomsSharing(t.id, depts) else emptySet() }
+                    val all = depts.map { async { try { client.courses(it, w) } catch (e: FlopError) { if (it == d) throw e else null } } }.awaitAll()
+                    rooms = shared.await()
+                    all
+                }
+                val old = depts.mapNotNull { client.offlineSince(client.scheduledCoursesPath(it, w)) }.minOrNull()
+                show(weeks.filterNotNull().flatten().distinctBy { it.id }.sortedWith(courseOrder), old ?: withContext(Dispatchers.IO) { client.fetchedAt(d, w) })
+                refreshFailed = old != null || null in weeks
+                if (!refreshFailed) loadedAt = System.currentTimeMillis()
+                nameGuests(depts - d)
             } catch (e: FlopError) {
                 if (data.status != LoadStatus.Ready) data = WeekState(LoadStatus.Error)
                 refreshFailed = true
             }
             pulling = false
+            busy = false
             if (!refreshFailed) try { client.courses(d, addWeeks(w, 1)) } catch (e: FlopError) { }
         }
     }

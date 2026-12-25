@@ -30,7 +30,7 @@ private val NAMED_EXAM = Regex("^exam", RegexOption.IGNORE_CASE)
 fun examLabel(type: String): String = when {
     NAMED_EXAM.containsMatchIn(type) -> if (LAB.containsMatchIn(type)) "Examen TP" else "Examen"
     courseTypeLabel(type) in setOf("CM", "TD", "TP") -> "${courseTypeLabel(type)} noté"
-    else -> type
+    else -> courseTypeLabel(type).ifEmpty { "Noté" }
 }
 
 fun countdown(date: LocalDate, today: LocalDate): String = when (val d = ChronoUnit.DAYS.between(today, date)) {

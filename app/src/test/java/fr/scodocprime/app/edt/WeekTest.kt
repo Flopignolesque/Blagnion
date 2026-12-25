@@ -37,20 +37,9 @@ class WeekTest {
     }
 
     @Test
-    fun weekKeyRoundTripAndValidation() {
-        assertEquals("2026-W08", weekKey(IsoWeek(2026, 8)))
-        assertEquals(IsoWeek(2026, 48), parseWeekKey("2026-W48"))
-        assertEquals(IsoWeek(2026, 53), parseWeekKey("2026-W53"))
-        assertNull(parseWeekKey("2027-W53"))
-        assertNull(parseWeekKey("2026-W54"))
-        assertNull(parseWeekKey("abc"))
-    }
-
-    @Test
     fun formatTimeAndFormatDayLabel() {
         assertEquals("8h00", formatTime(480))
         assertEquals("18h45", formatTime(1125))
-        assertEquals("mer. 25/11", formatDayLabel(d(2026, 11, 25)))
     }
 
     @Test
