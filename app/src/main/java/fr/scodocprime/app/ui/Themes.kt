@@ -10,11 +10,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import fr.scodocprime.app.R
 
-enum class Pill { Default, RedCircle, Terminal, Boxed, Scoreboard, Neon, Mono, Ticker, Weather, Emoji, Roman, Chip, Flower, Glitch, Bevel, PixelBox, Bubble, Gold, Holo, Spectrum }
+enum class Pill { Default, Mono, Emoji, Chip, Bevel, Bubble, Gold, Spectrum }
 
-enum class CardKind { Rounded, Square, Paper, Strong, Neon, Ticket, Pillow, Term, Glass }
+enum class CardKind { Rounded, Paper, Strong, Neon, Ticket, Pillow, Glass }
 
-enum class Deco { None, Paper, Matrix, Synth, Grain, Clouds, Casino, Doily, Kawaii, Glitch, Rainbow, Void, Divine, PixelGrid, Aurora, Vapor, Cosmos, Aquarium, Marble, Holo }
+enum class Deco { None, Casino, Kawaii, Rainbow, Void, Divine, Cosmos, Aquarium, Marble }
 
 class Vocab(
     val appTitle: String = "Blagnion",
@@ -27,7 +27,7 @@ class Vocab(
     val offline: String = "Pas de connexion au serveur",
     val comment: ((Double?) -> String)? = null,
     val notifTitle: (code: String, v: String) -> String = { c, _ -> "Nouvelle note · $c" },
-    val notifText: (desc: String, v: String) -> String = { d, v -> "$d : $v/20" },
+    val notifText: (desc: String, v: String) -> String = { d, v -> "$d\u00A0: $v/20" },
 )
 
 class ThemeSpec(
@@ -112,6 +112,7 @@ private val KAWAII_DARK = darkColorScheme(
     surfaceVariant = Color(0xFF2A0A20), onSurfaceVariant = Color(0xFFF5BFDD),
     surfaceContainer = Color(0xD93C1232), surfaceContainerHigh = Color(0xF0461840),
     surfaceContainerHighest = Color(0xD952204A), surfaceContainerLow = Color(0xD934102A),
+    secondaryContainer = Color(0xFF7A2A5C), onSecondaryContainer = Color(0xFFFFD6EC),
 )
 
 private val KAWAII_LIGHT = lightColorScheme(
@@ -123,6 +124,7 @@ private val KAWAII_LIGHT = lightColorScheme(
     surfaceVariant = Color(0xFFFFE0F0), onSurfaceVariant = Color(0xFF8A3A66),
     surfaceContainer = Color(0xD9FFE6F3), surfaceContainerHigh = Color(0xF2FFDDEE),
     surfaceContainerHighest = Color(0xD9FFD3E9), surfaceContainerLow = Color(0xD9FFEEF7),
+    secondaryContainer = Color(0xFFFFBFE0), onSecondaryContainer = Color(0xFF6B0039),
 )
 
 val RAINBOW_NEON = darkS(
@@ -162,7 +164,7 @@ object Themes {
                     }
                 },
                 notifTitle = { c, _ -> "Kyaaa~ nouvelle nowote en $c ✨" },
-                notifText = { d, v -> "$d : $v/20 UwU" },
+                notifText = { d, v -> "$d\u00A0: $v/20 UwU" },
             ),
         ),
         ThemeSpec(
@@ -180,17 +182,17 @@ object Themes {
                 appTitle = "CASINO ROYAL", tabs = listOf("Le Hall", "Les Tables", "Jackpots", "Dettes"), edtTab = "Planning",
                 moyenne = "Vos gains", newBadge = "JACKPOT",
                 emptyNews = "Aucun gain pour l'instant. La maison vous observe.",
-                offline = "Le casino est fermé : pas de réseau",
+                offline = "Le casino est fermé\u00A0: pas de réseau",
                 comment = { m ->
                     when {
                         m == null -> "Les jeux sont faits, rien ne va plus"
-                        m >= 14 -> "🎰 JACKPOT ! La maison perd."
+                        m >= 14 -> "🎰 JACKPOT\u00A0! La maison perd."
                         m >= 10 -> "🃏 Vous repartez avec votre mise."
                         else -> "💸 La maison gagne toujours."
                     }
                 },
-                notifTitle = { c, _ -> "🎰 JACKPOT en $c !" },
-                notifText = { d, v -> "$d : $v/20 — faites vos jeux" },
+                notifTitle = { c, _ -> "🎰 JACKPOT en $c\u00A0!" },
+                notifText = { d, v -> "$d\u00A0: $v/20 — faites vos jeux" },
             ),
         ),
         ThemeSpec(
@@ -205,7 +207,7 @@ object Themes {
             pill = Pill.Gold, card = CardKind.Ticket, deco = Deco.Marble,
             preview = listOf(Color(0xFF0A0A0A), Color(0xFFD4AF37)),
             vocab = Vocab(
-                appTitle = "Blagnion Privé", tabs = listOf("Salon", "Collection", "Courrier", "Absences"), edtTab = "Agenda",
+                appTitle = "Blagnion Privé", tabs = listOf("Salon", "Collection", "Gazette", "Absences"), edtTab = "Agenda",
                 moyenne = "Cote de la moyenne", newBadge = "EXCLUSIF",
                 emptyNews = "Aucune correspondance, Monsieur ou Madame.", offline = "Le majordome n'a pas pu joindre le serveur",
                 comment = { m ->
@@ -234,14 +236,14 @@ object Themes {
                 emptyNews = "Rien ne mord pour l'instant 🎣", offline = "Le filtre de l'aquarium est débranché",
                 comment = { m ->
                     when {
-                        m == null -> "Bloup ?"
-                        m >= 14 -> "Gros poisson ! 🐋"
+                        m == null -> "Bloup\u00A0?"
+                        m >= 14 -> "Gros poisson\u00A0! 🐋"
                         m >= 10 -> "Ça nage tranquillement 🐟"
                         else -> "On touche le fond… 🦀"
                     }
                 },
-                notifTitle = { c, _ -> "🫧 Une bulle remonte : $c" },
-                notifText = { d, v -> "$d : $v/20" },
+                notifTitle = { c, _ -> "🫧 Une bulle remonte\u00A0: $c" },
+                notifText = { d, v -> "$d\u00A0: $v/20" },
             ),
         ),
         ThemeSpec(
@@ -268,7 +270,7 @@ object Themes {
                     }
                 },
                 notifTitle = { c, _ -> "📡 Signal reçu de $c" },
-                notifText = { d, v -> "$d : $v/20 (transmission terminée)" },
+                notifText = { d, v -> "$d\u00A0: $v/20 (transmission terminée)" },
             ),
         ),
         ThemeSpec(
@@ -332,7 +334,7 @@ object Themes {
                 comment = { m ->
                     when {
                         m == null -> "Les voies des correcteurs sont impénétrables."
-                        m >= 14 -> "Alléluia ! Une note divine. 👼"
+                        m >= 14 -> "Alléluia\u00A0! Une note divine. 👼"
                         m >= 10 -> "Tu es dans la grâce. Amen."
                         else -> "Repens-toi, et révise."
                     }
@@ -341,7 +343,7 @@ object Themes {
         ),
         ThemeSpec(
             id = "bureau98", name = "Bureau 98", emoji = "🖥️",
-            description = "Voulez-vous vraiment afficher vos notes ?",
+            description = "Voulez-vous vraiment afficher vos notes\u00A0?",
             light = lightS(
                 bg = 0xFF008080, surface = 0xFFC0C0C0, primary = 0xFF000080, onPrimary = 0xFFFFFFFF,
                 tertiary = 0xFF1084D0, onSurface = 0xFF000000, onVariant = 0xFF333333,
@@ -350,7 +352,7 @@ object Themes {
             force = false, pill = Pill.Bevel, card = CardKind.Strong,
             preview = listOf(Color(0xFF008080), Color(0xFF000080), Color(0xFFC0C0C0)),
             vocab = Vocab(
-                appTitle = "Blagnion.exe", tabs = listOf("Poste de travail", "Mes documents", "Messagerie", "Corbeille"),
+                appTitle = "Blagnion.exe", tabs = listOf("Poste de travail", "Mes documents", "Documents récents", "Corbeille"),
                 edtTab = "Calendrier.exe", moyenne = "Propriétés de la moyenne", newBadge = "NOUVEAU.TXT",
                 emptyNews = "Aucun nouvel élément. Cliquez sur OK pour continuer.",
                 offline = "Le réseau est introuvable. Réessayer / Annuler / Ignorer",
@@ -362,7 +364,7 @@ object Themes {
                         else -> "Ce programme va être fermé car il a effectué une opération non conforme."
                     }
                 },
-                notifTitle = { c, _ -> "📨 Nouveau message : $c" },
+                notifTitle = { c, _ -> "📨 Nouveau message\u00A0: $c" },
                 notifText = { d, v -> "$d.doc — $v/20 (1 pièce jointe)" },
             ),
         ),
@@ -371,5 +373,4 @@ object Themes {
     private val byId = all.associateBy { it.id }
 
     fun byId(id: String?): ThemeSpec = byId[id] ?: all.first()
-    fun byIdOrNull(id: String?): ThemeSpec? = byId[id]
 }

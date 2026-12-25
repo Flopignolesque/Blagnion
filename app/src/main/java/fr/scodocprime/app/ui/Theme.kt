@@ -70,7 +70,6 @@ private fun typography(spec: ThemeSpec): Typography {
 
 fun cardShape(k: CardKind): CornerBasedShape = when (k) {
     CardKind.Rounded -> RoundedCornerShape(12.dp)
-    CardKind.Square, CardKind.Term -> RoundedCornerShape(3.dp)
     CardKind.Paper, CardKind.Strong -> RoundedCornerShape(0.dp)
     CardKind.Neon, CardKind.Glass -> RoundedCornerShape(14.dp)
     CardKind.Ticket -> CutCornerShape(10.dp)
@@ -85,10 +84,17 @@ fun themeBorder(): BorderStroke? {
         CardKind.Strong -> BorderStroke(2.dp, cs.onSurface)
         CardKind.Neon -> BorderStroke(1.5.dp, cs.primary)
         CardKind.Ticket -> BorderStroke(1.dp, cs.primary)
-        CardKind.Term -> BorderStroke(1.dp, cs.outline)
         else -> null
     }
 }
+
+private fun plainScheme(ctx: android.content.Context, dark: Boolean): androidx.compose.material3.ColorScheme = when {
+    Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+    else -> fallbackScheme(dark)
+}
+
+@Composable
+fun themePreview(t: ThemeSpec): List<Color> = if (t.id != "auto") t.preview else plainScheme(LocalContext.current, isSystemInDarkTheme()).let { listOf(it.primary, it.tertiary) }
 
 @Composable
 fun AppTheme(mode: Int = 0, themeId: String = "auto", content: @Composable () -> Unit) {
@@ -103,10 +109,7 @@ fun AppTheme(mode: Int = 0, themeId: String = "auto", content: @Composable () ->
     val neon = spec.id == "arcenciel" && mode == MODE_NEON
     val scheme0 = when {
         neon -> RAINBOW_NEON
-        spec.light == null && spec.dark == null -> when {
-            Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-            else -> fallbackScheme(dark)
-        }
+        spec.light == null && spec.dark == null -> plainScheme(ctx, dark)
         dark -> spec.dark ?: spec.light!!
         else -> spec.light ?: spec.dark!!
     }
@@ -193,15 +196,4 @@ fun fmtDate(v: String?): String? {
     val m = Regex("""^(\d{4})-(\d{2})-(\d{2})""").find(v) ?: return v
     val (y, mo, d) = m.destructured
     return "$d/$mo/$y"
-}
-
-fun roman(v: Double): String {
-    var n = v.toInt()
-    if (n <= 0) return if (v == 0.0) "N" else fmt(v)
-    val table = listOf(10 to "X", 9 to "IX", 5 to "V", 4 to "IV", 1 to "I")
-    val sb = StringBuilder()
-    for ((k, s) in table) while (n >= k) { sb.append(s); n -= k }
-    val frac = v - v.toInt()
-    if (frac > 0.001) sb.append(",").append(fmt(frac).substringAfter(","))
-    return sb.toString()
 }

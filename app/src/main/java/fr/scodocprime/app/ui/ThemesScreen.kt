@@ -1,8 +1,8 @@
 package fr.scodocprime.app.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +60,10 @@ fun ThemesScreen(vm: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(pad).fillMaxSize(),
         ) {
+            val current = Themes.byId(vm.activeTheme)
+            if (current.hasModes) item(key = "mode", span = { GridItemSpan(maxLineSpan) }) {
+                ChoiceRow("Mode", current.modes(), current.shownMode(vm.theme), start = 4.dp) { vm.setThemeMode(it) }
+            }
             items(visibleThemes(vm.kawaiiUnlocked), key = { it.id }) { t ->
                 ThemeCell(t, vm.activeTheme == t.id) { vm.equipTheme(t.id) }
             }
@@ -67,8 +73,9 @@ fun ThemesScreen(vm: MainViewModel) {
 
 @Composable
 fun ThemePreview(t: ThemeSpec, modifier: Modifier = Modifier, emojiSize: Int = 34) {
+    val colors = themePreview(t)
     Box(
-        modifier.background(Brush.linearGradient(t.preview.takeIf { it.size >= 2 } ?: (t.preview + t.preview))),
+        modifier.background(Brush.linearGradient(colors.takeIf { it.size >= 2 } ?: (colors + colors))),
         contentAlignment = Alignment.Center,
     ) {
         Text(t.emoji, fontSize = emojiSize.sp, color = Color.White, fontWeight = FontWeight.Black)
@@ -84,7 +91,7 @@ private fun ThemeCell(t: ThemeSpec, equipped: Boolean, onClick: () -> Unit) {
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(if (equipped) 3.dp else 1.5.dp, borderColor, shape)
-            .clickable(onClick = onClick)
+            .selectable(selected = equipped, role = Role.RadioButton, onClick = onClick)
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -92,7 +99,7 @@ private fun ThemeCell(t: ThemeSpec, equipped: Boolean, onClick: () -> Unit) {
             ThemePreview(t, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
             if (equipped) {
                 Icon(
-                    Icons.Default.Check, "Choisi", tint = MaterialTheme.colorScheme.onPrimary,
+                    Icons.Default.Check, null, tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.align(Alignment.TopStart).padding(4.dp).size(20.dp)
                         .clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary).padding(2.dp),
                 )
@@ -104,9 +111,10 @@ private fun ThemeCell(t: ThemeSpec, equipped: Boolean, onClick: () -> Unit) {
             fontFamily = t.titleFont, maxLines = 1, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        if (t.description.isNotEmpty()) {
+        val description = if (t.id == "auto" && Build.VERSION.SDK_INT < 31) "Le thème de base" else t.description
+        if (description.isNotEmpty()) {
             Text(
-                t.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
         }

@@ -1,12 +1,7 @@
 package fr.scodocprime.app.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -24,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
@@ -369,17 +365,18 @@ fun NoirOrDecor() {
     val tilt = LocalTilt.current
     val st = remember { NoDecorState() }
     val dens = LocalDensity.current.density
-    LaunchedEffect(st, touch) {
+    val moving = LocalMotion.current.on
+    LaunchedEffect(st, touch, moving) {
         st.lastTap = touch.taps.lastOrNull()?.id ?: 0L
         var last = 0L
-        while (true) {
+        do {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 last = now
                 st.step(dt, touch, dens)
                 st.tick.longValue = now
             }
-        }
+        } while (moving)
     }
     Spacer(
         Modifier
@@ -548,12 +545,7 @@ private class NoCardPos {
 @Composable
 fun noirOrCardModifier(): Modifier {
     val pos = remember { NoCardPos() }
-    val tr = rememberInfiniteTransition(label = "noCard")
-    val ph = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing)),
-        label = "noCardPh",
-    )
+    val ph = loop(7000, "noCard")
     val screenH = (LocalConfiguration.current.screenHeightDp * LocalDensity.current.density).coerceAtLeast(1f)
     return Modifier
         .onGloballyPositioned { pos.y = it.positionInRoot().y }
@@ -604,17 +596,8 @@ private const val NO_RAYS = 48
 
 @Composable
 fun NoirOrHeaderBackdrop(r: Releve, modifier: Modifier) {
-    val tr = rememberInfiniteTransition(label = "noHead")
-    val rot = tr.animateFloat(
-        initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(140_000, easing = LinearEasing)),
-        label = "noRot",
-    )
-    val pulse = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "noPulse",
-    )
+    val rot = loop(140_000, "noRot", to = 360f)
+    val pulse = loop(3800, "noPulse", easing = FastOutSlowInEasing, mode = RepeatMode.Reverse)
     val m = r.moyenne?.numeric
     val glow = when {
         m == null -> 0.75f
@@ -704,22 +687,15 @@ fun NoirOrHeaderBackdrop(r: Releve, modifier: Modifier) {
 
 @Composable
 fun noirOrMoyenneBrush(): Brush {
-    val tr = rememberInfiniteTransition(label = "noMoy")
-    val s by tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing)),
-        label = "noMoyS",
-    )
+    val s = loop(3600, "noMoy")
     val span = with(LocalDensity.current) { 150.dp.toPx() }
-    val x = s * span * 2f
-    return Brush.linearGradient(
-        0f to NO_DARK,
-        0.28f to NO_LIGHT,
-        0.5f to NO_GOLD,
-        0.62f to NO_CREAM,
-        0.72f to NO_GOLD,
-        1f to NO_GOLDEN,
-        start = Offset(x, 0f), end = Offset(x + span, span * 0.45f),
-        tileMode = TileMode.Mirror,
-    )
+    return remember(s, span) {
+        MovingBrush(s) { p ->
+            val x = p * span * 2f
+            LinearGradientShader(
+                Offset(x, 0f), Offset(x + span, span * 0.45f),
+                listOf(NO_DARK, NO_LIGHT, NO_GOLD, NO_CREAM, NO_GOLD, NO_GOLDEN), listOf(0f, 0.28f, 0.5f, 0.62f, 0.72f, 1f), TileMode.Mirror,
+            )
+        }
+    }
 }

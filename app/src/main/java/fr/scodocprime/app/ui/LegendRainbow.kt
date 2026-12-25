@@ -3,10 +3,6 @@ package fr.scodocprime.app.ui
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -14,18 +10,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -38,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
@@ -55,6 +52,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.flow.first
 
 private const val RB_SHOCK_S = 0.45f
 private const val RB_TRAIL = 64
@@ -85,8 +83,9 @@ private fun rbSeconds(frameNanos: Long): Float = ((frameNanos / 1_000_000L) % 3_
 @Composable
 private fun rbClock(): MutableFloatState {
     val s = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(s) {
-        while (true) withFrameNanos { n -> s.floatValue = rbSeconds(n) }
+    val moving = LocalMotion.current.on
+    LaunchedEffect(s, moving) {
+        do withFrameNanos { n -> s.floatValue = rbSeconds(n) } while (moving)
     }
     return s
 }
@@ -195,8 +194,14 @@ fun RainbowOverlay() {
     val dens = LocalDensity.current.density
     val st = remember { RbOverlayState() }
     val tick = remember { mutableIntStateOf(0) }
-    LaunchedEffect(st) {
-        while (true) withFrameNanos { n ->
+    val moving = LocalMotion.current.on
+    LaunchedEffect(st, moving) {
+        while (moving) {
+            if (st.primed && !st.active) {
+                snapshotFlow { touch.down || (touch.taps.lastOrNull()?.id ?: 0L) > st.lastTapId }.first { it }
+                st.lastNs = 0L
+            }
+            withFrameNanos { n ->
             val dt = if (st.lastNs == 0L) 0f else ((n - st.lastNs) / 1e9f).coerceIn(0f, 0.1f)
             st.lastNs = n
             st.t = rbSeconds(n)
@@ -241,6 +246,7 @@ fun RainbowOverlay() {
             val nowActive = alive || trailAlive || down
             if (nowActive || st.active) tick.intValue++
             st.active = nowActive
+            }
         }
     }
     Canvas(Modifier.fillMaxSize()) {
@@ -476,13 +482,10 @@ private fun DrawScope.rbCloud(c: Offset, a: Float, light: Boolean) {
 
 @Composable
 fun rainbowMoyenneBrush(length: Dp = 220.dp): Brush {
-    val tr = rememberInfiniteTransition(label = "rbMoy")
-    val p by tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
-        label = "rbMoyP",
-    )
+    val at = loop(2600, "rbMoy")
     val len = with(LocalDensity.current) { length.toPx() }
-    val s = p * len
-    return Brush.linearGradient(if (rainbowIsLight()) RB_TEXT_LIGHT else RB_TEXT_COLORS, start = Offset(s, 0f), end = Offset(s + len, 0f), tileMode = TileMode.Repeated)
+    val colors = if (rainbowIsLight()) RB_TEXT_LIGHT else RB_TEXT_COLORS
+    return remember(at, len, colors) {
+        MovingBrush(at) { p -> LinearGradientShader(Offset(p * len, 0f), Offset(p * len + len, 0f), colors, tileMode = TileMode.Repeated) }
+    }
 }

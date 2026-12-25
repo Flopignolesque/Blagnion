@@ -1,11 +1,6 @@
 package fr.scodocprime.app.ui
 
 import android.os.SystemClock
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -25,6 +20,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TileMode
@@ -672,10 +668,11 @@ fun AquariumDecor() {
     val tilt = LocalTilt.current
     val sim = remember(d) { AquaSim(d) }
     val frame = remember { mutableLongStateOf(0L) }
-    LaunchedEffect(sim) {
+    val moving = LocalMotion.current.on
+    LaunchedEffect(sim, moving) {
         sim.lastTapId = touch.taps.lastOrNull()?.id ?: 0L
         var last = 0L
-        while (true) {
+        do {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 last = now
@@ -691,7 +688,7 @@ fun AquariumDecor() {
                 sim.step(dt, p?.x ?: 0f, p?.y ?: 0f, touch.down && p != null, tilt.x)
                 frame.longValue = now
             }
-        }
+        } while (moving)
     }
     Canvas(Modifier.fillMaxSize()) {
         frame.longValue
@@ -728,12 +725,7 @@ fun aquariumCardModifier(): Modifier {
     val touch = LocalTouch.current
     val d = LocalDensity.current.density
     val fx = remember { AquaCardFx(touch.taps.lastOrNull()?.id ?: 0L) }
-    val tr = rememberInfiniteTransition(label = "aquaCard")
-    val ph = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(16000, easing = LinearEasing)),
-        label = "aquaCardPh",
-    )
+    val ph = loop(16_000, "aquaCard")
     return Modifier
         .onGloballyPositioned { fx.bounds = it.boundsInRoot() }
         .drawWithContent {
@@ -822,10 +814,11 @@ fun AquariumHeaderBackdrop(r: Releve, modifier: Modifier) {
     val fx = remember { AquaHeaderFx() }
     val time = remember { mutableFloatStateOf(0f) }
     val tint = noteColor(r.moyenne?.numeric).takeIf { r.moyenne?.numeric != null } ?: AQ_AQUA
-    LaunchedEffect(fx) {
+    val moving = LocalMotion.current.on
+    LaunchedEffect(fx, moving) {
         fx.seen = touch.taps.lastOrNull()?.id ?: 0L
         var last = 0L
-        while (true) {
+        do {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 last = now
@@ -840,7 +833,7 @@ fun AquariumHeaderBackdrop(r: Releve, modifier: Modifier) {
                 if (t > 3600f) t -= 3600f
                 time.floatValue = t
             }
-        }
+        } while (moving)
     }
     Canvas(modifier.onGloballyPositioned { fx.bounds = it.boundsInRoot() }) {
         val t = time.floatValue
@@ -919,23 +912,16 @@ fun AquariumHeaderBackdrop(r: Releve, modifier: Modifier) {
 @Composable
 fun aquariumMoyenneBrush(): Brush {
     val d = LocalDensity.current.density
-    val tr = rememberInfiniteTransition(label = "aquaMoy")
-    val ph = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(6000, easing = LinearEasing)),
-        label = "aquaMoyPh",
-    )
-    val step by remember { derivedStateOf { (ph.value * 120f).toInt() % 120 } }
-    return remember(step, d) {
-        val f = step / 120f
-        val len = 120f * d
-        val sx = f * 2f * len
-        val wob = sin(f * AQ_TAU) * len * 0.35f
-        Brush.linearGradient(
-            listOf(AQ_AQUA, AQ_WHITE, AQ_CORAL, AQ_WHITE, AQ_AQUA),
-            start = Offset(sx - len, -wob),
-            end = Offset(sx + len, len * 0.5f + wob),
-            tileMode = TileMode.Mirror,
-        )
+    val ph = loop(6000, "aquaMoy")
+    return remember(ph, d) {
+        MovingBrush(derivedStateOf { ((ph.value * 120f).toInt() % 120) / 120f }) { f ->
+            val len = 120f * d
+            val sx = f * 2f * len
+            val wob = sin(f * AQ_TAU) * len * 0.35f
+            LinearGradientShader(
+                Offset(sx - len, -wob), Offset(sx + len, len * 0.5f + wob),
+                listOf(AQ_AQUA, AQ_WHITE, AQ_CORAL, AQ_WHITE, AQ_AQUA), tileMode = TileMode.Mirror,
+            )
+        }
     }
 }

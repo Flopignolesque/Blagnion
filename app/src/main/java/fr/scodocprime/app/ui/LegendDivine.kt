@@ -1,10 +1,5 @@
 package fr.scodocprime.app.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -21,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.addOutline
@@ -41,6 +38,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.flow.first
 
 private const val DV_TAU = 6.2831855f
 private const val DV_RING_LIFE = 1.2f
@@ -135,15 +133,16 @@ private class DvSky {
 }
 
 @Composable
-fun DivineDecor() {
+private fun DivineSky() {
     val touch = LocalTouch.current
     val dens = LocalDensity.current.density
     val sim = remember { DvSky().also { s -> s.lastTap = touch.taps.lastOrNull()?.id ?: 0L } }
     val tick = remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(sim) {
+    val moving = LocalMotion.current.on
+    LaunchedEffect(sim, moving) {
         var last = 0L
-        while (true) {
+        do {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 last = now
@@ -171,7 +170,7 @@ fun DivineDecor() {
                 sim.step(dt, dens)
                 tick.longValue = now
             }
-        }
+        } while (moving)
     }
 
     Spacer(
@@ -349,12 +348,7 @@ fun DivineDecor() {
 fun divineCardModifier(): Modifier {
     val shape = MaterialTheme.shapes.medium
     val off = remember { Random.nextFloat() }
-    val tr = rememberInfiniteTransition(label = "dvCard")
-    val p = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
-        label = "dvCardP",
-    )
+    val p = loop(8000, "dvCard")
     return Modifier.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val path = Path().apply { addOutline(outline) }
@@ -393,12 +387,7 @@ fun divineCardModifier(): Modifier {
 
 @Composable
 fun divineHeaderModifier(): Modifier {
-    val tr = rememberInfiniteTransition(label = "dvLev")
-    val p = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing)),
-        label = "dvLevP",
-    )
+    val p = loop(5200, "dvLev")
     return Modifier.graphicsLayer {
         translationY = sin(p.value * DV_TAU) * 4.dp.toPx()
     }
@@ -408,12 +397,7 @@ fun divineHeaderModifier(): Modifier {
 fun DivineHeaderBackdrop(r: Releve, modifier: Modifier) {
     val m = r.moyenne?.numeric
     val power = if (m == null) 0.6f else 0.55f + 0.45f * (m / 20.0).toFloat().coerceIn(0f, 1f)
-    val tr = rememberInfiniteTransition(label = "dvHead")
-    val p = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-        label = "dvHeadP",
-    )
+    val p = loop(60_000, "dvHead")
     Spacer(
         modifier.drawWithCache {
             val d = density
@@ -508,24 +492,17 @@ fun DivineHeaderBackdrop(r: Releve, modifier: Modifier) {
 
 @Composable
 fun divineMoyenneBrush(): Brush {
-    val tr = rememberInfiniteTransition(label = "dvMoy")
-    val p by tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing)),
-        label = "dvMoyP",
-    )
-    val x = -500f + 1400f * p
-    return Brush.linearGradient(
-        0f to DvGoldDeep,
-        0.40f to DvGoldMid,
-        0.47f to DvGoldLight,
-        0.50f to DvCream,
-        0.53f to DvGoldLight,
-        0.60f to DvGoldMid,
-        1f to DvGoldDeep,
-        start = Offset(x - 300f, 0f),
-        end = Offset(x + 300f, 160f),
-    )
+    val at = loop(4200, "dvMoy")
+    return remember(at) {
+        MovingBrush(at) { p ->
+            val x = -500f + 1400f * p
+            LinearGradientShader(
+                Offset(x - 300f, 0f), Offset(x + 300f, 160f),
+                listOf(DvGoldDeep, DvGoldMid, DvGoldLight, DvCream, DvGoldLight, DvGoldMid, DvGoldDeep),
+                listOf(0f, 0.40f, 0.47f, 0.50f, 0.53f, 0.60f, 1f),
+            )
+        }
+    }
 }
 
 private class DvFeatherPaths(val vane: Path, val barbs: Path, val rachis: Path)
@@ -620,6 +597,8 @@ private class DvFeathers {
         }
     }
 
+    val flying: Boolean get() = (ambient until n).any { alive[it] }
+
     fun step(dt: Float, d: Float) {
         val dampY = max(0f, 1f - 2.2f * dt)
         val dampX = max(0f, 1f - 1.8f * dt)
@@ -647,16 +626,31 @@ private class DvFeathers {
 }
 
 @Composable
-fun DivineOverlay() {
+fun DivineOverlay() = Feathers(front = true)
+
+@Composable
+fun DivineDecor() {
+    DivineSky()
+    Feathers(front = false)
+}
+
+@Composable
+private fun Feathers(front: Boolean) {
     val touch = LocalTouch.current
     val dens = LocalDensity.current.density
     val fp = remember(dens) { dvBuildFeather(28f * dens) }
     val sim = remember { DvFeathers().also { s -> s.lastTap = touch.taps.lastOrNull()?.id ?: 0L } }
     val tick = remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(sim) {
+    val moving = LocalMotion.current.on
+    LaunchedEffect(sim, moving) {
+        if (front && !moving) return@LaunchedEffect
         var last = 0L
-        while (true) {
+        do {
+            if (front && sim.inited && !sim.flying) {
+                snapshotFlow { touch.taps.lastOrNull()?.id ?: 0L }.first { it > sim.lastTap }
+                last = 0L
+            }
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 last = now
@@ -665,13 +659,13 @@ fun DivineOverlay() {
                 for (tp in touch.taps) {
                     if (tp.id > sim.lastTap) {
                         sim.lastTap = tp.id
-                        if (sim.inited) sim.burst(tp.pos.x, tp.pos.y, dens)
+                        if (sim.inited && front) sim.burst(tp.pos.x, tp.pos.y, dens)
                     }
                 }
                 if (sim.inited) sim.step(dt, dens)
                 tick.longValue = now
             }
-        }
+        } while (moving || !sim.inited)
     }
 
     val shadowColor = Color(0xFF6B5018)
@@ -686,7 +680,7 @@ fun DivineOverlay() {
         if (!sim.inited) return@Canvas
         val d = density
         val t = sim.t
-        for (i in 0 until sim.n) {
+        for (i in (if (front) sim.ambient until sim.n else 0 until sim.ambient)) {
             if (!sim.alive[i]) continue
             val phase = t * sim.freq[i] + sim.ph[i]
             val x = sim.x0[i] + sim.amp[i] * sin(phase)

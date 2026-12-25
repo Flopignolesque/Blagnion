@@ -73,7 +73,7 @@ data class ScreenTexts(val loginTitle: String, val loginSubtitle: String, val lo
 val ThemeSpec.screenTexts: ScreenTexts
     get() = when (id) {
         "casino" -> ScreenTexts("CASINO ROYAL", "Présentez votre carte de membre", "🔒 Coffre-fort verrouillé")
-        "kawaii" -> ScreenTexts("Blagnion-chan UwU", "Connecte-toi senpai~ (◕‿◕✿)", "C'est verrouillé… baka !")
+        "kawaii" -> ScreenTexts("Blagnion-chan UwU", "Connecte-toi senpai~ (◕‿◕✿)", "C'est verrouillé… baka\u00A0!")
         "bureau98" -> ScreenTexts("Bienvenue", "Tapez votre nom d'utilisateur et mot de passe", "Ordinateur verrouillé. Appuyez sur Ctrl+Alt+Suppr.")
         "divin" -> ScreenTexts("Les portes du ciel", "Saint Pierre vérifie ton identité", "Le paradis est fermé pour l'instant")
         "cosmos" -> ScreenTexts("Station Blagnion", "Séquence d'amarrage", "Sas verrouillé")

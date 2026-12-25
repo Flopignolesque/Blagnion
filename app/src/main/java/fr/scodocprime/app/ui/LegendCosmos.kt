@@ -1,10 +1,5 @@
 package fr.scodocprime.app.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -175,16 +170,17 @@ fun CosmosDecor() {
     val frame = remember { mutableLongStateOf(0L) }
     val touch = LocalTouch.current
     val tilt = LocalTilt.current
-    LaunchedEffect(sim, touch) {
+    val moving = LocalMotion.current.on
+    LaunchedEffect(sim, touch, moving) {
         var last = 0L
-        while (true) {
+        do {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 last = now
                 sim.step(dt, touch)
                 frame.longValue = now
             }
-        }
+        } while (moving)
     }
     val planetPath = remember { Path() }
     val planetR = remember { floatArrayOf(-1f) }
@@ -403,12 +399,7 @@ private fun DrawScope.cosmosPlanet(pc: Offset, r: Float, unitPath: Path, t: Floa
 
 @Composable
 fun cosmosCardModifier(): Modifier {
-    val tr = rememberInfiniteTransition(label = "cosmosCard")
-    val phase = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing)),
-        label = "cosmosCardPhase",
-    )
+    val phase = loop(9000, "cosmosCard")
     return Modifier.drawWithCache {
         val corner = 12.dp.toPx()
         val sw = 1.3.dp.toPx()
@@ -474,12 +465,7 @@ private val CosmosOrbitTurns = intArrayOf(9, 7, 5, 4, 3, 3, 2, 2)
 fun CosmosHeaderBackdrop(r: Releve, modifier: Modifier) {
     val ues = r.ues
     val measurer = rememberTextMeasurer()
-    val tr = rememberInfiniteTransition(label = "cosmosOrbit")
-    val clock = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(120_000, easing = LinearEasing)),
-        label = "cosmosOrbitClock",
-    )
+    val clock = loop(120_000, "cosmosOrbit")
     val colors = remember(ues) { ues.map { noteColor(it.moyenne?.numeric) } }
     val codes = remember(ues) { ues.map { it.code } }
     val phases = remember(ues) { FloatArray(ues.size) { i -> (i * 0.37f + 0.11f) % 1f } }
@@ -582,11 +568,18 @@ private fun DrawScope.cosmosUePlanet(
             style = Stroke(0.8f * u),
         )
     }
-    val la = ((a - 0.55f) / 0.45f).coerceIn(0f, 1f)
-    if (la > 0.05f) {
-        drawText(label, topLeft = Offset(x + pr + 3f * u, y - label.size.height / 2f), alpha = la * 0.9f)
-    }
+    val left = x + pr + 3f * u
+    val top = y - label.size.height / 2f
+    val room = min(
+        min(left - (star.x + COSMOS_NUMBER_W * u), size.width - 4f * u - (left + label.size.width)),
+        min(top - (star.y - COSMOS_NUMBER_H * u), star.y + COSMOS_NUMBER_H * u - (top + label.size.height)),
+    )
+    val la = ((a - 0.55f) / 0.45f).coerceIn(0f, 1f) * (room / (8f * u)).coerceIn(0f, 1f)
+    if (la > 0.05f) drawText(label, topLeft = Offset(left, top), alpha = la * 0.9f)
 }
+
+private const val COSMOS_NUMBER_W = 122f
+private const val COSMOS_NUMBER_H = 44f
 
 private class CosmosSlideBrush(private val shift: State<Float>) : ShaderBrush() {
     override fun createShader(size: Size): Shader {
@@ -608,11 +601,6 @@ private class CosmosSlideBrush(private val shift: State<Float>) : ShaderBrush() 
 
 @Composable
 fun cosmosMoyenneBrush(): Brush {
-    val tr = rememberInfiniteTransition(label = "cosmosMoy")
-    val shift = tr.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing)),
-        label = "cosmosMoyShift",
-    )
+    val shift = loop(7000, "cosmosMoy")
     return remember(shift) { CosmosSlideBrush(shift) }
 }

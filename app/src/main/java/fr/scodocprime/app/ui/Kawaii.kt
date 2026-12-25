@@ -1,10 +1,5 @@
 package fr.scodocprime.app.ui
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,11 +27,7 @@ fun KawaiiBackground(modifier: Modifier = Modifier) {
         val random = Random(22)
         List(22) { Triple(random.nextFloat(), random.nextFloat(), random.nextFloat()) }
     }
-    val p = rememberInfiniteTransition(label = "kawaii").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(48_000, easing = LinearEasing)),
-        label = "kawaii",
-    )
+    val p = loop(48_000, "kawaii")
     val colors = if (dark) listOf(Color(0x2E9B5DE5), Color(0x29FF8CC6)) else listOf(Color(0x1AFF2E93), Color(0x1A00B7F0))
     val heartColor = if (dark) Color(0xFFFF8CC6) else Color(0xFFFF5FAF)
     val starColor = if (dark) Color(0xFFFFF59D) else Color(0xFFFFC233)

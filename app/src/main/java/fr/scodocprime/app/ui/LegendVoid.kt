@@ -3,9 +3,6 @@ package fr.scodocprime.app.ui
 import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +22,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -45,13 +44,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.scodocprime.app.data.Releve
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
+import kotlinx.coroutines.launch
 
 private const val VD_TWO_PI = (2.0 * PI).toFloat()
 private val VD_DUST = Color(0xFF9A9A9A)
@@ -221,9 +220,10 @@ fun VoidDecor() {
     val widths = remember(words) { FloatArray(words.size) { words[it].size.width.toFloat() } }
     val heights = remember(words) { FloatArray(words.size) { words[it].size.height.toFloat() } }
     var frame by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(sim, widths) {
+    val moving = LocalMotion.current.on
+    LaunchedEffect(sim, widths, moving) {
         var last = 0L
-        while (true) {
+        do {
             androidx.compose.runtime.withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 last = now
@@ -232,7 +232,7 @@ fun VoidDecor() {
                 sim.step(dt, touch.pos, active, widths, heights)
                 frame = now
             }
-        }
+        } while (moving)
     }
     Canvas(Modifier.fillMaxSize()) {
         if (frame < 0L) return@Canvas
@@ -284,11 +284,7 @@ fun voidCardModifier(): Modifier {
     val touch = LocalTouch.current
     val fx = remember { VdCardFx() }
     val crumble = remember { Animatable(1f) }
-    val breath = rememberInfiniteTransition(label = "voidCard").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing)),
-        label = "breath",
-    )
+    val breath = loop(7000, "voidCard")
     LaunchedEffect(touch) {
         var seen = touch.taps.lastOrNull()?.id ?: 0L
         snapshotFlow { touch.taps.lastOrNull() }.collect { tap ->
@@ -386,11 +382,7 @@ fun VoidHeaderBackdrop(r: Releve, modifier: Modifier) {
     val m = r.moyenne?.numeric
     val holeScale = remember(m) { if (m == null) 1f else (1f + ((20.0 - m.coerceIn(0.0, 20.0)) / 20.0).toFloat() * 0.3f) }
     val specks = remember { VdSpecks(16) }
-    val phase = rememberInfiniteTransition(label = "voidHole").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-        label = "p",
-    )
+    val phase = loop(60_000, "voidHole")
     Spacer(
         modifier.drawWithCache {
             val c = Offset(min(84.dp.toPx(), size.width * 0.3f), size.height * 0.40f)
@@ -463,11 +455,11 @@ fun VoidHeaderBackdrop(r: Releve, modifier: Modifier) {
 
 @Composable
 fun voidMoyenneBrush(): Brush {
-    val p by rememberInfiniteTransition(label = "voidBrush").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing)),
-        label = "p",
-    )
+    val at = loop(24_000, "voidBrush")
+    return remember(at) { MovingBrush(at) { voidShader(it) } }
+}
+
+private fun voidShader(p: Float): Shader {
     val wave = sin(p * VD_TWO_PI * 4f)
     val wave2 = sin(p * VD_TWO_PI * 3f + 1f)
     val flick = 0.6f * sin(p * VD_TWO_PI * 37f) + 0.4f * sin(p * VD_TWO_PI * 53f + 2f)
@@ -479,12 +471,8 @@ fun voidMoyenneBrush(): Brush {
     val midC = Color(mid, mid, mid, 1f)
     val x0 = -40f + 160f * wave2 - 120f * suck
     val span = 300f - 170f * suck
-    return Brush.linearGradient(
-        0f to hiC,
-        (0.5f + 0.15f * wave) to midC,
-        1f to hiC,
-        start = Offset(x0, 0f),
-        end = Offset(x0 + span, 60f),
-        tileMode = TileMode.Mirror,
+    return LinearGradientShader(
+        Offset(x0, 0f), Offset(x0 + span, 60f),
+        listOf(hiC, midC, hiC), listOf(0f, 0.5f + 0.15f * wave, 1f), TileMode.Mirror,
     )
 }

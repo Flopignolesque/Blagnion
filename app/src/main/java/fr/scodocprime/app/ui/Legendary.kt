@@ -1,13 +1,27 @@
 package fr.scodocprime.app.ui
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -18,10 +32,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import fr.scodocprime.app.data.Releve
 
 data class Tap(val id: Long, val pos: Offset, val time: Long)
@@ -47,8 +68,52 @@ class TiltState {
 val LocalTouch = staticCompositionLocalOf { TouchState() }
 val LocalTilt = staticCompositionLocalOf { TiltState() }
 
+class Motion(private val allowed: () -> Boolean) {
+    val on: Boolean get() = allowed()
+}
+
+val LocalMotion = staticCompositionLocalOf { Motion { true } }
+
+private fun motionAllowed(ctx: Context): Boolean =
+    ctx.getSystemService(PowerManager::class.java)?.isPowerSaveMode != true &&
+        Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+
+@Composable
+fun rememberMotionAllowed(): State<Boolean> {
+    val ctx = LocalContext.current
+    val allowed = remember { mutableStateOf(motionAllowed(ctx)) }
+    LifecycleResumeEffect(ctx) {
+        allowed.value = motionAllowed(ctx)
+        val changes = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                allowed.value = motionAllowed(ctx)
+            }
+        }
+        ContextCompat.registerReceiver(ctx, changes, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        onPauseOrDispose { ctx.unregisterReceiver(changes) }
+    }
+    return allowed
+}
+
+private const val STILL = 0.35f
+
+@Composable
+fun loop(ms: Int, label: String, to: Float = 1f, easing: Easing = LinearEasing, mode: RepeatMode = RepeatMode.Restart): State<Float> {
+    if (!LocalMotion.current.on) return remember { mutableFloatStateOf(STILL * to) }
+    return rememberInfiniteTransition(label = label).animateFloat(
+        initialValue = 0f, targetValue = to,
+        animationSpec = infiniteRepeatable(tween(ms, easing = easing), mode),
+        label = label,
+    )
+}
+
+class MovingBrush(private val at: State<Float>, private val make: (Float) -> Shader) : ShaderBrush() {
+    override fun createShader(size: Size): Shader = make(at.value)
+}
+
 val ThemeSpec.legendary: Boolean get() = id in LEGEND_IDS
 private val LEGEND_IDS = setOf("cosmos", "aquarium", "noiror", "arcenciel", "neant", "divin")
+val ThemeSpec.tilts: Boolean get() = id in setOf("cosmos", "aquarium", "noiror", "arcenciel")
 
 fun Modifier.trackTouches(state: TouchState): Modifier = pointerInput(state) {
     awaitPointerEventScope {
@@ -80,8 +145,8 @@ fun Modifier.trackTouches(state: TouchState): Modifier = pointerInput(state) {
 fun rememberTilt(enabled: Boolean): TiltState {
     val tilt = remember { TiltState() }
     val ctx = LocalContext.current
-    DisposableEffect(enabled) {
-        if (!enabled) return@DisposableEffect onDispose { }
+    LifecycleResumeEffect(enabled) {
+        if (!enabled) return@LifecycleResumeEffect onPauseOrDispose { }
         val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         var restY = Float.NaN
@@ -97,7 +162,7 @@ fun rememberTilt(enabled: Boolean): TiltState {
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
         if (sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { sm.unregisterListener(l) }
+        onPauseOrDispose { sm.unregisterListener(l) }
     }
     return tilt
 }
@@ -129,6 +194,7 @@ fun legendCardModifier(id: String): Modifier = when (id) {
 @Composable
 fun legendHeaderModifier(id: String): Modifier = when (id) {
     "divin" -> divineHeaderModifier()
+    "aquarium" -> Modifier.background(Color(0xFF031220).copy(alpha = 0.5f), RoundedCornerShape(20.dp))
     else -> Modifier
 }
 

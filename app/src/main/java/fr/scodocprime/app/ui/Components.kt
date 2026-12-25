@@ -1,12 +1,10 @@
 package fr.scodocprime.app.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,17 +26,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,16 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         text,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
-        modifier = modifier.padding(top = 12.dp, start = 4.dp),
+        modifier = modifier.padding(top = 12.dp, start = 4.dp).semantics { heading() },
+    )
+}
+
+@Composable
+fun CapFont(max: Float = 1.3f, content: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    if (d.fontScale <= max) content()
+    else androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, max), content = content,
     )
 }
 
@@ -85,7 +95,7 @@ fun <T> EvenRows(items: List<T>, minCell: androidx.compose.ui.unit.Dp, cell: @Co
 
 @Composable
 fun ErrorCard(msg: String) {
-    AppCard(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+    AppCard(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.onErrorContainer)
             Spacer(Modifier.width(12.dp))
@@ -134,26 +144,28 @@ fun AppCard(
     colors: androidx.compose.material3.CardColors = CardDefaults.cardColors(),
     border: androidx.compose.foundation.BorderStroke? = null,
     spectrum: Int? = null,
+    onClick: (() -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val spec = LocalAppTheme.current
+    @Composable
+    fun Shell(m: Modifier, c: androidx.compose.material3.CardColors, b: androidx.compose.foundation.BorderStroke?) =
+        if (onClick == null) Card(modifier = m, colors = c, border = b, content = content)
+        else Card(onClick = onClick, modifier = m, colors = c, border = b, content = content)
     if (spec.card == CardKind.Glass && MaterialTheme.colorScheme.run { colors.containerColor == surfaceContainerHighest || colors.containerColor == secondaryContainer }) {
         val order = LocalSpectrumOrder.current
         val index = spectrum ?: LocalCardSlot.current ?: androidx.compose.runtime.saveable.rememberSaveable { order.next++ }
         androidx.compose.runtime.CompositionLocalProvider(LocalCardColor provides cardColor(index)) {
-            Card(
-                modifier = modifier.then(legendCardModifier(spec.id)),
-                colors = colors.copy(containerColor = androidx.compose.ui.graphics.Color.Transparent), border = border, content = content,
-            )
+            Shell(modifier.then(legendCardModifier(spec.id)), colors.copy(containerColor = androidx.compose.ui.graphics.Color.Transparent), border)
         }
         return
     }
     val fx = if (spec.legendary && spec.card != CardKind.Glass) legendCardModifier(spec.id) else Modifier
-    Card(modifier = modifier.then(fx), colors = colors, border = border ?: themeBorder(), content = content)
+    Shell(modifier.then(fx), colors, border ?: themeBorder())
 }
 
 @Composable
-fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? = null) {
+fun NotePill(value: String?, real: Boolean, big: Boolean = false) {
     val spec = LocalAppTheme.current
     val cs = MaterialTheme.colorScheme
     val v = value.toD()
@@ -166,9 +178,9 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
     @Composable
     fun plain(bg: androidx.compose.ui.graphics.Color, fg: androidx.compose.ui.graphics.Color, label: String,
               shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
-              border: androidx.compose.foundation.BorderStroke? = null, mod: Modifier = Modifier) {
+              border: androidx.compose.foundation.BorderStroke? = null) {
         Box(
-            mod.clip(shape).background(bg)
+            Modifier.clip(shape).background(bg)
                 .then(if (border != null) Modifier.border(border, shape) else Modifier)
                 .padding(horizontal = padH, vertical = padV),
             contentAlignment = Alignment.Center,
@@ -181,46 +193,10 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
     }
     when (spec.pill) {
         Pill.Default -> plain(c.copy(alpha = 0.15f), c, txt)
-        Pill.RedCircle -> {
-            val red = androidx.compose.ui.graphics.Color(0xFFD32F2F)
-            Box(
-                Modifier.graphicsLayer { rotationZ = -6f }
-                    .border(2.dp, red, androidx.compose.foundation.shape.CircleShape)
-                    .padding(horizontal = padH, vertical = padV),
-                contentAlignment = Alignment.Center,
-            ) { Text("$txt/20", color = red, fontSize = fs, fontWeight = FontWeight.Bold, maxLines = 1) }
-        }
-        Pill.Terminal -> Text("[ $txt ]", color = c, fontSize = fs, fontWeight = FontWeight.Bold, maxLines = 1)
-        Pill.Boxed -> plain(cs.onSurface, cs.surface, txt, RoundedCornerShape(0.dp))
-        Pill.Scoreboard -> plain(
-            androidx.compose.ui.graphics.Color(0xFF0A0A0A), cs.tertiary, txt, RoundedCornerShape(4.dp),
-            androidx.compose.foundation.BorderStroke(2.dp, cs.tertiary),
-        )
-        Pill.Neon -> plain(c.copy(alpha = 0.12f), c, txt, RoundedCornerShape(50), androidx.compose.foundation.BorderStroke(2.dp, c))
         Pill.Mono -> plain(
             androidx.compose.ui.graphics.Color.Transparent, cs.onSurface, txt, RoundedCornerShape(0.dp),
             androidx.compose.foundation.BorderStroke(1.dp, cs.onSurface),
         )
-        Pill.Ticker -> {
-            val ref = moy.toD() ?: 10.0
-            val up = (v ?: 0.0) >= ref
-            val col = if (up) cs.primary else cs.tertiary
-            val delta = v?.let { it - ref }
-            val d = delta?.let { (if (it >= 0) "+" else "−") + fmt(kotlin.math.abs(it)) } ?: ""
-            plain(col.copy(alpha = 0.15f), col, (if (up) "▲ " else "▼ ") + txt + if (big && d.isNotEmpty()) "  $d" else "",
-                RoundedCornerShape(4.dp))
-        }
-        Pill.Weather -> {
-            val w = when {
-                v == null -> "🌫️"
-                v >= 16 -> "☀️"
-                v >= 12 -> "🌤️"
-                v >= 10 -> "⛅"
-                v >= 8 -> "🌧️"
-                else -> "⛈️"
-            }
-            plain(c.copy(alpha = 0.15f), c, "$w $txt", RoundedCornerShape(50))
-        }
         Pill.Emoji -> {
             val (hi, mid, lo) = spec.pillEmojis
             val e = when {
@@ -231,7 +207,6 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
             }
             plain(c.copy(alpha = 0.15f), c, "$txt $e", RoundedCornerShape(50))
         }
-        Pill.Roman -> plain(cs.primaryContainer, cs.primary, v?.let { roman(it) } ?: txt, RoundedCornerShape(2.dp))
         Pill.Chip -> {
             val d = if (big) 64.dp else 48.dp
             Box(
@@ -252,7 +227,6 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
                     fontSize = if (big) 18.sp else 13.sp, maxLines = 1)
             }
         }
-        Pill.Flower -> plain(cs.primaryContainer, cs.primary, "🌸 $txt", RoundedCornerShape(50))
         Pill.Bevel -> Box(
             Modifier.background(androidx.compose.ui.graphics.Color(0xFFC0C0C0))
                 .drawBehind {
@@ -265,8 +239,6 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
                 .padding(horizontal = padH, vertical = padV),
             contentAlignment = Alignment.Center,
         ) { Text(txt, color = if ((v ?: 0.0) < 10) androidx.compose.ui.graphics.Color(0xFF800000) else androidx.compose.ui.graphics.Color.Black, fontWeight = FontWeight.Bold, fontSize = fs) }
-        Pill.PixelBox -> plain(cs.onSurface, cs.background.takeIf { it.alpha > 0f } ?: cs.surface, txt, RoundedCornerShape(0.dp),
-            androidx.compose.foundation.BorderStroke(2.dp, cs.onSurface))
         Pill.Bubble -> {
             val d = if (big) 62.dp else 46.dp
             Box(
@@ -280,32 +252,16 @@ fun NotePill(value: String?, real: Boolean, big: Boolean = false, moy: String? =
             if (LocalRootBackground.current.luminance() > 0.5f) cs.primaryContainer else androidx.compose.ui.graphics.Color.Black,
             cs.primary, txt, RoundedCornerShape(2.dp), androidx.compose.foundation.BorderStroke(1.5.dp, cs.primary),
         )
-        Pill.Holo -> Box(
-            Modifier.clip(RoundedCornerShape(50))
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(
-                    androidx.compose.ui.graphics.Color(0xFFFFC2F0), androidx.compose.ui.graphics.Color(0xFFB2FFF2),
-                    androidx.compose.ui.graphics.Color(0xFFE0E0FF), androidx.compose.ui.graphics.Color(0xFFFFF5B2),
-                )))
-                .padding(horizontal = padH, vertical = padV),
-            contentAlignment = Alignment.Center,
-        ) { Text(txt, color = androidx.compose.ui.graphics.Color(0xFF1A1A2E), fontWeight = FontWeight.Black, fontSize = fs) }
         Pill.Spectrum -> Box(
             Modifier.clip(RoundedCornerShape(50)).rainbowPill().padding(horizontal = padH, vertical = padV),
             contentAlignment = Alignment.Center,
         ) { Text(txt, color = rainbowPillInk(), fontWeight = FontWeight.Black, fontSize = fs, maxLines = 1) }
-        Pill.Glitch -> Box(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
-            Text(txt, color = androidx.compose.ui.graphics.Color(0xCCFF2BD6), fontSize = fs, fontWeight = FontWeight.Black,
-                modifier = Modifier.offset(x = (-2).dp, y = 1.dp))
-            Text(txt, color = androidx.compose.ui.graphics.Color(0xCC00F0FF), fontSize = fs, fontWeight = FontWeight.Black,
-                modifier = Modifier.offset(x = 2.dp, y = (-1).dp))
-            Text(txt, color = c, fontSize = fs, fontWeight = FontWeight.Black)
-        }
     }
 }
 
 @Composable
 fun PromoBar(note: NoteVal, modifier: Modifier = Modifier) {
-    val mine = note.numeric ?: return
+    val mine = note.numeric
     val min = note.min.toD()
     val max = note.max.toD()
     val moy = note.moy.toD()
@@ -326,8 +282,10 @@ fun PromoBar(note: NoteVal, modifier: Modifier = Modifier) {
             if (moy != null) {
                 drawLine(moyC, Offset(x(moy), y - r), Offset(x(moy), y + r), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
             }
-            drawCircle(Color.White, radius = r, center = Offset(x(mine), y))
-            drawCircle(dot, radius = 5.dp.toPx(), center = Offset(x(mine), y))
+            if (mine != null) {
+                drawCircle(Color.White, radius = r, center = Offset(x(mine), y))
+                drawCircle(dot, radius = 5.dp.toPx(), center = Offset(x(mine), y))
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("0", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -378,7 +336,7 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
     val myIdx = mine?.toInt()?.coerceIn(0, n - 1)
     val base = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
     val hi = noteColor(mine)
-    val axis = MaterialTheme.colorScheme.outlineVariant
+    val axis = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
     val kawaii = LocalKawaii.current
     Column(modifier) {
         Text(
@@ -416,7 +374,7 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
             val below = bins.take(myIdx).sum()
             val pct = (below * 100.0 / total).toInt()
             if (pct > 0) Text(
-                if (kawaii) "T'es devant $pct % de la promo, sugoi~" else "Tu fais mieux qu'au moins $pct % de la promo",
+                if (kawaii) "T'es devant $pct\u00A0% de la promo, sugoi~" else "Tu fais mieux qu'au moins $pct\u00A0% de la promo",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -426,14 +384,7 @@ fun Histogram(bins: List<Int>, mine: Double?, modifier: Modifier = Modifier) {
 
 @Composable
 fun Sparkles(modifier: Modifier = Modifier) {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "sparkles")
-    val phase by t.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(4000, easing = androidx.compose.animation.core.LinearEasing),
-        ),
-        label = "phase",
-    )
+    val phase by loop(4000, "sparkles")
     val seeds = androidx.compose.runtime.remember { List(14) { Triple(Math.random().toFloat(), Math.random().toFloat(), Math.random().toFloat()) } }
     Canvas(modifier) {
         seeds.forEach { (x, y0, s) ->
@@ -456,8 +407,10 @@ fun Sparkles(modifier: Modifier = Modifier) {
     }
 }
 
+data class Fresh(val at: Long? = null, val failed: Boolean = false, val busy: Boolean = false)
+
 @Composable
-fun Freshness(at: Long?, failed: Boolean, busy: Boolean = false, modifier: Modifier = Modifier) {
+fun Freshness(at: Long?, failed: Boolean, busy: Boolean = false, modifier: Modifier = Modifier, onProblem: (() -> Unit)? = null) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.1.sp)
     if (busy) {
@@ -476,7 +429,7 @@ fun Freshness(at: Long?, failed: Boolean, busy: Boolean = false, modifier: Modif
         color = if (failed) red else soft,
         fontWeight = if (failed) FontWeight.Bold else FontWeight.Normal,
         style = style, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        modifier = modifier,
+        modifier = if (failed && onProblem != null) modifier.clickable(onClickLabel = "Voir le problème", onClick = onProblem) else modifier,
     )
 }
 
