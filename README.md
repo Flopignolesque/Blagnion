@@ -25,8 +25,10 @@ Chaque push recompile l'APK avec GitHub Actions. Les nouvelles versions s'instal
 
 ### Sur iPhone (ou n'importe quel navigateur) : le site
 
-La même appli existe en site installable, avec la même DA, les mêmes thèmes, l'emploi du temps, les mails et les notifications :
+Blagnion existe aussi en site installable, avec la même DA, les mêmes thèmes, les notes, le simulateur, l'emploi du temps et les notifications :
 <https://scodocprime-web.florian-taesch-wolffer-gaming.workers.dev>
+
+Il n'a pas tout : pas d'onglet Examens, et les mails et Iris s'ouvrent dans le navigateur, où il faut se connecter soi-même.
 
 1. Ouvre le lien dans **Safari**.
 2. Bouton **Partager** → **Sur l'écran d'accueil** → **Ajouter**.
