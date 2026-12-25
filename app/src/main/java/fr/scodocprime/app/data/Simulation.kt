@@ -23,6 +23,7 @@ object Sim {
     sealed interface Need {
         data class AtLeast(val note: Double) : Need
         data object Safe : Need
+        data object Nothing : Need
         data class Impossible(val note: Double?) : Need
     }
 
@@ -45,9 +46,6 @@ object Sim {
 
     private fun coefOf(e: Evaluation): Double = e.coef.toD() ?: 1.0
 
-    private fun inTime(e: Evaluation, until: String?): Boolean =
-        until == null || e.date?.take(10)?.let { it <= until } == true
-
     private fun countingUes(r: Releve, code: String): List<String> =
         r.uesOf(code).filter { (it.second.coef ?: 0.0) > 0 }.map { it.first.code }
 
@@ -69,6 +67,10 @@ object Sim {
         return ta.size - tb.size
     }
 
+    fun countsIn(r: Releve, p: Pending, ue: String): Boolean = p.eval.poidsIn(ue) > 0 && ue in countingUes(r, p.module.code)
+
+    fun isUnder(avg: Double?, goal: Double): Boolean = avg != null && avg < goal - 1e-9
+
     fun pending(r: Releve): List<Pending> = r.modules.sortedWith(moduleOrder).flatMap { m ->
         val ues = countingUes(r, m.code)
         m.evaluations.filter { e ->
@@ -76,11 +78,11 @@ object Sim {
         }.map { Pending(m, it) }
     }
 
-    private fun moduleInUe(m: Module, ue: String, notes: Map<String, Double>, until: String?): Double? {
+    private fun moduleInUe(m: Module, ue: String, notes: Map<String, Double>): Double? {
         var sum = 0.0
         var w = 0.0
         for (e in m.evaluations) {
-            if (e.type != Evaluation.NORMALE || !inTime(e, until)) continue
+            if (e.type != Evaluation.NORMALE) continue
             val c = coefOf(e) * e.poidsIn(ue)
             if (c <= 0) continue
             val n = noteOf(e, notes) ?: continue
@@ -88,7 +90,7 @@ object Sim {
             w += c
         }
         var avg = if (w > 0) sum / w else null
-        val special = m.evaluations.filter { it.type != Evaluation.NORMALE && inTime(it, until) }
+        val special = m.evaluations.filter { it.type != Evaluation.NORMALE }
         special.filter { it.type == Evaluation.RATTRAPAGE }.mapNotNull { noteOf(it, notes) }.maxOrNull()?.let { rat ->
             if (avg == null || rat > avg!!) avg = rat.coerceIn(0.0, 20.0)
         }
@@ -99,11 +101,11 @@ object Sim {
         return avg?.let { (it + bonus).coerceIn(0.0, 20.0) }
     }
 
-    private fun plainModule(m: Module, notes: Map<String, Double>, until: String?): Double? {
+    private fun plainModule(m: Module, notes: Map<String, Double>): Double? {
         var sum = 0.0
         var w = 0.0
         for (e in m.evaluations) {
-            if (e.type != Evaluation.NORMALE || !inTime(e, until)) continue
+            if (e.type != Evaluation.NORMALE) continue
             val n = noteOf(e, notes) ?: continue
             val c = coefOf(e)
             if (c <= 0) continue
@@ -113,14 +115,13 @@ object Sim {
         return if (w > 0) sum / w else null
     }
 
-    fun compute(r: Releve, notes: Map<String, Double> = emptyMap(), until: String? = null, calibrate: Boolean = true): Result {
-        val own = own(r, notes, until)
-        if (until != null || !calibrate) return own
-        return anchor(r, own, if (notes.isEmpty()) own else own(r, emptyMap(), null))
+    fun compute(r: Releve, notes: Map<String, Double> = emptyMap(), calibrate: Boolean = true): Result {
+        val own = own(r, notes)
+        return if (calibrate) anchor(r, own, if (notes.isEmpty()) own else own(r, emptyMap())) else own
     }
 
-    private fun own(r: Releve, notes: Map<String, Double>, until: String?): Result {
-        val modules = r.modules.associate { it.code to plainModule(it, notes, until) }
+    private fun own(r: Releve, notes: Map<String, Double>): Result {
+        val modules = r.modules.associate { it.code to plainModule(it, notes) }
         val ueAvg = LinkedHashMap<String, Double?>()
         for (ue in r.ues) {
             var sum = 0.0
@@ -129,7 +130,7 @@ object Sim {
                 val c = um.coef ?: 0.0
                 if (c <= 0) continue
                 val m = r.module(um.code)
-                val avg = if (m != null) moduleInUe(m, ue.code, notes, until) else if (until == null) um.moyenne else null
+                val avg = if (m != null) moduleInUe(m, ue.code, notes) else um.moyenne
                 if (avg == null) continue
                 sum += avg * c
                 w += c
@@ -177,23 +178,21 @@ object Sim {
         }
     }
 
-    private fun fillPending(r: Releve, notes: Map<String, Double>, x: Double): Map<String, Double> {
-        val out = HashMap(notes)
-        for (p in pending(r)) out[p.eval.key] = x
-        return out
-    }
+    fun open(r: Releve, notes: Map<String, Double>): List<Pending> = pending(r).filter { it.eval.key !in notes }
 
     private const val MAX_CENTS = 2000
 
     fun solve(r: Releve, notes: Map<String, Double>, target: Target): Need {
         val results = HashMap<Int, Result>()
-        fun at(cents: Int) = results.getOrPut(cents) { compute(r, fillPending(r, notes, cents / 100.0)) }
+        val free = open(r, notes).map { it.eval.key }
+        val real = own(r, emptyMap())
+        fun at(cents: Int) = results.getOrPut(cents) { anchor(r, own(r, notes + free.associateWith { cents / 100.0 }), real) }
         val lo = at(0)
         val hi = at(MAX_CENTS)
         fun one(t: Double, value: (Result) -> Double?): Need {
             val g0 = value(lo)
             val g20 = value(hi)
-            if (g0 == null || g20 == null) return Need.Impossible(null)
+            if (g0 == null || g20 == null) return Need.Nothing
             if (g0 >= t - 1e-9) return Need.Safe
             if (g20 < t - 1e-9) {
                 val slope = g20 - (value(at(MAX_CENTS - 100)) ?: g20)
@@ -211,10 +210,9 @@ object Sim {
             is Target.General -> one(target.value) { it.general }
             is Target.OneUe -> one(target.value) { it.ue(target.code) }
             is Target.AllUes -> {
-                val needs = r.ues.filter { lo.ues[it.code] != null || hi.ues[it.code] != null }
-                    .map { ue -> one(target.value) { it.ue(ue.code) } }
+                val needs = r.ues.map { ue -> one(target.value) { it.ue(ue.code) } }.filter { it != Need.Nothing }
                 when {
-                    needs.isEmpty() -> Need.Impossible(null)
+                    needs.isEmpty() -> Need.Nothing
                     needs.any { it is Need.Impossible } -> {
                         val out = needs.filterIsInstance<Need.Impossible>().map { it.note }
                         Need.Impossible(if (null in out) null else out.maxOf { it!! })
@@ -232,13 +230,14 @@ object Sim {
         val base = HashMap<String, Double>()
         for (p in pending(r)) base[p.eval.key] = notes[p.eval.key] ?: 10.0
         for ((k, v) in notes) base.putIfAbsent(k, v)
-        val ref = compute(r, base)
+        val real = own(r, emptyMap())
+        val ref = anchor(r, own(r, base), real)
         val out = HashMap<String, Weight>()
         for (p in pending(r)) {
             val k = p.eval.key
             val cur = base[k] ?: 10.0
             val step = if (cur <= 19.0) 1.0 else -1.0
-            val moved = compute(r, HashMap(base).apply { put(k, cur + step) })
+            val moved = anchor(r, own(r, base + (k to cur + step)), real)
             val g = if (ref.general != null && moved.general != null) (moved.general - ref.general) / step else 0.0
             val ues = r.ues.associate { ue ->
                 val a = ref.ue(ue.code)
@@ -250,13 +249,7 @@ object Sim {
         return out
     }
 
-    fun hardestUe(r: Releve, notes: Map<String, Double>, value: Double): String? = r.ues
-        .map { it.code to solve(r, notes, Target.OneUe(it.code, value)) }
-        .maxByOrNull { (_, need) ->
-            when (need) {
-                Need.Safe -> -1.0
-                is Need.AtLeast -> need.note
-                is Need.Impossible -> need.note ?: Double.MAX_VALUE
-            }
-        }?.takeIf { it.second != Need.Safe }?.first
+    fun hardestUe(needs: Map<String, Need>): String? = needs.entries
+        .filter { it.value != Need.Nothing && it.value != Need.Safe }
+        .maxByOrNull { (_, need) -> if (need is Need.AtLeast) need.note else (need as Need.Impossible).note ?: Double.MAX_VALUE }?.key
 }

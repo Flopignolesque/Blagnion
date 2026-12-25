@@ -3,8 +3,10 @@ package fr.scodocprime.app.data
 import org.json.JSONObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SimulationTest {
     private fun releve(ue1: String = "12.40", ue2: String = "08.00", gen: String = "10.20") = Parser.releve(
@@ -113,7 +115,7 @@ class SimulationTest {
 
     @Test fun validatingEveryUeAsksAtLeastAsMuchAsTheGeneralAverage() {
         fun note(n: Sim.Need) = when (n) {
-            Sim.Need.Safe -> 0.0
+            Sim.Need.Safe, Sim.Need.Nothing -> 0.0
             is Sim.Need.AtLeast -> n.note
             is Sim.Need.Impossible -> n.note ?: 99.0
         }
@@ -121,7 +123,7 @@ class SimulationTest {
         val all = note(Sim.solve(r, emptyMap(), Sim.Target.AllUes(10.0)))
         assertEquals(all, r.ues.maxOf { note(Sim.solve(r, emptyMap(), Sim.Target.OneUe(it.code, 10.0))) })
         assertEquals(true, note(Sim.solve(r, emptyMap(), Sim.Target.General(10.0))) <= all)
-        assertEquals("UE1.2", Sim.hardestUe(r, emptyMap(), 10.0))
+        assertEquals("UE1.2", hardestUe(r, 10.0))
     }
 
     private fun stuck() = Parser.releve(
@@ -152,7 +154,7 @@ class SimulationTest {
         val r = stuck()
         assertEquals(Sim.Need.Impossible(null), Sim.solve(r, emptyMap(), Sim.Target.OneUe("UE1.1", 10.0)))
         assertEquals(Sim.Need.Impossible(null), Sim.solve(r, emptyMap(), Sim.Target.AllUes(10.0)))
-        assertEquals("UE1.1", Sim.hardestUe(r, emptyMap(), 10.0))
+        assertEquals("UE1.1", hardestUe(r, 10.0))
     }
 
     @Test fun theAnnouncedNoteIsExactlyTheOneNeeded() {
@@ -172,6 +174,31 @@ class SimulationTest {
         assertEquals(true, checked >= 5, "$checked")
     }
 
+    @Test fun typedNotesStayAndOnlyTheOthersMove() {
+        val r = releve()
+        assertEquals(emptyList(), Sim.open(r, mapOf("R1.01|3" to 4.0)))
+        assertEquals(Sim.Need.Impossible(null), Sim.solve(r, mapOf("R1.01|3" to 0.0), Sim.Target.General(10.5)))
+        assertEquals(Sim.Need.Safe, Sim.solve(r, mapOf("R1.01|3" to 20.0), Sim.Target.General(10.5)))
+        assertEquals(Sim.Need.AtLeast(18.0), Sim.solve(r, emptyMap(), Sim.Target.General(10.5)))
+    }
+
+    @Test fun aUeWithoutAnyExamIsNeitherWonNorLost() {
+        val base = stuck()
+        val empty = Ue("UE1.3", "Vide", null, null, null, null, null, null, listOf(UeModule("R1.09", 2.0, null)))
+        val r = base.copy(ues = base.ues.filter { it.code == "UE1.2" } + empty)
+        assertEquals(Sim.Need.Nothing, Sim.solve(r, emptyMap(), Sim.Target.OneUe("UE1.3", 10.0)))
+        assertEquals(Sim.Need.Safe, Sim.solve(r, emptyMap(), Sim.Target.OneUe("UE1.2", 5.0)))
+        assertEquals(Sim.solve(r, emptyMap(), Sim.Target.OneUe("UE1.2", 12.0)), Sim.solve(r, emptyMap(), Sim.Target.AllUes(12.0)))
+        assertEquals("UE1.2", hardestUe(r, 12.0))
+        assertEquals(Sim.Need.Nothing, Sim.solve(base.copy(ues = listOf(empty)), emptyMap(), Sim.Target.AllUes(10.0)))
+    }
+
+    @Test fun tenIsTenDespiteRounding() {
+        assertFalse(Sim.isUnder(9.999999999999998, 10.0))
+        assertFalse(Sim.isUnder(null, 10.0))
+        assertTrue(Sim.isUnder(9.99, 10.0))
+    }
+
     @Test fun subjectsAreSortedResourcesThenSaes() {
         fun m(code: String, sae: Boolean) = Module(null, code, code, emptyList(), sae)
         val mods = listOf(m("SAÉ1.02", true), m("R1.10", false), m("R1.02", false), m("SAÉ1.01", true), m("R1.01", false), m("R1.2", false))
@@ -180,4 +207,7 @@ class SimulationTest {
             mods.sortedWith(Sim.moduleOrder).map { it.code },
         )
     }
+
+    private fun hardestUe(r: Releve, goal: Double) =
+        Sim.hardestUe(r.ues.associate { it.code to Sim.solve(r, emptyMap(), Sim.Target.OneUe(it.code, goal)) })
 }
