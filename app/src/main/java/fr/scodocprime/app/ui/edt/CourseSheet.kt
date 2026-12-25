@@ -74,7 +74,7 @@ fun CourseSheet(course: Course, tutors: Map<String, Tutor>, onClose: () -> Unit,
                     if (rooms.isEmpty()) Text(NO_ROOM, Modifier.padding(vertical = 12.dp))
                     for (r in rooms) link(r) { onTimetable(Target.Room(r)) }
                 }
-                line("Groupes") {
+                line(if (c.groups.size > 1) "Groupes" else "Groupe") {
                     for (g in c.groups) link(g.name) { onTimetable(Target.Group(g.key)) }
                 }
                 line("Matière") {

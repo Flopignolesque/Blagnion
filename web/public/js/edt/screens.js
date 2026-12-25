@@ -295,7 +295,7 @@ function courseSheet(c, tutors, { onClose, onTimetable, onLister }) {
       el("p", { class: "meta", text: `${L.formatLongDay(c.date)}, ${L.formatTime(c.start)}–${L.formatTime(c.end)}` }),
       line("Prof", ...(c.tutors.length ? c.tutors.map((t) => link(L.tutorName(tutors.get(t), t), () => onTimetable({ kind: "tutor", id: t }))) : ["—"])),
       line("Salle", ...(rooms.length ? rooms.map((r) => link(r, () => onTimetable({ kind: "room", id: r }))) : [L.NO_ROOM])),
-      line("Groupes", ...c.groups.map((g) => link(g.name, () => onTimetable({ kind: "group", id: g.key })))),
+      line(c.groups.length > 1 ? "Groupes" : "Groupe", ...c.groups.map((g) => link(g.name, () => onTimetable({ kind: "group", id: g.key })))),
       line(
         "Matière",
         ...(c.moduleAbbrev

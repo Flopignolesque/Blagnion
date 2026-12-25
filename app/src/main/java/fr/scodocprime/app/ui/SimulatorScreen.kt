@@ -248,6 +248,8 @@ private fun SimHeader(r: Releve, real: Sim.Result, sim: Sim.Result, focus: Strin
     }
 }
 
+private fun effortColor(need: Double) = noteColor(if (need <= 10) 12.0 else if (need <= 14) 9.0 else 5.0)
+
 @Composable
 private fun Objectives(vm: MainViewModel, r: Releve, fixed: Map<String, Double>, sim: Sim.Result, focus: String?, free: (String?) -> List<String>) {
     val realGen = remember(r) { Sim.compute(r).general }
@@ -340,7 +342,7 @@ private fun NeedRow(
         }
         if (need is Sim.Need.AtLeast) {
             Spacer(Modifier.width(8.dp))
-            Text(fmt(need.note), fontSize = 22.sp, fontWeight = FontWeight.Black, color = onCard(noteColor(need.note)))
+            Text(fmt(need.note), fontSize = 22.sp, fontWeight = FontWeight.Black, color = onCard(effortColor(need.note)))
             TextButton(onClick = { onApply(need.note) }) { Text("Tester") }
         }
     }

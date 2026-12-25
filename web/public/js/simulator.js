@@ -32,6 +32,7 @@ export function partialData(r, focus) {
   return official != null && ownBase != null && Math.abs(official - ownBase) > 0.05;
 }
 
+const effort = (need) => (need <= 10 ? "ok" : need <= 14 ? "warn" : "low");
 const half = (v) => Math.round(v * 2) / 2;
 const ueColor = (v) => (v == null ? "none" : v >= 10 ? "ok" : v >= 8 ? "warn" : "low");
 
@@ -284,7 +285,7 @@ function needRow(label, need, note, done, inUe, onApply) {
     el("span", { class: "row-main" }, el("strong", { text: label }), text ? el("span", { class: "meta need-" + need.kind, text }) : null, note ? el("span", { class: "meta", text: note }) : null),
     need.kind === "atLeast"
       ? [
-          el("strong", { class: "need-n g-" + grade(need.note), text: fmt(need.note) }),
+          el("strong", { class: "need-n g-" + effort(need.note), text: fmt(need.note) }),
           el("button", { class: "btn ghost small", type: "button", text: "Tester", on: { click: () => onApply(need.note) } }),
         ]
       : null,

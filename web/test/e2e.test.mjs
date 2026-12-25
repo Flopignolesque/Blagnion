@@ -203,7 +203,7 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
       await page.locator(".edt-dayview .edt-course").first().click();
       await page.waitForSelector(".edt-sheet");
       const sheet = await page.textContent(".edt-sheet");
-      ok(/Prof/.test(sheet) && /Salle/.test(sheet) && /Groupes/.test(sheet), "EDT : fiche cours (prof, salle, groupes)");
+      ok(/Prof/.test(sheet) && /Salle/.test(sheet) && /Groupe/.test(sheet), "EDT : fiche cours (prof, salle, groupes)");
       if (SHOTS) {
         await page.waitForTimeout(400);
         await page.screenshot({ path: path.join(SHOTS, "edt-fiche.png") });
