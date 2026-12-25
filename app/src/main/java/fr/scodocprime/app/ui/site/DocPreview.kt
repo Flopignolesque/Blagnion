@@ -30,18 +30,22 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,27 +56,28 @@ import androidx.webkit.WebViewAssetLoader
 import fr.scodocprime.app.data.ClearError
 import fr.scodocprime.app.data.netMessage
 import fr.scodocprime.app.work.Notifier
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.OutputStream
 
 class DocPreview(name: String) {
     var name by mutableStateOf(name)
     var file by mutableStateOf<File?>(null)
     var progress by mutableFloatStateOf(-1f)
     var error by mutableStateOf<String?>(null)
+    var pages by mutableIntStateOf(0)
     var job: Job? = null
     val mime = "application/pdf"
 
     companion object {
-        fun cacheFile(ctx: Context, name: String): File {
-            val dir = File(ctx.cacheDir, "docs").apply { mkdirs() }
+        fun cacheFile(ctx: Context, site: String, name: String): File {
+            val dir = File(ctx.cacheDir, "docs/$site").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
-            return File(dir, name.replace(Regex("[^A-Za-z0-9._ -]"), "_").trimStart('.', ' ').ifBlank { "document.pdf" })
+            return File(dir, name.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").trimStart('.', ' ').take(100).ifBlank { "document.pdf" })
         }
     }
 }
@@ -107,12 +112,18 @@ fun DocPreviewScreen(doc: DocPreview, onClose: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Fermer") }
-                Text(doc.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Column(Modifier.weight(1f)) {
+                    Text(doc.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                    if (doc.pages > 0) Text(
+                        if (doc.pages == 1) "1 page" else "${doc.pages} pages",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 val f = doc.file
                 if (f != null) {
-                    TextButton(onClick = { openWith(ctx, f, doc.mime) }) { Text("Ouvrir avec") }
+                    IconButton(onClick = { openWith(ctx, f, doc.mime) }) { Icon(OpenIcon, "Ouvrir avec une autre appli") }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        TextButton(onClick = {
+                        IconButton(onClick = {
                             scope.launch {
                                 val name = doc.name
                                 val r = withContext(Dispatchers.IO) {
@@ -125,7 +136,7 @@ fun DocPreviewScreen(doc: DocPreview, onClose: () -> Unit) {
                                     Toast.makeText(ctx, "Enregistrement impossible (${netMessage(e)})", Toast.LENGTH_LONG).show()
                                 }
                             }
-                        }) { Text("Télécharger") }
+                        }) { Icon(SaveIcon, "Enregistrer dans Téléchargements") }
                     }
                 }
             }
@@ -141,7 +152,7 @@ fun DocPreviewScreen(doc: DocPreview, onClose: () -> Unit) {
                         else LinearProgressIndicator(Modifier.width(200.dp))
                         Text("Ouverture…", style = MaterialTheme.typography.bodyMedium)
                     }
-                    else -> PdfPagesView(f)
+                    else -> PdfPagesView(f) { doc.pages = it }
                 }
             }
         }
@@ -159,18 +170,28 @@ private fun pagesHtml(sizes: List<Pair<Int, Int>>): String = buildString {
     append("<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=6\">")
     append("<style>html,body{margin:0;background:#525659}img{display:block;width:calc(100% - 12px);height:auto;margin:6px auto;background:#fff}</style>")
     append("</head><body>")
-    sizes.forEachIndexed { i, (w, h) -> append("<img loading=\"lazy\" width=\"$w\" height=\"$h\" src=\"p/$i.jpg\" alt=\"\">") }
+    sizes.forEachIndexed { i, (w, h) -> append("<img loading=\"lazy\" width=\"$w\" height=\"$h\" src=\"p/$i.jpg\" alt=\"Page ${i + 1} sur ${sizes.size}\">") }
     append("</body></html>")
 }
 
+private fun icon(name: String, path: String): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()
+
+private val OpenIcon: ImageVector by lazy {
+    icon("Ouvrir", "M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z")
+}
+
+private val SaveIcon: ImageVector by lazy { icon("Enregistrer", "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z") }
+
 @Composable
-private fun PdfPagesView(file: File) {
+private fun PdfPagesView(file: File, onOpened: (Int) -> Unit) {
     val ctx = LocalContext.current
     val width = remember { (ctx.resources.displayMetrics.widthPixels * 3 / 2).coerceIn(600, 2000) }
     var opened by remember(file) { mutableStateOf(false) }
     var pages by remember(file) { mutableStateOf<fr.scodocprime.app.pdf.IsolatedPdf?>(null) }
     LaunchedEffect(file) {
         pages = fr.scodocprime.app.pdf.IsolatedPdf.open(ctx, file)
+        onOpened(pages?.sizes?.size ?: 0)
         opened = true
     }
     DisposableEffect(pages) {
@@ -179,7 +200,7 @@ private fun PdfPagesView(file: File) {
     }
     val doc = pages
     if (doc == null) {
-        if (opened) Text("Ce PDF ne peut pas être affiché ici (protégé ou abîmé). Essaie « Ouvrir avec ».", Modifier.padding(24.dp), textAlign = TextAlign.Center)
+        if (opened) Text("Ce PDF ne peut pas être affiché ici (protégé ou abîmé). Essaie de l'ouvrir avec une autre appli.", Modifier.padding(24.dp), textAlign = TextAlign.Center)
         else LinearProgressIndicator(Modifier.width(200.dp))
         return
     }

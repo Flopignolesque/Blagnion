@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.URLUtil
@@ -13,6 +14,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -37,9 +41,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import fr.scodocprime.app.data.ClearError
 import fr.scodocprime.app.data.netMessage
 import fr.scodocprime.app.ui.HAS_PASSWORD_JS
@@ -52,6 +68,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -67,8 +84,9 @@ class SiteState(val startUrl: String) {
     var progress by mutableIntStateOf(0)
     var askFill by mutableStateOf<String?>(null)
     var filledOn by mutableStateOf<String?>(null)
-    var outside by mutableStateOf<String?>(null)
+    var elsewhere by mutableStateOf<String?>(null)
     var autoSubmitted = false
+    var refusals = 0
     val declined = HashSet<String>()
     var lastTick: Int? = null
     var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -80,6 +98,21 @@ class SiteState(val startUrl: String) {
     var loginTried = false
     var doc by mutableStateOf<DocPreview?>(null)
     var generation by mutableIntStateOf(0)
+    var video by mutableStateOf<View?>(null)
+        private set
+    private var videoCallback: WebChromeClient.CustomViewCallback? = null
+
+    fun showVideo(v: View, cb: WebChromeClient.CustomViewCallback) {
+        if (video != null) return cb.onCustomViewHidden()
+        videoCallback = cb
+        video = v
+    }
+
+    fun hideVideo() {
+        video = null
+        videoCallback?.onCustomViewHidden()
+        videoCallback = null
+    }
 
     fun rendererGone(view: WebView) {
         (view.parent as? android.view.ViewGroup)?.removeView(view)
@@ -100,7 +133,7 @@ class SiteWebViews {
     private val states = HashMap<String, SiteState>()
     fun get(key: String, startUrl: String) = states.getOrPut(key) { SiteState(startUrl) }
     fun destroyAll() {
-        states.values.forEach { s -> s.web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; s.web = null }
+        states.values.forEach { s -> s.hideVideo(); s.web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }; s.web = null }
         states.clear()
     }
 }
@@ -135,12 +168,18 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
         if (w != null && list != null && target != null) w.goBackOrForward(target - list.currentIndex) else vm.back()
     }
     BackHandler(enabled = state.doc != null) { state.closeDoc() }
+    LifecycleResumeEffect(state.generation) {
+        state.web?.onResume()
+        onPauseOrDispose { state.web?.onPause() }
+    }
+    DisposableEffect(state) { onDispose { state.hideVideo() } }
+    state.video?.let { FullScreenVideo(it) { state.hideVideo() } }
 
     fun fill(view: WebView) {
         val h = host(view.url)
         if (h.isEmpty()) return
         val auto = SiteRules.autoSubmits(h, vm.prefs.casHost)
-        val submit = auto && vm.autoLogin && !state.autoSubmitted && !vm.prefs.credsRejected
+        val submit = auto && vm.autoLogin && !state.autoSubmitted && state.refusals < 2 && !vm.prefs.credsRejected
         vm.fillScript(submit, h)?.let {
             if (submit) state.autoSubmitted = true
             state.filledOn = if (auto) null else h
@@ -148,34 +187,29 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         state.askFill?.let { h ->
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Remplir avec tes identifiants Blagnion sur $h ?", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { state.declined += h; state.askFill = null }) { Text("Non") }
-                    TextButton(onClick = {
-                        vm.prefs.extraCasHosts = vm.prefs.extraCasHosts + h
-                        state.askFill = null
-                        state.web?.takeIf { host(it.url) == h }?.let { fill(it) }
-                    }) { Text("Remplir") }
-                }
+            Banner("Remplir avec tes identifiants Blagnion sur $h\u00A0?") {
+                TextButton(onClick = { state.declined += h; state.askFill = null }) { Text("Non") }
+                TextButton(onClick = {
+                    vm.prefs.extraCasHosts = vm.prefs.extraCasHosts + h
+                    state.askFill = null
+                    state.web?.takeIf { host(it.url) == h }?.let { fill(it) }
+                }) { Text("Remplir") }
             }
         }
         state.filledOn?.let { h ->
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Identifiants remplis sur $h. Vérifie l'adresse, puis appuie toi-même sur Connexion.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { state.filledOn = null }) { Text("OK") }
-                }
+            Banner("Identifiants remplis sur $h. Vérifie l'adresse, puis appuie toi-même sur Connexion.") {
+                TextButton(onClick = { state.filledOn = null }) { Text("OK") }
             }
         }
-        state.outside?.let { h ->
-            Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tu es sur $h, un site extérieur à l'université.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { state.web?.let { if (it.canGoBack()) it.goBack() else it.loadUrl(state.startUrl) } }) { Text("Revenir") }
-                }
+        state.elsewhere?.let { h ->
+            val inside = SiteRules.isUniversity(h)
+            Banner(
+                if (inside) "Tu es sur $h, un autre site de l'université." else "Tu es sur $h, un site extérieur à l'université.",
+                if (inside) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+            ) {
+                TextButton(onClick = { state.web?.let { if (it.canGoBack()) it.goBack() else it.loadUrl(state.startUrl) } }) { Text("Revenir") }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -190,13 +224,11 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        if (state.startUrl == MAIL_URL) {
-                            settings.useWideViewPort = true
-                            settings.loadWithOverviewMode = true
-                            settings.setSupportZoom(true)
-                            settings.builtInZoomControls = true
-                            settings.displayZoomControls = false
-                        }
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
+                        settings.setSupportZoom(true)
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         webViewClient = object : WebViewClient() {
@@ -222,11 +254,12 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                             }
 
                             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                state.hideVideo()
                                 state.askFill = null
                                 state.filledOn = null
                                 state.blank = false
                                 state.failed = null
-                                state.outside = host(url).takeIf { it.isNotEmpty() && !SiteRules.isInside(it, host(state.startUrl), trusted()) }
+                                state.elsewhere = host(url).takeIf { it.isNotEmpty() && !SiteRules.isUsual(it, host(state.startUrl), trusted()) }
                             }
 
                             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
@@ -263,15 +296,19 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                                             vm.prefs.credsRejected = false
                                             vm.prefs.casFails = 0
                                             state.autoSubmitted = false
+                                            state.refusals = 0
                                         }
                                         return@evaluateJavascript
                                     }
                                     if (!vm.hasCreds) return@evaluateJavascript
-                                    if (state.autoSubmitted && SiteRules.autoSubmits(h, vm.prefs.casHost)) view.evaluateJavascript(PAGE_TEXT_JS) { t ->
-                                        val text = runCatching { org.json.JSONArray("[$t]").optString(0) }.getOrNull().orEmpty()
-                                        if (fr.scodocprime.app.data.CasLogin.saysWrongPasswordText(text)) {
-                                            vm.prefs.credsRejected = true
-                                            state.autoSubmitted = false
+                                    if (state.autoSubmitted && SiteRules.autoSubmits(h, vm.prefs.casHost)) {
+                                        state.refusals++
+                                        view.evaluateJavascript(PAGE_TEXT_JS) { t ->
+                                            val text = runCatching { org.json.JSONArray("[$t]").optString(0) }.getOrNull().orEmpty()
+                                            if (fr.scodocprime.app.data.CasLogin.saysWrongPasswordText(text)) {
+                                                vm.prefs.credsRejected = true
+                                                state.autoSubmitted = false
+                                            }
                                         }
                                     }
                                     when {
@@ -285,6 +322,12 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                             override fun onProgressChanged(view: WebView, newProgress: Int) {
                                 state.progress = newProgress
                             }
+
+                            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                                if (state.elsewhere?.let { SiteRules.isUniversity(it) } != false) state.showVideo(view, callback) else callback.onCustomViewHidden()
+                            }
+
+                            override fun onHideCustomView() = state.hideVideo()
 
                             override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                                 state.fileCallback?.onReceiveValue(null)
@@ -309,7 +352,7 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
                 modifier = Modifier.fillMaxSize(),
             )
             }
-            if (state.blank) BlankFallback(state)
+            if (state.blank) BlankFallback(state, apart = vm.lockEnabled)
             state.failed?.let { PageFailed(state, it) }
             if (state.progress in 1..99) {
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
@@ -319,17 +362,56 @@ fun SiteTab(state: SiteState, vm: MainViewModel, refreshTick: Int) {
     }
 }
 
+@Composable
+private fun Banner(text: String, color: Color = MaterialTheme.colorScheme.secondaryContainer, buttons: @Composable () -> Unit) {
+    Surface(color = color, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            buttons()
+        }
+    }
+}
+
+@Composable
+private fun FullScreenVideo(video: View, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        LaunchedEffect(window) {
+            if (window == null) return@LaunchedEffect
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        AndroidView(
+            factory = { c ->
+                FrameLayout(c).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    keepScreenOn = true
+                    (video.parent as? ViewGroup)?.removeView(video)
+                    addView(video, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                }
+            },
+            onRelease = { it.removeAllViews() },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
 private val downloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+fun stopDownloads() = downloads.coroutineContext.cancelChildren()
 
 private fun download(view: WebView, state: SiteState, url: String, ua: String?, disposition: String?, mime: String?, startHost: String, trusted: Set<String>) {
     val ctx: Context = view.context.applicationContext
     if (!url.startsWith("https://")) {
-        Toast.makeText(ctx, "Ce fichier ne peut pas être téléchargé ici : ouvre la page dans ton navigateur.", Toast.LENGTH_LONG).show()
+        Toast.makeText(ctx, "Ce fichier ne peut pas être téléchargé ici\u00A0: ouvre la page dans ton navigateur.", Toast.LENGTH_LONG).show()
         return
     }
     val guess = URLUtil.guessFileName(url, disposition, mime)
     if (isApp(mime, guess)) {
-        Toast.makeText(ctx, "Blagnion ne télécharge pas d'applis : ce fichier est bloqué.", Toast.LENGTH_LONG).show()
+        Toast.makeText(ctx, "Blagnion ne télécharge pas d'applis\u00A0: ce fichier est bloqué.", Toast.LENGTH_LONG).show()
         return
     }
     state.closeDoc()
@@ -352,7 +434,7 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
                         withContext(Dispatchers.Main) { state.closeDoc(); state.doc = it }
                     }
                     doc = d
-                    val f = DocPreview.cacheFile(ctx, fileName)
+                    val f = DocPreview.cacheFile(ctx, startHost, fileName)
                     try {
                         f.outputStream().use { out -> copy(c, out, total) { done -> d.progress = if (total > 0) done.toFloat() / total else -1f } }
                     } catch (e: Throwable) {
@@ -370,7 +452,7 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
                         Toast.makeText(ctx, "Téléchargement…", Toast.LENGTH_SHORT).show()
                     }
                     doc = null
-                    val f = DocPreview.cacheFile(ctx, fileName)
+                    val f = DocPreview.cacheFile(ctx, startHost, fileName)
                     f.outputStream().use { out -> copy(c, out, total) {} }
                     withContext(Dispatchers.Main) { openWith(ctx, f, type) }
                     null
@@ -392,7 +474,7 @@ private fun download(view: WebView, state: SiteState, url: String, ua: String?, 
         withContext(Dispatchers.Main) {
             result.onSuccess { t ->
                 if (t != null && !Notifier.downloadDone(ctx, id, t.first, t.second, t.third)) {
-                    Toast.makeText(ctx, "Téléchargé dans Téléchargements : ${t.first}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, "Téléchargé dans Téléchargements\u00A0: ${t.first}", Toast.LENGTH_LONG).show()
                 }
             }.onFailure { e ->
                 val d = doc
@@ -470,9 +552,11 @@ private const val BLANK_JS =
         "var e=document.elementFromPoint(innerWidth/2,innerHeight/2);" +
         "return (!e||e===document.documentElement||e===document.body)?'blank':'ok'})()"
 
-internal fun openInCustomTab(ctx: Context, url: String) {
+private fun openInCustomTab(ctx: Context, url: String, apart: Boolean) {
     val uri = Uri.parse(url)
-    runCatching { androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(ctx, uri) }
+    val tab = androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
+    if (apart) tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { tab.launchUrl(ctx, uri) }
         .onFailure { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }
 }
 
@@ -499,7 +583,7 @@ private fun PageFailed(state: SiteState, reason: String) {
 }
 
 @Composable
-private fun BlankFallback(state: SiteState) {
+private fun BlankFallback(state: SiteState, apart: Boolean) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 1f), modifier = Modifier.fillMaxSize()) {
         Column(
@@ -509,10 +593,10 @@ private fun BlankFallback(state: SiteState) {
         ) {
             Text("La messagerie ne s'affiche pas dans l'appli", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(
-                "Ta boîte est bien chargée, mais le moteur web de ce téléphone ne la dessine pas. Ouvre-la dans un onglet Chrome : tu restes dans Blagnion.",
+                "Ta boîte est bien chargée, mais ce téléphone n'arrive pas à l'afficher ici. Ouvre-la dans le navigateur.",
                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
             )
-            androidx.compose.material3.Button(onClick = { openInCustomTab(ctx, state.startUrl) }) { Text("Ouvrir dans Chrome") }
+            androidx.compose.material3.Button(onClick = { openInCustomTab(ctx, state.startUrl, apart) }) { Text("Ouvrir dans le navigateur") }
             TextButton(onClick = { state.blank = false; state.web?.reload() }) { Text("Réessayer") }
         }
     }

@@ -6,6 +6,9 @@ object SiteRules {
     fun isInside(host: String, startHost: String, trusted: Set<String>): Boolean =
         host == startHost || host in trusted || isUniversity(host)
 
+    fun isUsual(host: String, startHost: String, trusted: Set<String>): Boolean =
+        host == startHost || host in trusted || host in fr.scodocprime.app.data.KnownSites.LOGIN_PAGES || host.endsWith(".renater.fr")
+
     fun openExternally(host: String, startHost: String, trusted: Set<String>, isMainFrame: Boolean): Boolean =
         isMainFrame && !isInside(host, startHost, trusted)
 

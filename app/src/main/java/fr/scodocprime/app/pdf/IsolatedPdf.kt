@@ -69,19 +69,19 @@ class IsolatedPdf private constructor(
                 }
             }
             if (!ctx.bindService(Intent(ctx, PdfService::class.java), conn, Context.BIND_AUTO_CREATE)) return null
-            val remote = withTimeoutOrNull(10_000) { ready.await() }
-            val dims = remote?.let {
-                withContext(Dispatchers.IO) {
-                    runCatching { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd -> it.open(fd) } }.getOrNull()
+            var opened: IsolatedPdf? = null
+            try {
+                val remote = withTimeoutOrNull(10_000) { ready.await() } ?: return null
+                val dims = withContext(Dispatchers.IO) {
+                    runCatching { ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd -> remote.open(fd) } }.getOrNull()
                 }
+                if (dims == null || dims.isEmpty() || dims.size % 2 != 0) return null
+                val sizes = (0 until dims.size / 2).map { dims[2 * it].coerceAtLeast(1) to dims[2 * it + 1].coerceAtLeast(1) }
+                opened = IsolatedPdf(ctx, conn, remote, sizes)
+                return opened
+            } finally {
+                if (opened == null) runCatching { ctx.unbindService(conn) }
             }
-            if (remote == null || dims == null || dims.isEmpty() || dims.size % 2 != 0) {
-                runCatching { remote?.close() }
-                runCatching { ctx.unbindService(conn) }
-                return null
-            }
-            val sizes = (0 until dims.size / 2).map { dims[2 * it].coerceAtLeast(1) to dims[2 * it + 1].coerceAtLeast(1) }
-            return IsolatedPdf(ctx, conn, remote, sizes)
         }
     }
 }

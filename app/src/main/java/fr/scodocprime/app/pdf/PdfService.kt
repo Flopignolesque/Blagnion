@@ -50,13 +50,6 @@ class PdfService : Service() {
                 }
             }
         }
-
-        override fun close() {
-            synchronized(lock) {
-                renderer?.close()
-                renderer = null
-            }
-        }
     }
 
     private fun jpeg(i: Int, width: Int): ByteArray? = runCatching {

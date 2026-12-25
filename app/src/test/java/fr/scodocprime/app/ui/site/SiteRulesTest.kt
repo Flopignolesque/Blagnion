@@ -18,6 +18,14 @@ class SiteRulesTest {
     }
 
     @Test
+    fun theAddressIsShownAwayFromTheUsualSites() {
+        for (h in listOf("mail.univ-tlse2.fr", "auth.argus.univ-tlse2.fr", "authc.univ-toulouse.fr", "partage.renater.fr", "sp.partage.renater.fr"))
+            assertTrue(SiteRules.isUsual(h, "mail.univ-tlse2.fr", cas), h)
+        for (h in listOf("pages-perso.univ-tlse2.fr", "authc.univ-toulouse.fr.exemple.com", "google.com"))
+            assertFalse(SiteRules.isUsual(h, "mail.univ-tlse2.fr", cas), h)
+    }
+
+    @Test
     fun lookalikeDomainGoesOutside() {
         assertFalse(SiteRules.isInside("eviluniv-tlse2.fr", "mail.univ-tlse2.fr", cas))
         assertFalse(SiteRules.isInside("google.com", "mail.univ-tlse2.fr", cas))
