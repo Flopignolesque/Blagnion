@@ -14,8 +14,9 @@ Widget pour l'appli gratuite **Scriptable** : moyenne, rang et dernières notes 
 ## Bon à savoir
 
 - iOS décide quand rafraîchir le widget (souvent toutes les 15 à 60 min).
+- Le semestre affiché est celui en cours, même si le suivant existe déjà dans ScoDoc.
 - 🆕 dans le widget = notes apparues depuis ta dernière consultation ; elles sont marquées « NOUVEAU » dans le détail.
-- Le mot de passe n'est envoyé qu'en HTTPS au CAS de l'université, jamais ailleurs. S'il est refusé, le widget arrête d'essayer jusqu'à ce que tu le changes.
+- Le mot de passe n'est envoyé qu'en HTTPS au CAS de l'université, jamais ailleurs. S'il est refusé, le widget te le dit et arrête d'essayer ; ouvre le script pour taper le nouveau.
 - Tes identifiants et ta session sont dans le trousseau de l'iPhone, mais tes notes sont gardées en clair dans le dossier de Scriptable : n'installe pas à côté un script dont tu ne connais pas l'auteur.
 - Pour changer d'identifiants : ouvre le détail des notes → « Changer d'identifiants » en bas.
 - En cas de problème, lance le script depuis Scriptable : le message d'erreur s'affiche.

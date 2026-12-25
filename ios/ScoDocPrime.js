@@ -286,7 +286,7 @@ function isReal(x) {
 }
 function fmt(x) {
   const n = num(x);
-  if (n == null) return x == null ? "–" : String(x);
+  if (n == null) return isReal(x) ? String(x) : "–";
   return n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
 }
 function fmtDate(d) {
@@ -300,16 +300,19 @@ function summarize(root, sem) {
   const etu = r.etudiant || {};
   let rang = null;
   if (s.rang && typeof s.rang === "object") {
-    if (s.rang.value != null && s.rang.value !== "") rang = s.rang.total ? `${s.rang.value}/${s.rang.total}` : String(s.rang.value);
-  } else if (s.rang) rang = String(s.rang);
+    if (isReal(s.rang.value)) rang = s.rang.total ? `${s.rang.value}/${s.rang.total}` : String(s.rang.value);
+  } else if (isReal(s.rang)) rang = String(s.rang);
 
-  const ues = Object.entries(r.ues || {}).map(([code, u]) => ({
-    code,
-    titre: u.titre || code,
-    color: u.color || null,
-    moy: val(u.moyenne),
-    rang: u.moyenne && typeof u.moyenne === "object" && u.moyenne.rang ? `${u.moyenne.rang}/${u.moyenne.total || "?"}` : null,
-  }));
+  const ues = Object.entries(r.ues || {})
+    .filter(([, u]) => u && typeof u === "object" && String(u.type) !== "1")
+    .filter(([, u]) => isReal(val(u.moyenne)) || Object.keys(u.ressources || {}).length || Object.keys(u.saes || {}).length)
+    .map(([code, u]) => ({
+      code,
+      titre: u.titre || code,
+      color: u.color || null,
+      moy: val(u.moyenne),
+      rang: u.moyenne && typeof u.moyenne === "object" && isReal(u.moyenne.rang) ? `${u.moyenne.rang}/${u.moyenne.total || "?"}` : null,
+    }));
 
   const modules = [];
   for (const [key, sae] of [["ressources", false], ["saes", true]]) {
@@ -321,7 +324,7 @@ function summarize(root, sem) {
         evals: (m.evaluations || []).map((e, i) => ({
           key: code + "|" + (e.id != null ? e.id : i),
           desc: e.description || "Évaluation " + (i + 1),
-          date: e.date || null,
+          date: e.date || e.date_debut || null,
           coef: e.coef != null ? e.coef : null,
           note: val(e.note),
           moy: e.note && typeof e.note === "object" ? e.note.moy : null,
@@ -349,18 +352,39 @@ function summarize(root, sem) {
   };
 }
 
+function isoDay(v) {
+  const t = String(v || "").slice(0, 10);
+  const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : null;
+}
+
+function currentSemester(sems, today) {
+  const newest = (list, by) => list.reduce((a, b) => (by(b, a) > 0 ? b : a));
+  const byId = (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0);
+  const byStart = (a, b) => (a.debut < b.debut ? -1 : a.debut > b.debut ? 1 : byId(a, b));
+  const started = sems.filter((x) => x.debut && x.debut <= today);
+  const running = started.filter((x) => x.fin && today <= x.fin);
+  if (running.length) return newest(running, byStart);
+  return started.length && sems.every((x) => x.debut) ? newest(started, byStart) : newest(sems, byId);
+}
+
 async function fetchAll(creds, interactive) {
   const raw = await getData("semestresEtudiant", "", creds, interactive);
   const arr = Array.isArray(raw) ? raw : (raw && (raw.semestres || raw.data)) || [];
   const sems = arr
     .map((o) =>
       o && typeof o === "object"
-        ? { id: String(o.formsemestre_id != null ? o.formsemestre_id : o.id), titre: o.titre_num || o.titre || "Semestre " + (o.semestre_id || "") }
+        ? {
+            id: String(o.formsemestre_id != null ? o.formsemestre_id : o.id),
+            titre: o.titre_num || o.titre || "Semestre " + (o.semestre_id || ""),
+            debut: isoDay(o.date_debut_iso || o.date_debut),
+            fin: isoDay(o.date_fin_iso || o.date_fin),
+          }
         : { id: String(o), titre: "Semestre " + o },
     )
     .filter((s) => s.id && s.id !== "undefined");
   if (!sems.length) throw new Error("Aucun semestre trouvé");
-  const cur = sems.reduce((a, b) => ((Number(b.id) || 0) > (Number(a.id) || 0) ? b : a));
+  const cur = currentSemester(sems, new Date().toISOString().slice(0, 10));
   const rel = await getData("relevéEtudiant", "&semestre=" + encodeURIComponent(cur.id), creds, interactive);
   return summarize(rel, cur);
 }
@@ -467,7 +491,7 @@ function buildWidget(data, err) {
     addText(row, data.moyenne != null ? fmt(data.moyenne) : "–", fam === "small" ? 34 : 38, { bold: true });
     addText(row, " /20", 13, { opacity: 0.75 });
     if (data.rang) addText(container, `Rang ${data.rang}`, 12, { semibold: true, opacity: 0.9 });
-    else if (data.promo != null) addText(container, `Promo ${fmt(data.promo)}`, 12, { opacity: 0.9 });
+    else if (isReal(data.promo)) addText(container, `Promo ${fmt(data.promo)}`, 12, { opacity: 0.9 });
     if (fresh > 0) addText(container, `🆕 ${fresh} nouvelle${fresh > 1 ? "s" : ""} note${fresh > 1 ? "s" : ""}`, 11, { semibold: true });
   };
 
@@ -526,7 +550,9 @@ function buildWidget(data, err) {
 
   const d = new Date(data.fetchedAt);
   const hh = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  addText(w, err ? `⚠︎ hors ligne · données de ${hh}` : `maj ${hh}`, 9, { opacity: 0.6 });
+  const day = String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0");
+  const state = !err ? `maj ${hh}` : /refusé/.test(err) ? "⚠︎ Mot de passe refusé : ouvre le script" : `⚠︎ hors ligne · données du ${day} à ${hh}`;
+  addText(w, state, 9, { opacity: err ? 0.9 : 0.6 });
   return w;
 }
 
@@ -603,7 +629,7 @@ ${err ? `<div class="warn">⚠︎ ${esc(err)} — affichage des dernières donn�
   <div><span class="big">${esc(fmt(data.moyenne))}</span> <span style="opacity:.8">/20</span></div>
   <div class="stats">
     ${data.rang ? `<div class="stat"><span>Rang</span><b>${esc(data.rang)}</b></div>` : ""}
-    ${data.promo != null ? `<div class="stat"><span>Promo</span><b>${esc(fmt(data.promo))}</b></div>` : ""}
+    ${isReal(data.promo) ? `<div class="stat"><span>Promo</span><b>${esc(fmt(data.promo))}</b></div>` : ""}
     ${data.absTot != null ? `<div class="stat"><span>Absences</span><b>${esc(data.absTot)} (${esc(data.absInj != null ? data.absInj : 0)} inj.)</b></div>` : ""}
   </div>
 </div>
