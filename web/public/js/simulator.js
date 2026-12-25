@@ -1,5 +1,5 @@
 import { el, mount } from "./dom.js";
-import { compute, isAbsent, pending as pendingOf, realNote, scenario, solve, weights } from "./sim.js";
+import { compute, countsIn, hardestUe, isAbsent, isUnder, open as openOf, pending as pendingOf, realNote, solve, weights } from "./sim.js";
 import { actions, fmt, fmtDate, grade, num, state } from "./state.js";
 
 export const signed = (d) => (d >= 0 ? "+" : "−") + fmt(Math.abs(d));
@@ -13,15 +13,16 @@ export function deltaText(main, base) {
 
 export function verdict(ueValues) {
   if (!ueValues.length) return "Pas encore assez de notes pour un verdict.";
-  const failing = ueValues.filter((v) => v < 10).length;
-  if (failing === 0) return "✅ Toutes les UE notées sont au-dessus de 10.";
-  return `⚠️ ${failing} UE sous 10 dans ce scénario.`;
+  const failing = ueValues.filter((v) => isUnder(v, 10)).length;
+  return failing === 0 ? "Toutes les UE notées sont au-dessus de 10." : `${failing} UE sous 10 dans ce scénario.`;
 }
 
-export function needText(need) {
-  if (need.kind === "safe") return "✅ Déjà assuré, même avec 0 partout";
-  if (need.kind === "atLeast") return `Il te faut au moins ${fmt(need.note)} de moyenne sur ce qui reste`;
-  return need.note != null ? `❌ Impossible : il faudrait ${fmt(need.note)}/20` : "❌ Impossible avec les évals qui restent";
+export function needText(need, { done = false, inUe = false } = {}) {
+  if (need.kind === "safe") return done ? "C'est bon avec ces notes" : "Déjà assuré, même avec 0 partout";
+  if (need.kind === "nothing") return inUe ? "Pas encore d'évaluation dans cette UE" : "Pas encore d'évaluation ce semestre";
+  if (need.kind === "atLeast") return "À avoir en moyenne sur ce qui reste";
+  if (need.note != null) return `Impossible\u00A0: il faudrait ${fmt(need.note)}/20`;
+  return done ? "Pas atteint avec ces notes" : "Impossible avec les évals qui restent";
 }
 
 export function partialData(r, focus) {
@@ -36,20 +37,40 @@ const ueColor = (v) => (v == null ? "none" : v >= 10 ? "ok" : v >= 8 ? "warn" : 
 
 let target = null;
 
-function notesOf() {
-  if (!state.simNotes) state.simNotes = {};
-  return state.simNotes;
+function put(key, value, overReal) {
+  state.simNotes[key] = value;
+  state.simTried.delete(key);
+  if (overReal) state.simOverReal.add(key);
 }
+function remove(keys) {
+  for (const k of keys) {
+    delete state.simNotes[k];
+    state.simTried.delete(k);
+    state.simOverReal.delete(k);
+  }
+}
+export const forgetSimulated = () => remove(Object.keys(state.simNotes));
+export function keepSimulated(r) {
+  const graded = new Set((r.modules || []).flatMap((m) => m.evals.filter((e) => realNote(e) != null).map((e) => e.key)));
+  remove(Object.keys(state.simNotes).filter((k) => graded.has(k) && !state.simOverReal.has(k)));
+}
+function tryOut(keys, value) {
+  remove([...state.simTried]);
+  for (const k of keys) {
+    state.simNotes[k] = value;
+    state.simTried.add(k);
+  }
+}
+const typedNotes = () => Object.fromEntries(Object.entries(state.simNotes).filter(([k]) => !state.simTried.has(k)));
 
-function slider(value, label, onInput, cls = "") {
+function slider(value, label, onInput) {
   return el("input", {
-    type: "range", class: cls || null, min: 0, max: 20, step: 0.5, value: String(value), "aria-label": label,
+    type: "range", min: 0, max: 20, step: 0.5, value: String(value), "aria-label": label,
     on: { input: (ev) => onInput(Number(ev.target.value)) },
   });
 }
 
 function evalCard(m, e, realValue, onChange) {
-  const notes = notesOf();
   const val = el("span", { class: "sim-val" });
   const meta = el("span", { class: "meta" });
   const clearBtn = el("button", { class: "icon-btn", type: "button", "aria-label": "Effacer", text: "✕" });
@@ -64,17 +85,17 @@ function evalCard(m, e, realValue, onChange) {
       clearBtn,
     ),
   );
-  const range = slider(notes[e.key] ?? realValue ?? 10, `Note simulée : ${m.code} ${e.desc || ""}`, (v) => {
-    notes[e.key] = half(v);
+  const range = slider(state.simNotes[e.key] ?? realValue ?? 10, `Note simulée\u00A0: ${m.code} ${e.desc || ""}`, (v) => {
+    put(e.key, half(v), realValue != null);
     onChange();
   });
   card.appendChild(range);
   clearBtn.addEventListener("click", () => {
-    delete notes[e.key];
+    remove([e.key]);
     onChange();
   });
   card.refresh = (impact) => {
-    const v = notes[e.key];
+    const v = state.simNotes[e.key];
     const shown = v ?? realValue;
     val.textContent = shown == null ? "—" : fmt(shown);
     val.className = "sim-val g-" + (v != null ? grade(v) : "none");
@@ -88,32 +109,54 @@ function evalCard(m, e, realValue, onChange) {
   return card;
 }
 
+function top(r, f, clear) {
+  return el(
+    "header",
+    { class: "detail-head" },
+    el("button", { class: "back", type: "button", "aria-label": "Retour", text: "‹ Retour", on: { click: () => actions.back() } }),
+    el("div", { class: "block-head" }, el("h1", { class: "page-title", text: f ? `Simulateur · ${f}` : "Simulateur" }), clear),
+    r.titreSemestre ? el("p", { class: "meta", text: r.titreSemestre }) : null,
+  );
+}
+
 export function simulatorScreen(v = {}) {
   const r = state.releve;
-  const known = (c) => !!c && (r.ues || []).some((u) => u.code === c);
-  if (!("focus" in v)) v.focus = known(v.ue) ? v.ue : null;
+  if (!(r.ues || []).length) {
+    return el("main", { class: "screen simulator" }, top(r, null, null), el("p", { class: "card info", text: "ScoDoc ne donne aucune UE pour ce semestre\u00A0: il n'y a pas de moyenne à simuler." }));
+  }
+  const known = (c) => !!c && r.ues.some((u) => u.code === c);
+  if (!("focus" in v)) v.focus = v.ue;
   if (!known(v.focus)) v.focus = null;
   const f = v.focus;
-  const notes = notesOf();
   const pend = pendingOf(r);
   const real = compute(r);
   const partial = partialData(r, f);
   if (target == null) target = Math.min(18, Math.max(10, Math.ceil(real.general ?? 10)));
 
+  const clear = el("button", {
+    class: "btn ghost sim-clear", type: "button", text: "Effacer",
+    on: { click: () => confirm("Effacer toutes tes notes simulées\u00A0?") && (remove(mine()), actions.rerender()) },
+  });
   const head = el("section", { class: "card sim-headcard" });
   const goals = el("section", { class: "card sim-goals" });
+  const counts = (p, ue) => ue == null || countsIn(r, p, ue);
+  const here = new Set((r.modules || []).flatMap((m) => m.evals.map((e) => e.key)));
+  const mine = () => Object.keys(state.simNotes).filter((k) => here.has(k));
+  const shown = pend.filter((p) => counts(p, f));
   const cards = [];
   const update = () => {
+    const notes = state.simNotes;
     const sim = compute(r, notes);
     const w = weights(r, notes);
+    clear.hidden = !mine().length;
     renderHead(head, r, real, sim, f, partial);
-    renderGoals(goals, r, notes, pend, sim, f, update);
+    renderGoals(goals, r, sim, f, (ue) => openOf(r, typedNotes()).filter((p) => counts(p, ue)).map((p) => p.eval.key));
     for (const c of cards) {
       if (c.graded) c.card.refresh(null);
       else {
         const x = w[c.key];
         const weight = f ? (x && x.ues[f]) ?? 0 : (x && x.general) ?? 0;
-        c.card.refresh(`1 pt ici = ${signed(weight)} sur ${f || "la générale"}`);
+        c.card.refresh(`1 point ici = ${signed(weight)} sur ${f ? "l'" + f : "la générale"}`);
       }
     }
     const changed = gradedList.filter((g) => g.e.key in notes).length;
@@ -121,15 +164,13 @@ export function simulatorScreen(v = {}) {
     if (resetReal) resetReal.hidden = changed === 0;
   };
 
-  const w0 = weights(r, notes);
-  const shown = pend.filter((p) => !f || ((w0[p.eval.key] && w0[p.eval.key].ues[f]) ?? 0) > 1e-9);
   const pendCards = shown.map((p) => {
     const card = evalCard(p.module, p.eval, null, update);
     cards.push({ key: p.eval.key, card });
     return card;
   });
 
-  const focusUe = f ? (r.ues || []).find((u) => u.code === f) : null;
+  const focusUe = f ? r.ues.find((u) => u.code === f) : null;
   const gradedList = (r.modules || [])
     .filter((m) => !focusUe || (focusUe.modules || []).some((x) => x.code === m.code && (x.coef || 0) > 0))
     .flatMap((m) => (m.evals || []).map((e) => ({ m, e, real: realNote(e) })).filter((g) => g.real != null))
@@ -141,7 +182,7 @@ export function simulatorScreen(v = {}) {
     gradedSub = el("span", { class: "meta" });
     resetReal = el("button", {
       class: "btn ghost", type: "button", text: "Remettre les vraies notes",
-      on: { click: () => { for (const g of gradedList) delete notes[g.e.key]; actions.rerender(); } },
+      on: { click: () => (remove(gradedList.map((g) => g.e.key)), actions.rerender()) },
     });
     const gradedCards = gradedList.map((g) => {
       const card = evalCard(g.m, g.e, g.real, update);
@@ -151,36 +192,19 @@ export function simulatorScreen(v = {}) {
     gradedBlock = el(
       "details",
       { class: "sim-graded", open: !!v.gradedOpen, on: { toggle: (ev) => (v.gradedOpen = ev.target.open) } },
-      el("summary", {}, el("h2", { text: `Et si j'avais eu… (${gradedList.length} notes reçues)` }), gradedSub),
+      el("summary", {}, el("h2", { text: `Et si j'avais eu… (${gradedList.length} note${gradedList.length > 1 ? "s reçues" : " reçue"})` }), gradedSub),
       resetReal,
       gradedCards,
     );
   }
 
-  const fillScenario = (values) => {
-    for (const p of pend) delete notes[p.eval.key];
-    Object.assign(notes, values);
-    actions.rerender();
-  };
-  const scen = [
-    ["catastrophe", "💀 Catastrophe (6)"],
-    ["habituel", "😐 Comme d'hab"],
-    ["promo", "👥 Comme la promo"],
-    ["top", "🔥 Gros carton (16)"],
-  ];
-
+  const empty = !(r.modules || []).some((m) => (m.evals || []).length);
   const screen = el(
     "main",
     { class: "screen simulator" },
-    el(
-      "header",
-      { class: "detail-head" },
-      el("button", { class: "back", type: "button", "aria-label": "Retour", text: "‹ Retour", on: { click: () => actions.back() } }),
-      el("h1", { class: "page-title", text: f ? `Simulateur · ${f}` : "Simulateur" }),
-      r.titreSemestre ? el("p", { class: "meta", text: r.titreSemestre }) : null,
-    ),
+    top(r, f, clear),
     head,
-    (r.ues || []).length > 1
+    r.ues.length > 1
       ? el(
           "div",
           { class: "chips", role: "tablist", "aria-label": "Portée" },
@@ -192,32 +216,24 @@ export function simulatorScreen(v = {}) {
           ),
         )
       : null,
-    pend.length
-      ? [
-          el("h2", { text: "Remplir ce qui reste" }),
-          el(
-            "div",
-            { class: "chips" },
-            scen.map(([k, label]) => el("button", { class: "chip sim-scen", type: "button", "data-k": k, text: label, on: { click: () => fillScenario(scenario(r, k)) } })),
-            el("button", { class: "chip sim-scen", type: "button", "data-k": "clear", text: "↺ Tout effacer", on: { click: () => { state.simNotes = {}; actions.rerender(); } } }),
-          ),
-          el("p", { class: "meta", text: "« Comme d'hab » = ta moyenne actuelle dans chaque matière · « Comme la promo » = la moyenne de la promo aux évals déjà passées." }),
-        ]
-      : null,
-    el("h2", { text: "Objectifs" }),
-    goals,
-    el("h2", { text: shown.length ? "Évals restantes · par matière" : "Évals restantes" }),
-    shown.length
-      ? pendCards
-      : el("p", {
-          class: "card info",
-          text: pend.length ? "Aucune éval restante dans cette UE." : "Toutes les évaluations du semestre sont notées : la moyenne ne bougera plus (sauf rattrapage).",
-        }),
-    gradedBlock,
+    empty
+      ? el("p", { class: "card info", text: "ScoDoc n'a encore aucune évaluation pour ce semestre. Le simulateur servira dès qu'un prof en ajoutera une." })
+      : [
+          el("h2", { text: "Objectifs" }),
+          goals,
+          el("h2", { text: shown.length ? "Évals restantes · par matière" : "Évals restantes" }),
+          shown.length
+            ? pendCards
+            : el("p", {
+                class: "card info",
+                text: pend.length ? "Aucune éval restante dans cette UE." : "Toutes les évaluations présentes sur ScoDoc sont notées. Si un prof en ajoute une, elle apparaîtra ici.",
+              }),
+          gradedBlock,
+        ],
     el("p", {
       class: "meta sim-foot",
       text:
-        "Calcul : moyenne de chaque ressource/SAÉ pondérée par les coefs des évals, puis UE pondérées par les coefs de l'UE (+ bonus − malus), " +
+        "Calcul\u00A0: moyenne de chaque matière pondérée par les coefs des évals, puis UE pondérées par les coefs de l'UE (+ bonus − malus), " +
         "puis moyenne générale pondérée par les ECTS. Une ABS compte comme 0, une EXC ne compte pas. Seule la moyenne affichée par ScoDoc fait foi.",
     }),
   );
@@ -229,8 +245,6 @@ function renderHead(node, r, real, sim, f, partial) {
   const main = f ? sim.ues[f] : sim.general;
   const base = f ? real.ues[f] : real.general;
   const d = main != null && base != null ? main - base : null;
-  const ues = r.ues || [];
-  const graded = ues.map((u) => sim.ues[u.code]).filter((x) => x != null);
   mount(
     node,
     el(
@@ -239,38 +253,35 @@ function renderHead(node, r, real, sim, f, partial) {
       el(
         "div",
         { class: "row-main" },
-        el("span", { class: "meta", text: f ? `Moyenne simulée de ${f}` : "Moyenne générale simulée" }),
+        el("span", { class: "meta", text: f ? `Moyenne simulée · ${f}` : "Moyenne générale simulée" }),
         el("span", { class: "sim-delta " + (d == null || Math.abs(d) < 0.005 ? "" : d > 0 ? "up" : "down"), text: deltaText(main, base) }),
       ),
       el("strong", { class: "sim-main g-" + grade(main), text: main == null ? "—" : fmt(main) }),
     ),
-    ues.length
-      ? [
-          el(
-            "div",
-            { class: "sim-ues" },
-            ues.map((u) => {
-              const x = sim.ues[u.code];
-              return el("span", { class: "sim-ue u-" + ueColor(x) + (f === u.code ? " is-focus" : "") }, el("span", { class: "meta", text: u.code }), el("strong", { text: x == null ? "—" : fmt(x) }));
-            }),
-          ),
-          el("p", { class: "sim-verdict", text: verdict(graded) }),
-        ]
-      : null,
+    el(
+      "div",
+      { class: "sim-ues" },
+      r.ues.map((u) => {
+        const x = sim.ues[u.code];
+        return el("span", { class: "sim-ue u-" + ueColor(x) + (f === u.code ? " is-focus" : "") }, el("span", { class: "meta", text: u.code }), el("strong", { text: x == null ? "—" : fmt(x) }));
+      }),
+    ),
+    el("p", { class: "sim-verdict", text: verdict(r.ues.map((u) => sim.ues[u.code]).filter((x) => x != null)) }),
     partial
       ? el("p", {
           class: "meta sim-partial",
-          text: "ℹ️ Une partie des notes n'est pas encore visible dans ton relevé : la simulation part des moyennes de ScoDoc, l'effet des notes simulées reste une estimation.",
+          text: "Une partie des notes n'est pas encore visible dans ton relevé\u00A0: la simulation part des moyennes de ScoDoc, l'effet des notes simulées reste une estimation.",
         })
       : null,
   );
 }
 
-function needRow(label, need, onApply) {
+function needRow(label, need, note, done, inUe, onApply) {
+  const text = need.kind === "atLeast" && note ? null : needText(need, { done, inUe });
   return el(
     "div",
     { class: "need" },
-    el("span", { class: "row-main" }, el("strong", { text: label }), el("span", { class: "meta need-" + need.kind, text: needText(need) })),
+    el("span", { class: "row-main" }, el("strong", { text: label }), text ? el("span", { class: "meta need-" + need.kind, text }) : null, note ? el("span", { class: "meta", text: note }) : null),
     need.kind === "atLeast"
       ? [
           el("strong", { class: "need-n g-" + grade(need.note), text: fmt(need.note) }),
@@ -280,35 +291,47 @@ function needRow(label, need, onApply) {
   );
 }
 
-function renderGoals(node, r, notes, pend, sim, f, update) {
-  const n = pend.length;
-  if (!n) return mount(node, el("p", { text: "Plus aucune éval à venir : rien à viser." }));
-  const fillAll = (x) => {
-    const v = Math.min(20, Math.max(0, Math.ceil(x * 2) / 2));
-    for (const p of pend) notes[p.eval.key] = v;
+function renderGoals(node, r, sim, f, free) {
+  const typed = typedNotes();
+  const n = free(f).length;
+  const none = !free(null).length;
+  const wrote = Object.keys(typed).length > 0;
+  if (none && !wrote) return mount(node, el("p", { text: "Aucune évaluation à venir pour l'instant." }));
+  const apply = (keys) => (x) => {
+    tryOut(keys, x);
     actions.rerender();
   };
-  const rows = [];
-  if (!f) rows.push(["Valider toutes les UE (≥ 10)", solve(r, notes, { kind: "allUes", value: 10 })]);
-  else rows.push([`${f} ≥ 10`, solve(r, notes, { kind: "ue", code: f, value: 10 })]);
-  for (const u of r.ues || []) if (u.code !== f && (sim.ues[u.code] ?? 99) < 10) rows.push([`${u.code} ≥ 10`, solve(r, notes, { kind: "ue", code: u.code, value: 10 })]);
+  const ueRow = (code) => needRow(`${code} ≥ 10`, solve(r, typed, { kind: "ue", code, value: 10 }), null, !free(code).length, true, apply(free(code)));
+  const all = () => {
+    const need = solve(r, typed, { kind: "allUes", value: 10 });
+    const hardest = hardestUe(r, typed, 10);
+    return needRow("Valider toutes les UE (≥ 10)", need, hardest && `${need.kind === "impossible" ? "L'UE qui bloque" : "L'UE qui demande le plus"}\u00A0: ${hardest}`, none, false, apply(free(null)));
+  };
   const genRow = el("div");
-  const drawGen = () => mount(genRow, needRow(`Moyenne générale ≥ ${fmt(target)}`, solve(r, notes, { kind: "general", value: target }), fillAll));
+  const drawGen = () =>
+    mount(genRow, needRow(`Moyenne générale ≥ ${fmt(target)}`, solve(r, typed, { kind: "general", value: target }), "Une UE faible peut être compensée par les autres", none, false, apply(free(null))));
   drawGen();
-  const range = el("input", {
-    type: "range", min: 8, max: 18, step: 0.5, value: String(target), "aria-label": "Objectif de moyenne générale",
-    on: { input: (ev) => { target = Number(ev.target.value); drawGen(); } },
-  });
+  const say = n === 0 ? (wrote ? "Avec les notes que tu as mises" : "Plus d'évaluation à venir dans cette UE") : n === 1 ? "Note minimale à la dernière évaluation" : `Note minimale à chaque évaluation restante (${n})`;
   mount(
     node,
-    el("p", { class: "meta", text: `Note minimum à avoir PARTOUT sur les ${n} éval${n > 1 ? "s" : ""} restante${n > 1 ? "s" : ""}` }),
-    rows.map(([label, need]) => needRow(label, need, fillAll)),
+    n > 0 || f == null || sim.ues[f] != null ? el("p", { class: "meta", text: say }) : null,
+    f == null ? all() : ueRow(f),
+    r.ues.filter((u) => u.code !== f && isUnder(sim.ues[u.code], 10)).map((u) => ueRow(u.code)),
     genRow,
-    range,
+    el(
+      "div",
+      { class: "goal-range" },
+      el("span", { class: "meta", text: "8" }),
+      el("input", {
+        type: "range", min: 8, max: 18, step: 0.5, value: String(target), "aria-label": "Moyenne générale visée",
+        on: { input: (ev) => { target = Number(ev.target.value); drawGen(); } },
+      }),
+      el("span", { class: "meta", text: "18" }),
+    ),
   );
 }
 
-export function simulatorButton(ue = null, title = "🧮 Simulateur", subtitle = "Ce qu'il te faut pour valider, et l'effet de chaque éval") {
+export function simulatorButton(ue = null, title = "Simulateur", subtitle = "Joue avec tes notes pour simuler ta moyenne") {
   return el(
     "button",
     { class: "card sim-open", type: "button", on: { click: () => actions.go({ type: "simulateur", ue }) } },

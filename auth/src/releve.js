@@ -21,6 +21,12 @@ export function isReal(v) {
   return t !== "" && !["~", "-", "NA", "ATT"].includes(t);
 }
 
+function day(v) {
+  const t = String(v || "").slice(0, 10);
+  const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : null;
+}
+
 export function semestres(json) {
   const arr = Array.isArray(json) ? json : (obj(json) && (json.semestres || json.data)) || [];
   const out = [];
@@ -32,22 +38,48 @@ export function semestres(json) {
         id,
         titre: s(o, "titre_num") ?? s(o, "titre") ?? s(o, "titre_formation") ?? "Semestre " + (s(o, "semestre_id") ?? id),
         annee: s(o, "annee_scolaire") ?? s(o, "anneescolaire") ?? s(o, "annee_universitaire"),
+        debut: day(s(o, "date_debut_iso") ?? s(o, "date_debut")),
+        fin: day(s(o, "date_fin_iso") ?? s(o, "date_fin")),
       });
     } else {
       const id = str(o);
-      if (id && /^\d{1,12}$/.test(id)) out.push({ id, titre: "Semestre " + id, annee: null });
+      if (id && /^\d{1,12}$/.test(id)) out.push({ id, titre: "Semestre " + id, annee: null, debut: null, fin: null });
     }
   }
   return out;
 }
 
-export const current = (sems) =>
-  sems.reduce((a, b) => (a == null || (Number(b.id) || 0) > (Number(a.id) || 0) ? b : a), null);
+const newest = (sems, by) => sems.reduce((a, b) => (a == null || by(b, a) > 0 ? b : a), null);
+const byId = (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0);
+const byStart = (a, b) => (a.debut < b.debut ? -1 : a.debut > b.debut ? 1 : byId(a, b));
+
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+export function current(sems, today = todayIso()) {
+  const started = sems.filter((x) => x.debut && x.debut <= today);
+  const running = started.filter((x) => x.fin && today <= x.fin);
+  if (running.length) return newest(running, byStart);
+  return started.length && sems.every((x) => x.debut) ? newest(started, byStart) : newest(sems, byId);
+}
+
+const LATE_NOTES_DAYS = 62;
+const plusDays = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10);
+
+export function previous(sems, today = todayIso()) {
+  const now = current(sems, today);
+  const ended = sems.filter((x) => x !== now && x.fin && (x.debut || x.fin) <= today && today <= plusDays(x.fin, LATE_NOTES_DAYS));
+  return newest(ended, (a, b) => (a.fin < b.fin ? -1 : a.fin > b.fin ? 1 : 0));
+}
+
+function whole(v) {
+  const n = toD(v);
+  return n != null && Number.isInteger(n) ? String(n) : v;
+}
 
 function fraction(o, a, b) {
-  const v = s(o, a);
-  if (v == null) return null;
-  const t = s(o, b);
+  const v = whole(s(o, a));
+  if (!isReal(v)) return null;
+  const t = whole(s(o, b));
   return t != null ? `${v} / ${t}` : v;
 }
 
@@ -86,6 +118,8 @@ function ue(code, o) {
     modules,
   };
 }
+
+const SPORT_UE = "1";
 
 const REPART_KEYS = [
   "repartition", "répartition", "repartition_notes", "histogramme", "histogram", "histo",
@@ -162,7 +196,7 @@ function modules(o, sae) {
         key: `${str(code)}|${id}`,
         id,
         desc: s(e, "description") ?? `Évaluation ${i + 1}`,
-        date: s(e, "date"),
+        date: s(e, "date") ?? s(e, "date_debut"),
         coef: toD(s(e, "coef")),
         type: [1, 2, 3].includes(Number(e.evaluation_type)) ? Number(e.evaluation_type) : 0,
         poids: poidsOf(e.poids),
@@ -214,8 +248,15 @@ function absence(o, keyDate) {
     statut,
     justifie,
     enseignant: ens && !/^non défini$/i.test(ens) ? ens : null,
-    sortKey: (dateRaw ?? "") + " " + (debut ?? ""),
+    sortKey: (dateRaw ? dateRaw.slice(0, 10) : "") + " " + String(minutes(debut)).padStart(4, "0"),
   };
+}
+
+function minutes(v) {
+  if (v == null) return 0;
+  if (/^\s*\d+([.,]\d+)?\s*$/.test(v)) return Math.trunc(toD(v) * 60);
+  const m = String(v).match(/(\d{1,2})\s*[:h]\s*(\d{2})?/i);
+  return m ? Number(m[1]) * 60 + Number(m[2] || 0) : 0;
 }
 
 function parseAbs(src) {
@@ -245,7 +286,11 @@ export function releve(root, sem, sems) {
   const annee = s(se, "annee_universitaire");
   const titreSemestre = num ? (annee ? `Semestre ${num} · ${annee}` : `Semestre ${num}`) : sem?.titre ?? null;
 
-  const ues = obj(r.ues) ? Object.keys(r.ues).slice(0, 30).map((k) => (obj(r.ues[k]) ? ue(k, r.ues[k]) : null)).filter(Boolean) : [];
+  const ues = Object.entries(obj(r.ues) || {})
+    .slice(0, 30)
+    .filter(([, u]) => obj(u) && s(u, "type") !== SPORT_UE)
+    .map(([k, u]) => ue(k, u))
+    .filter((u) => u.moyenne || u.modules.some((m) => m.coef > 0));
   const mods = [...modules(r.ressources, false), ...modules(r.saes, true)];
   const byId = new Map(mods.filter((m) => m.id).map((m) => [m.id, m]));
 

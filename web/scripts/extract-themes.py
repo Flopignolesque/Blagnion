@@ -1,8 +1,7 @@
 import json, re, sys
 
 UI = "app/src/main/java/fr/scodocprime/app/ui/"
-src = open(UI + "Themes.kt").read()
-style = open(UI + "Style2.kt").read()
+src, style = (open(UI + f).read().replace("\\u00A0", "\u00a0") for f in ("Themes.kt", "Style2.kt"))
 
 
 def blocks(body, head):
@@ -180,6 +179,7 @@ base = {
     "preview": [hexc(m[4]), hexc(m[5])], "vocab": dict(DEFAULT), "screens": screen_texts(m[1]),
     "transition": trans.get(m[1], trans_def).split(".")[-1], "moyAnim": anim.get(m[1], anim_def).split(".")[-1],
 }
+base["desc"] = "Le thème de base, clair ou sombre"
 themes.insert(0, base)
 fige = json.load(open("web/scripts/site-arcenciel.json"))
 themes = [fige if t["id"] == fige["id"] else t for t in themes]

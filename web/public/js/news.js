@@ -1,43 +1,35 @@
 import { el } from "./dom.js";
-import { pill } from "./notes.js";
-import { actions, fmt, registry, rerender, state } from "./state.js";
+import { gradedByDate, noteRow, pill } from "./notes.js";
+import { actions, fmt, num, registry, rerender, rerenderLater, semNames, state } from "./state.js";
 import { registerPlusEntry } from "./tabs.js";
+import { toast } from "./toast.js";
 import * as vault from "./vault.js";
 
 const MAX_EVENTS = 200;
 let events = [];
-let lastSem = null;
-let loaded = Promise.all([vault.loadPref("news"), vault.loadPref("news-sem")])
-  .then(([l, sem]) => {
-    events = Array.isArray(l) ? l : [];
-    lastSem = typeof sem === "string" ? sem : null;
-  })
+let gen = 0;
+let loaded = vault
+  .loadPref("news")
+  .then((l) => gen === 0 && Array.isArray(l) && (events = l))
   .catch(() => {});
 const save = () => (state.keep ? vault.savePref("news", events).catch(() => {}) : Promise.resolve());
 
+const shown = () => (state.releve && state.releve.semestre && state.releve.semestre.id) || "";
+const sync = () => (state.fresh = new Set(events.filter((e) => !e.read && e.sem === shown()).map((e) => e.key)));
+
 export const unread = () => events.filter((e) => !e.read).length;
 
-async function record(releve) {
+async function record(added) {
+  const g = gen;
   await loaded;
-  const sem = (releve.semestre && releve.semestre.id) || "";
-  if (sem !== lastSem) {
-    lastSem = sem;
-    if (state.keep) await vault.savePref("news-sem", sem).catch(() => {});
-    return;
+  if (g !== gen) return;
+  if (added.length) {
+    const now = Date.now();
+    const keys = new Set(added.map((e) => e.sem + "|" + e.key));
+    events = [...added.map((e) => ({ ...e, ts: now, read: false })), ...events.filter((e) => !keys.has(e.sem + "|" + e.key))].slice(0, MAX_EVENTS);
+    await save();
   }
-  if (!state.fresh.size) return;
-  const now = Date.now();
-  const added = [];
-  for (const m of releve.modules || [])
-    for (const e of m.evals) {
-      if (!state.fresh.has(e.key) || !e.note) continue;
-      added.push({ key: e.key, sem, code: m.code, titre: m.titre || "", desc: e.desc || "", value: String(e.note.value), moy: e.note.moy ?? null, ts: now, read: false });
-    }
-  if (!added.length) return;
-  const keys = new Set(added.map((e) => e.sem + "|" + e.key));
-  events = [...added, ...events.filter((e) => !keys.has(e.sem + "|" + e.key))].slice(0, MAX_EVENTS);
-  await save();
-  rerender();
+  sync();
 }
 
 function dayLabel(ts) {
@@ -58,19 +50,61 @@ function relTime(ts) {
   if (m < 60) return `il y a ${m} min`;
   const h = Math.round(m / 60);
   if (h < 24) return `il y a ${h} h`;
-  return new Date(ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const d = new Date(ts);
+  return `à ${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-function open(e) {
-  events = events.map((x) => (x === e ? { ...x, read: true } : x));
-  save();
+async function open(e) {
+  if (e.sem !== shown()) {
+    toast("Ouverture de l'autre semestre…");
+    await actions.refresh(e.sem);
+    if (e.sem !== shown()) return toast("Impossible d'ouvrir ce semestre pour le moment", true);
+  }
   actions.go({ type: "module", code: e.code });
+}
+
+function readAll() {
+  events = events.map((e) => ({ ...e, read: true }));
+  save();
+  sync();
+  rerender();
+}
+
+function forgetAll() {
+  events = [];
+  save();
+  sync();
+  rerender();
+}
+
+function eventRow(e, names) {
+  const when = e.changed ? `note modifiée ${relTime(e.ts)}` : relTime(e.ts);
+  const promo = num(e.moy) != null ? `moy. promo ${fmt(e.moy)}` : null;
+  return el(
+    "li",
+    {},
+    el(
+      "button",
+      { class: "card news-row" + (e.read ? "" : " is-unread"), type: "button", on: { click: () => open(e) } },
+      el("span", { class: "news-dot", role: e.read ? null : "img", "aria-label": e.read ? null : "Pas encore lue" }),
+      el(
+        "span",
+        { class: "row-main" },
+        el("span", { class: "news-mod ellipsis", text: `${e.code} · ${e.titre}` }),
+        el("span", { class: "row-title", text: e.desc }),
+        el("span", { class: "meta", text: [when, promo, e.sem !== shown() ? names.get(e.sem) : null].filter(Boolean).join(" · ") }),
+      ),
+      pill({ value: e.value }),
+    ),
+  );
 }
 
 function newsScreen() {
   const t = actions.theme ? actions.theme() : null;
   const empty = (t && t.vocab && t.vocab.emptyNews) || "Aucune nouvelle note pour l'instant.";
-  const cur = state.releve && state.releve.semestre ? state.releve.semestre.id : null;
+  const names = semNames((state.releve && state.releve.semestres) || []);
+  const known = new Set(events.filter((e) => e.sem === shown()).map((e) => e.key));
+  const others = gradedByDate(state.releve || {}).filter((x) => !known.has(x.e.key));
   const groups = new Map();
   for (const e of events) {
     const k = dayLabel(e.ts);
@@ -86,41 +120,19 @@ function newsScreen() {
       el("button", { class: "back", type: "button", "aria-label": "Retour", text: "‹ Retour", on: { click: () => actions.back() } }),
       el("h1", { class: "page-title", text: "Nouveautés" }),
     ),
+    [...groups].map(([day, list]) => el("section", { class: "news-day" }, el("h2", { class: "sub", text: day }), el("ul", { class: "news" }, list.map((e) => eventRow(e, names))))),
     events.length
       ? [
-          ...[...groups].map(([day, list]) =>
-            el(
-              "section",
-              { class: "news-day" },
-              el("h2", { class: "sub", text: day }),
-              el(
-                "ul",
-                { class: "rows news" },
-                list.map((e) =>
-                  el(
-                    "li",
-                    {},
-                    el(
-                      "button",
-                      { class: "card news-row" + (e.read ? "" : " is-unread"), type: "button", on: { click: () => open(e) } },
-                      el("span", { class: "news-dot", "aria-label": e.read ? null : "non lue" }),
-                      el(
-                        "span",
-                        { class: "row-main" },
-                        el("span", { class: "news-mod ellipsis", text: `${e.code} · ${e.titre}` }),
-                        el("span", { class: "row-title", text: e.desc }),
-                        el("span", { class: "meta", text: [relTime(e.ts), e.moy != null ? `moy. promo ${fmt(e.moy)}` : null, e.sem && e.sem !== cur ? `semestre ${e.sem}` : null].filter(Boolean).join(" · ") }),
-                      ),
-                      pill({ value: e.value }),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          el(
+            "div",
+            { class: "actions-row" },
+            unread() ? el("button", { class: "btn ghost", type: "button", text: "Tout marquer comme lu", on: { click: readAll } }) : null,
+            el("button", { class: "btn ghost", type: "button", text: "Effacer l'historique", on: { click: forgetAll } }),
           ),
-          el("div", { class: "actions-row" }, el("button", { class: "btn ghost", type: "button", text: "Tout marquer comme lu", on: { click: () => ((events = events.map((e) => ({ ...e, read: true }))), save(), rerender()) } }), el("button", { class: "btn ghost", type: "button", text: "Effacer l'historique", on: { click: () => ((events = []), save(), rerender()) } })),
+          el("p", { class: "meta", text: "Tes notes restent dans ton relevé." }),
         ]
       : el("p", { class: "card info", text: empty }),
+    others.length ? el("section", { class: "news-day" }, el("h2", { class: "sub", text: "Déjà dans ton relevé" }), el("ul", { class: "cards" }, others.map(noteRow))) : null,
   );
 }
 
@@ -129,32 +141,32 @@ registerPlusEntry({ id: "news", badge: unread });
 
 const prevGo = actions.go;
 actions.go = (v) => {
-  if (v && v.type === "module" && events.some((e) => !e.read && e.code === v.code)) {
-    events = events.map((e) => (e.code === v.code ? { ...e, read: true } : e));
-    save();
+  if (v && v.type === "module") {
+    const isNew = (e) => !e.read && e.sem === shown() && e.code === v.code;
+    v.isNew = new Set(events.filter(isNew).map((e) => e.key));
+    if (v.isNew.size) {
+      events = events.map((e) => (isNew(e) ? { ...e, read: true } : e));
+      save();
+      sync();
+    }
   }
   return prevGo(v);
 };
 
-const prevReleve = actions.onReleve;
-actions.onReleve = (r) => {
-  if (prevReleve) prevReleve(r);
-  record(r);
-};
+actions.onReleve = record;
+actions.recentKeys = () => events.filter((e) => e.sem === shown()).map((e) => e.key);
+actions.onCached = () => record([]).then(rerenderLater);
 
 const empty = () => {
+  gen++;
   events = [];
-  lastSem = null;
+  loaded = Promise.resolve();
+  sync();
 };
-actions.onForget = () => {
-  empty();
-  loaded = loaded.then(empty);
-};
+actions.onForget = empty;
 
 const prevWipe = actions.beforeWipe;
 actions.beforeWipe = async () => {
-  events = [];
-  lastSem = null;
-  loaded = Promise.resolve();
+  empty();
   if (prevWipe) await prevWipe();
 };

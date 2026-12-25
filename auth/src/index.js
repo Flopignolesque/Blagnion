@@ -1,7 +1,7 @@
 import { AuthError, CasSession, getData } from "./cas.js";
 import { CryptoError, hmacHex, openEnvelope, publicKey, seal, unseal } from "./crypto.js";
-import { current, releve, semestres } from "./releve.js";
-import { NotifyError, masterKeyVersion, noteHashes, rewrap, unwrapCreds, wrapCreds } from "./notify.js";
+import { current, isReal, previous, releve, semestres } from "./releve.js";
+import { NotifyError, isMark, masterKeyVersion, noteHashes, rewrap, semesterMark, unwrapCreds, wrapCreds } from "./notify.js";
 import { ipBucket } from "../../web/src/ip.js";
 
 const MIN = 60 * 1000;
@@ -11,9 +11,10 @@ const MAX_BODY = 16 * 1024;
 const LIMITS = {
   ipTry: { max: 300, win: 10 * MIN },
   userTry: { max: 10, win: 10 * MIN },
-  userTryAll: { max: 30, win: 10 * MIN },
-  sessTry: { max: 30, win: 60 * MIN },
-  ipFail: { max: 30, win: 10 * MIN },
+  userRefresh: { max: 20, win: 10 * MIN },
+  userTryAll: { max: 40, win: 10 * MIN },
+  sessTry: { max: 60, win: 60 * MIN },
+  ipFail: { max: 50, win: 10 * MIN },
   userFail: { max: 5, win: 10 * MIN },
   userFailAll: { max: 15, win: 10 * MIN },
 };
@@ -36,6 +37,7 @@ const MSG = {
   busy: "Trop d'échecs de connexion sur le service, réessaie dans quelques minutes",
   badcreds: "Identifiant ou mot de passe incorrect",
   upstream: "Connexion à ScoDoc impossible pour le moment",
+  changed: "Ton mot de passe de l'université a changé : reconnecte-toi",
   relogin: "Reconnecte-toi",
   server: "Erreur serveur",
 };
@@ -136,14 +138,32 @@ function distOf(raw) {
   return { bins, n: values.length };
 }
 
-async function fetchReleve(env, creds, semId, distIds) {
+async function openScodoc(env, creds) {
   const sess = new CasSession(env);
-  const raw = await getData(sess, "semestresEtudiant", "", creds);
-  const sems = semestres(raw);
+  const sems = semestres(await getData(sess, "semestresEtudiant", "", creds));
   if (!sems.length) throw new AuthError("upstream");
-  const sem = (semId && sems.find((x) => x.id === semId)) || current(sems);
-  const rel = await getData(sess, "relevéEtudiant", "&semestre=" + encodeURIComponent(sem.id), creds);
-  const out = releve(rel, sem, sems);
+  const read = async (sem) => releve(await getData(sess, "relevéEtudiant", "&semestre=" + encodeURIComponent(sem.id), creds), sem, sems);
+  const late = async () => {
+    const sem = previous(sems);
+    return sem ? read(sem).catch(() => null) : null;
+  };
+  return { sess, sems, read, late };
+}
+
+const lateNotes = (r) => ({
+  sem: r.semestre.id,
+  notes: r.modules.flatMap((m) =>
+    m.evals.filter((e) => e.note && isReal(e.note.value)).map((e) => ({ key: e.key, code: m.code, titre: m.titre, desc: e.desc, value: e.note.value, moy: e.note.moy })),
+  ),
+});
+
+async function fetchReleve(env, creds, semId, distIds) {
+  const { sess, sems, read, late } = await openScodoc(env, creds);
+  const now = current(sems);
+  const sem = (semId && sems.find((x) => x.id === semId)) || now;
+  const out = await read(sem);
+  const before = sem === now ? await late() : null;
+  if (before) out.late = lateNotes(before);
   if (distIds && distIds.length) {
     const known = new Set(out.modules.flatMap((m) => m.evals.map((e) => e.id)));
     const dist = {};
@@ -224,7 +244,8 @@ async function loginOrRefresh(req, env, now, purpose) {
     const userIpFail = userKey + ":f:" + ipKey;
     if ((await peek(env, userIpFail, LIMITS.userFail, now)) >= LIMITS.userFail.max) throw new HttpError(429, MSG.rate);
     if ((await peek(env, userKey + ":fa", LIMITS.userFailAll, now)) >= LIMITS.userFailAll.max) throw new HttpError(429, MSG.rate);
-    if ((await bump(env, userKey + ":" + ipKey, LIMITS.userTry, now)) > LIMITS.userTry.max) throw new HttpError(429, MSG.rate);
+    const perNet = isLogin ? LIMITS.userTry : LIMITS.userRefresh;
+    if ((await bump(env, userKey + ":" + ipKey, perNet, now)) > perNet.max) throw new HttpError(429, MSG.rate);
     if ((await bump(env, userKey, LIMITS.userTryAll, now)) > LIMITS.userTryAll.max) throw new HttpError(429, MSG.rate);
 
     const wantSeal = purpose === "refresh" || payload.remember === true;
@@ -243,9 +264,9 @@ async function loginOrRefresh(req, env, now, purpose) {
     } catch (e) {
       if (e instanceof AuthError && e.code === "badcreds") {
         if (!isLogin) await recordFailure(env, { userFail: userIpFail, userFailAll: userKey + ":fa" }, now);
-        throw new HttpError(401, MSG.badcreds, { relogin: !isLogin });
+        throw new HttpError(401, isLogin ? MSG.badcreds : MSG.changed, { relogin: !isLogin });
       }
-      if (release) await release();
+      if (release && !(e instanceof AuthError && e.code === "refused")) await release();
       throw new HttpError(502, MSG.upstream);
     }
     if (release) await release();
@@ -260,6 +281,15 @@ async function loginOrRefresh(req, env, now, purpose) {
 }
 
 const NOTIFY_STALE = 14 * 24 * 60 * MIN;
+const MAX_SEEN = 800;
+
+async function watchedNotes(env, pub, creds) {
+  const { sems, read, late } = await openScodoc(env, creds);
+  const releves = [await read(current(sems)), await late()].filter(Boolean);
+  return Promise.all(releves.map(async (r) => ({ mark: await semesterMark(env, pub, r.semestre.id), notes: await noteHashes(env, pub, r) })));
+}
+
+const seenAfter = (watched, old) => JSON.stringify([...new Set([...watched.flatMap((w) => [w.mark, ...w.notes.map((n) => n.h)]), ...old])].slice(0, MAX_SEEN));
 
 async function notifyEnable(req, env, now) {
   const { pub, ip } = sessionInfo(req);
@@ -283,19 +313,19 @@ async function notifyEnable(req, env, now) {
   payload.sealed = null;
   try {
     const stored = await wrapCreds(env, pub, creds);
-    let data;
+    let watched;
     try {
-      data = await fetchReleve(env, creds, null, null);
+      watched = await watchedNotes(env, pub, creds);
     } catch (e) {
-      if (e instanceof AuthError && e.code === "badcreds") throw new HttpError(401, MSG.badcreds, { relogin: true });
+      if (e instanceof NotifyError) throw e;
+      if (e instanceof AuthError && e.code === "badcreds") throw new HttpError(401, MSG.changed, { relogin: true });
       throw new HttpError(502, MSG.upstream);
     }
-    const seen = (await noteHashes(env, pub, data)).map((x) => x.h);
     const uh = await hmacHex(env, "notify-user", creds.user.toLowerCase());
     await env.AUTH_DB.prepare(
       "INSERT INTO notify(pub, kv, wdek, creds, seen, created, last_ok, uh) VALUES(?, ?, ?, ?, ?, ?, ?, ?) " +
         "ON CONFLICT(pub) DO UPDATE SET kv = excluded.kv, wdek = excluded.wdek, creds = excluded.creds, seen = excluded.seen, last_ok = excluded.last_ok, uh = excluded.uh",
-    ).bind(pub, stored.kv, stored.wdek, stored.creds, JSON.stringify(seen), now, now, uh).run();
+    ).bind(pub, stored.kv, stored.wdek, stored.creds, seenAfter(watched, []), now, now, uh).run();
     await env.AUTH_DB.prepare(
       "DELETE FROM notify WHERE uh = ? AND pub NOT IN (SELECT pub FROM notify WHERE uh = ? ORDER BY last_ok DESC LIMIT ?)",
     ).bind(uh, uh, NOTIFY_PER_ACCOUNT).run();
@@ -320,9 +350,9 @@ async function notifyCheck(req, env, now) {
     return { error: true };
   }
   try {
-    let data;
+    let watched;
     try {
-      data = await fetchReleve(env, creds, null, null);
+      watched = await watchedNotes(env, pub, creds);
     } catch (e) {
       if (e instanceof AuthError && e.code === "badcreds") {
         await env.AUTH_DB.prepare("DELETE FROM notify WHERE pub = ?").bind(pub).run();
@@ -330,16 +360,17 @@ async function notifyCheck(req, env, now) {
       }
       return { error: true };
     }
-    const hashes = await noteHashes(env, pub, data);
     let old = [];
     try {
-      old = JSON.parse(row.seen);
+      old = JSON.parse(row.seen).filter((x) => typeof x === "string");
     } catch {
       old = [];
     }
     const before = new Set(old);
-    const fresh = hashes.filter((x) => !before.has(x.h));
-    await env.AUTH_DB.prepare("UPDATE notify SET seen = ?, last_ok = ? WHERE pub = ?").bind(JSON.stringify(hashes.map((x) => x.h)), now, pub).run();
+    const unmarked = !old.some(isMark);
+    const known = watched.filter((w, i) => before.has(w.mark) || (unmarked && i === 0 && w.notes.some((x) => before.has(x.h))));
+    const fresh = known.flatMap((w) => w.notes).filter((x) => !before.has(x.h));
+    await env.AUTH_DB.prepare("UPDATE notify SET seen = ?, last_ok = ? WHERE pub = ?").bind(seenAfter(watched, old), now, pub).run();
     return { fresh: fresh.length, modules: [...new Set(fresh.map((x) => x.code))].slice(0, 5) };
   } finally {
     creds.pass = null;

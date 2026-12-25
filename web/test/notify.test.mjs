@@ -101,9 +101,14 @@ export default async function (ctx) {
   ok((await W(n, "/api/push/prefs", P)).status === 200, "réglages enregistrés (15 min, thème Kawaii)");
   const st = (await G(n, "/api/push/status")).json.prefs;
   ok(st && st.freq === 15 && st.quiet === false, "état : réglages relus");
+  fake.state.extraNote = "17.25";
+  n0 = push.received.length;
+  await cron();
+  await new Promise((res) => setTimeout(res, 1500));
+  ok(push.received.slice(n0).every((x) => !x.path.includes("dev-n-")), "note cachée puis remontrée par ScoDoc : pas de fausse alerte");
   const hNow = new Date(Date.now() + 60 * 60_000).getUTCHours();
   ok((await W(n, "/api/push/prefs", { ...P, quiet: true, quietStart: (hNow + 23) % 24, quietEnd: (hNow + 1) % 24 })).status === 200, "heures calmes réglées autour de maintenant");
-  fake.state.extraNote = true;
+  fake.state.extraNote = "16.5";
   n0 = push.received.length;
   await cron();
   await new Promise((res) => setTimeout(res, 1500));
@@ -114,7 +119,21 @@ export default async function (ctx) {
   got = (await waitPush(n0)).filter((x) => x.path.includes("dev-n-"));
   const kw = got.length ? await decrypt(devN, got[0].body).catch(() => null) : null;
   ok(kw && kw.title === "Kyaaa~ nouvelle nowote en R3.01 ✨", "thème Kawaii : « Kyaaa~ nouvelle nowote en R3.01 ✨ »");
-  fake.state.extraNote = false;
+
+  const jour = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  fake.state.dates = { date_debut_iso: jour(-20), date_fin_iso: jour(120) };
+  fake.state.datesBefore = { date_debut_iso: jour(-160), date_fin_iso: jour(-22) };
+  n0 = push.received.length;
+  await cron();
+  await new Promise((res) => setTimeout(res, 1500));
+  ok(push.received.slice(n0).every((x) => !x.path.includes("dev-n-")), "semestre d'avant surveillé pour la première fois : ses anciennes notes ne sont pas annoncées");
+  fake.state.lateNote = "14.5";
+  n0 = push.received.length;
+  await cron();
+  got = (await waitPush(n0)).filter((x) => x.path.includes("dev-n-"));
+  const late = got.length ? await decrypt(devN, got[0].body).catch(() => null) : null;
+  ok(late && /en R2\.01 /.test(late.title), "note tardive du semestre d'avant : annoncée");
+  Object.assign(fake.state, { dates: {}, datesBefore: {}, lateNote: false, extraNote: false });
   ok((await W(n, "/api/push/notes/check-now", {})).status === 200, "« Vérifier maintenant » accepté");
 
   r = await W(n, "/api/push/notes/disable", {});

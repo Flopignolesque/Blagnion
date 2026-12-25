@@ -1,4 +1,4 @@
-import { el } from "./dom.js";
+import { el, mount } from "./dom.js";
 import { actions, registry, rerender } from "./state.js";
 import * as vault from "./vault.js";
 
@@ -54,7 +54,8 @@ async function enroll() {
 function paintLock() {
   const node = document.getElementById("lock");
   if (!node) return;
-  node.replaceChildren(
+  mount(
+    node,
     el("p", { class: "boot-mark", text: "Blagnion" }),
     el("p", { class: "lock-text", text: "Appli verrouillée" }),
     el("button", { class: "btn primary", type: "button", disabled: lk.busy, text: "Déverrouiller", on: { click: unlock } }),
@@ -73,6 +74,7 @@ function paintLock() {
 function showLock() {
   lk.locked = true;
   lk.msg = "";
+  document.documentElement.classList.add("verrou");
   const app = document.getElementById("app");
   if (app) app.inert = true;
   if (!document.getElementById("lock")) document.body.appendChild(el("div", { id: "lock", class: "lock", role: "dialog", "aria-label": "Appli verrouillée" }));
@@ -81,6 +83,7 @@ function showLock() {
 
 function hideLock() {
   lk.locked = false;
+  document.documentElement.classList.remove("verrou");
   document.getElementById("lock")?.remove();
   const app = document.getElementById("app");
   if (app) app.inert = false;
@@ -99,13 +102,19 @@ async function unlock() {
   }
 }
 
-document.addEventListener("visibilitychange", () => {
+function follow() {
   if (!lk.cred) return;
-  document.documentElement.classList.toggle("masque", document.visibilityState === "hidden");
-  if (document.visibilityState === "hidden") lk.hiddenAt = Date.now();
-  else if (lk.hiddenAt != null && !lk.locked && Date.now() - lk.hiddenAt >= lk.delay * 1000) showLock();
-  if (document.visibilityState === "visible") lk.hiddenAt = null;
-});
+  const hidden = document.visibilityState === "hidden";
+  if (hidden) lk.hiddenAt ??= Date.now();
+  else {
+    if (lk.hiddenAt != null && !lk.locked && Date.now() - lk.hiddenAt >= lk.delay * 1000) showLock();
+    lk.hiddenAt = null;
+  }
+  document.documentElement.classList.toggle("masque", hidden);
+}
+document.addEventListener("visibilitychange", follow);
+window.addEventListener("pageshow", follow);
+window.addEventListener("focus", follow);
 
 async function toggle(on, input) {
   lk.msg = "";
@@ -183,7 +192,7 @@ function lockSettings() {
   );
 }
 
-registry.settings.push(lockSettings);
+registry.settings[0] = lockSettings;
 
 const prevWipe = actions.beforeWipe;
 actions.beforeWipe = async () => {

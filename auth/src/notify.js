@@ -79,16 +79,23 @@ export async function rewrap(env, row) {
   return { kv: v, wdek };
 }
 
-export async function noteHashes(env, pub, releve) {
+async function hash(env, text) {
   if (!env.AUTH_NOTES_KEY) throw new NotifyError("config");
   const key = await importRaw(env.AUTH_NOTES_KEY, ["sign"], { name: "HMAC", hash: "SHA-256" });
+  return b64uEnc(new Uint8Array(await crypto.subtle.sign("HMAC", key, te.encode(text)))).slice(0, 22);
+}
+
+const MARK = "s:";
+export const isMark = (x) => x.startsWith(MARK);
+export const semesterMark = async (env, pub, id) => MARK + (await hash(env, `${pub}|semestre|${id}`));
+
+export async function noteHashes(env, pub, releve) {
   const out = [];
   for (const m of releve.modules || []) {
     for (const e of m.evals || []) {
       const v = e.note && e.note.value;
       if (v == null || ["", "~", "-", "NA", "ATT"].includes(String(v).trim().toUpperCase())) continue;
-      const sig = await crypto.subtle.sign("HMAC", key, te.encode(`${pub}|${e.key}|${v}`));
-      out.push({ h: b64uEnc(new Uint8Array(sig)).slice(0, 22), code: m.code });
+      out.push({ h: await hash(env, `${pub}|${e.key}|${v}`), code: m.code });
     }
   }
   return out;

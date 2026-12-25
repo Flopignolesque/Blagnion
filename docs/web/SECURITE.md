@@ -11,8 +11,9 @@
    qui renverrait le formulaire vers un autre hôte est refusée, et un cookie n'est jamais partagé au-delà de l'hôte ou de son domaine (pas de `Domain=fr`).
 4. Le mot de passe n'est écrit nulle part côté serveur. Si « Rester connecté » : le navigateur reçoit un blob scellé
    (AES-256-GCM, clé connue du seul Worker auth, lié à la session, expire en 30 j), re-chiffré localement par une clé non exportable (IndexedDB).
-   Le dernier relevé et l'historique des nouveautés suivent la même case : sans « Rester connecté », rien de tout ça n'est écrit sur l'appareil,
-   et un autre identifiant qui se connecte repart de zéro.
+   Ce blob repart au Worker auth à chaque actualisation : le mot de passe resert donc à chaque fois, et ScoDoc est lu à nouveau.
+   Le dernier relevé et l'historique des nouveautés suivent la même case : sans « Rester connecté », rien de tout ça n'est écrit sur l'appareil.
+   Un autre identifiant qui se connecte ne retrouve ni les notes ni les nouveautés du précédent ; le groupe d'EDT, le thème et le verrou restent.
 5. `GET /api/session` ne répond qu'aux pages du site (en-tête `X-SP`, ou `Sec-Fetch-Site: same-origin`) : un lien ou une image d'un autre site
    ne peut ni remplacer la session, ni en créer à la chaîne.
 
@@ -26,25 +27,28 @@
 - Thèmes : 100 % locaux (IndexedDB chiffré). Seul le nom du thème équipé part au serveur avec les réglages des notifications (ci-dessus).
 
 ## Option « notifications site fermé » (désactivée par défaut)
-- Activée : table `notify` de la base auth = identifiants chiffrés en enveloppe. Une clé aléatoire par appareil (DEK, AES-256-GCM) chiffre
+- Activée : table `notify` de la base auth = identifiants chiffrés en enveloppe, HMAC de l'identifiant (pour compter les appareils d'un compte),
+  date d'activation et date de la dernière vérification réussie. Une clé aléatoire par appareil (DEK, AES-256-GCM) chiffre
   `{identifiant, mot de passe}` (AAD = id public de l'appareil) ; la DEK est chiffrée par la clé maîtresse `AUTH_MASTER_KEY_V<n>` (secret Worker).
-- Notes déjà vues : seulement des HMAC (`AUTH_NOTES_KEY`), jamais une note. La notification dit « Nouvelle note · R3.01 »
+- Semestre surveillé : celui en cours, et le précédent pendant deux mois après sa fin (les notes arrivent parfois après les partiels).
+- Notes déjà vues : seulement des HMAC (`AUTH_NOTES_KEY`), jamais une note. Une note déjà vue le reste même si ScoDoc la cache un moment,
+  et le premier passage sur un semestre n'annonce rien. La notification dit « Nouvelle note · R3.01 »
   (ou le titre du thème, « Kyaaa~ nouvelle nowote en R3.01 ✨ »…), jamais la valeur : le serveur ne la connaît pas.
 - Vérification par le cron (toutes les 5 min) seulement quand l'intervalle choisi est écoulé, et jamais pendant les heures calmes :
   une note tombée la nuit est annoncée à la première vérification après la fin des heures calmes.
 - Effacement : bouton « Effacer mes identifiants du serveur », « Couper » les notifications, déconnexion,
-  abonnement mort (icône supprimée, autorisation retirée), mot de passe changé (détecté au prochain essai),
-  14 jours sans vérification réussie, ou 30 jours sans ouvrir le site (une dernière notification prévient que l'option est coupée).
+  abonnement mort (icône supprimée, autorisation retirée : découvert seulement à la notification suivante), mot de passe changé
+  (détecté au prochain essai), 14 jours sans vérification réussie, ou 30 jours sans ouvrir le site (une dernière notification prévient que l'option est coupée).
   Déconnexion sans réseau : l'appareil est vidé tout de suite, le site dit que le serveur n'a pas été prévenu et termine à la prochaine ouverture.
   Cloudflare garde quelques jours de retour en arrière sur D1 : une ligne effacée y reste, toujours chiffrée, récupérable par le propriétaire du compte.
-- Trois appareils au plus par compte : en activer un quatrième efface le plus ancien.
+- Trois appareils au plus par compte : en activer un quatrième efface celui dont la dernière vérification réussie est la plus ancienne.
 - Rotation de la clé maîtresse : poser `AUTH_MASTER_KEY_V2` puis `AUTH_MASTER_KEY_VERSION=2` (secrets du Worker auth) ; le cron horaire
   rechiffre les DEK ; quand `SELECT COUNT(*) FROM notify WHERE kv = 1` vaut 0, supprimer `AUTH_MASTER_KEY_V1`.
 
 ## Emploi du temps et menu du Crous (relais public)
 - Le navigateur ne peut pas lire flopEDT ni la page du Crous (autre origine, pas de CORS) : le Worker web les relaie
   (`GET /api/edt/…`, `GET /api/crous`), seulement pour une session ouverte (sinon 401).
-- Limites : 600 requêtes par heure et par session, 2 000 par réseau (IP, ou /56 en IPv6).
+- Limites : 600 requêtes par heure et par session, 6 000 par réseau (IP, ou /56 en IPv6).
 - Liste blanche stricte (`web/src/upstream.js`) : les seuls chemins de flopEDT utilisés par l'appli, les seuls paramètres
   `dept`, `week`, `year`, `work_copy` (lettres, chiffres, `-`, `_`) ; tout le reste (admin, `..`, autre hôte) : 404.
   Hôtes fixes (`flopedt.iut-blagnac.fr`, `www.crous-toulouse.fr`), réponse jetée si une redirection mène ailleurs.
@@ -53,6 +57,11 @@
 - Côté site : affichage 100 % `textContent` (test : un nom de module piégé reste du texte). Le groupe choisi, les réglages et
   une copie hors ligne des dernières semaines sont dans le coffre chiffré de l'appareil (IndexedDB), effacés par « Tout effacer ».
   Le mail des profs renvoyé par flopEDT n'est jamais gardé.
+
+## Copie hors ligne du site
+- Le service worker garde les fichiers du site (jamais une réponse de `/api`) et les sert sans interroger le serveur. Son numéro de version est
+  l'empreinte de tous les fichiers, calculée à la construction : une nouvelle version se télécharge à l'ouverture
+  qui suit sa mise en ligne, puis remplace l'ancienne en entier à l'ouverture d'après.
 
 ## Verrou de l'appli (Face ID, désactivé par défaut)
 - WebAuthn avec l'authentificateur intégré de l'appareil (Face ID, Touch ID ou code), `userVerification: "required"` ;
@@ -64,15 +73,18 @@
 
 ## Limites de tentatives
 - Les adresses IPv6 sont regroupées par /56 (le bloc qu'une box reçoit en général), sinon une seule connexion donnerait des milliards d'adresses.
-- Chaque essai de connexion est compté comme un échec avant de parler au CAS, puis décompté s'il réussit : lancer des centaines d'essais
-  au même instant ne passe pas entre les compteurs.
-- Par réseau : 300 connexions et 30 échecs / 10 min (un amphi entier peut sortir par une seule adresse). Par session : 30 / h.
-  300 nouvelles sessions par heure et par réseau.
-- Par identifiant : 10 essais et 5 échecs / 10 min depuis une même IP, 30 essais et 15 échecs / 10 min toutes IP confondues.
-  Quelqu'un qui tape 5 faux mots de passe sur ton identifiant ne te bloque donc pas depuis ton propre réseau, et les actualisations
-  d'un étudiant déjà connecté ont leurs propres compteurs : personne ne peut les couper en se trompant exprès.
+- Chaque essai de connexion est compté comme un échec avant de parler au CAS, puis décompté s'il réussit ou si ScoDoc est en panne : lancer
+  des centaines d'essais au même instant ne passe pas entre les compteurs. Si le CAS refuse sans montrer son formulaire, l'essai reste compté.
+- Par réseau : 300 connexions et 50 échecs / 10 min, connexions en cours comprises (un amphi entier peut sortir par une seule adresse).
+  Par session : 60 / h. 600 nouvelles sessions par heure et par réseau.
+- Par identifiant : 10 essais et 5 échecs / 10 min depuis une même IP, 40 essais et 15 échecs / 10 min toutes IP confondues.
+  Actualisations d'un étudiant déjà connecté : 20 / 10 min depuis une même IP, 40 en tout. Elles ont leurs propres compteurs :
+  personne ne peut les couper en se trompant exprès.
+- Quelqu'un qui tape 5 faux mots de passe sur ton identifiant ne te bloque pas depuis un autre réseau. S'il est sur le même Wi-Fi que toi,
+  il peut retarder une nouvelle connexion de 10 min au plus (la 4G ou un appareil déjà connecté ne sont pas touchés).
 - Disjoncteur : à partir de 100 échecs (tous comptes) dans la tranche de 10 min, les nouvelles connexions sont refusées jusqu'à la tranche suivante
-  (les rafraîchissements avec un blob scellé continuent). Le site ne laisse donc jamais passer plus de 100 mauvais mots de passe par tranche.
+  (les rafraîchissements avec un blob scellé continuent). Le site ne laisse donc pas passer plus de 100 mauvais mots de passe par tranche,
+  200 au pire à cheval sur deux tranches.
 - Plus de 20 échecs (tous comptes) en 10 min : notification « ⚠️ Alerte sécurité » (une par tranche de 10 min) aux appareils listés
   dans le secret `ADMIN_PUBS` du Worker web (ids d'appareil séparés par des virgules, visibles dans Réglages → Avancé).
   Tant que `ADMIN_PUBS` n'est pas posé, le compteur existe mais personne n'est prévenu.
@@ -81,7 +93,8 @@
 Générés par la CI au premier déploiement (`auth/scripts/ensure-secrets.mjs`), directement chez Cloudflare, jamais affichés :
 `AUTH_ECDH_PRIV`, `AUTH_SEAL_KEY`, `AUTH_HMAC_KEY`, `AUTH_MASTER_KEY_V1`, `AUTH_NOTES_KEY` (Worker auth), `WEB_HMAC_KEY`, `WEB_VAPID_PRIV` (Worker web).
 Rotation : supprimer le secret (`wrangler secret delete NOM -c auth/wrangler.toml`) puis relancer le workflow.
-Changer `AUTH_SEAL_KEY` déconnecte tout le monde (les blobs scellés deviennent illisibles) ; changer `AUTH_ECDH_PRIV` est transparent.
+Changer `AUTH_SEAL_KEY` déconnecte tout le monde (les blobs scellés deviennent illisibles) ; changer `AUTH_ECDH_PRIV` ne se voit pas : une page déjà
+ouverte relit la nouvelle clé et réessaie toute seule.
 
 ## Jeton Cloudflare de déploiement (à droits minimaux)
 Tableau de bord Cloudflare → Mon profil → Jetons d'API → Créer un jeton personnalisé :
@@ -97,7 +110,8 @@ Faux CAS + faux ScoDoc locaux, mot de passe canari : absent de toutes les répon
 d'IndexedDB ; rejeu, horodatage, AAD, CSRF (sans jeton, mauvais jeton, Origin étranger, cross-site, text/plain), liste blanche
 (redirection piégée, HTTP, formulaire piégé), limites, XSS via le relevé dans Chromium, CSP sans violation, règles statiques,
 relais EDT/Crous (liste blanche, 401 sans session), réglages des notifications (valeurs hors liste refusées, heures calmes),
-verrou Face ID (authentificateur WebAuthn virtuel : activation, réouverture, échec, succès).
+notes tardives du semestre précédent, verrou Face ID (authentificateur WebAuthn virtuel : activation, réouverture, échec, succès),
+ouverture hors ligne et remplacement d'une ancienne version du site.
 
 ## Risques restants (honnêtes)
 - Le site est servi par nous : un compte Cloudflare ou GitHub compromis pourrait servir un JavaScript qui lit le mot de passe à la saisie.
@@ -114,5 +128,5 @@ verrou Face ID (authentificateur WebAuthn virtuel : activation, réouverture, é
 - `.github/workflows/build.yml` : actions tierces figées par SHA de commit. Les tests (qui installent Playwright hors lockfile) tournent dans un job
   sans aucun secret ; le déploiement Cloudflare et la release GitHub sont des jobs à part, lancés seulement depuis la branche par défaut,
   avec `npm ci` sur le lockfile et `contents: write` réservé au job de release.
-- Disjoncteur : quelqu'un qui provoque 100 échecs en 10 min (il lui faut au moins quatre réseaux) bloque les nouvelles connexions
+- Disjoncteur : quelqu'un qui provoque 100 échecs en 10 min (il lui faut au moins deux réseaux) bloque les nouvelles connexions
   de tout le monde jusqu'à la tranche suivante. C'est voulu : mieux vaut 10 min sans connexion qu'un relais d'attaque contre le CAS.

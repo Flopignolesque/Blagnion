@@ -17,14 +17,14 @@ test("thème inconnu ou retiré : retour au thème Normal", () => {
 
 test("notifications au texte du thème", () => {
   assert.equal(notifTitle(themeById("kawaii"), "R1.01", "15"), "Kyaaa~ nouvelle nowote en R1.01 ✨");
-  assert.equal(notifText(themeById("kawaii"), "DS1", "15"), "DS1 : 15/20 UwU");
+  assert.equal(notifText(themeById("kawaii"), "DS1", "15"), "DS1\u00A0: 15/20 UwU");
   assert.equal(notifTitle(themeById("auto"), "R1.01", "15"), "Nouvelle note · R1.01");
-  assert.equal(notifText(themeById("noiror"), "DS1", "8"), "DS1 : 8/20");
+  assert.equal(notifText(themeById("noiror"), "DS1", "8"), "DS1\u00A0: 8/20");
 });
 
 test("phrase sous la moyenne selon la note", () => {
   const casino = themeById("casino");
-  assert.equal(comment(casino, 15), "🎰 JACKPOT ! La maison perd.");
+  assert.equal(comment(casino, 15), "🎰 JACKPOT\u00A0! La maison perd.");
   assert.equal(comment(casino, 10), "🃏 Vous repartez avec votre mise.");
   assert.equal(comment(casino, 9.99), "💸 La maison gagne toujours.");
   assert.equal(comment(casino, null), "Les jeux sont faits, rien ne va plus");

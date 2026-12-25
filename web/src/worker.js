@@ -131,7 +131,7 @@ async function loadSession(env, req, now) {
 }
 
 async function createSession(env, req, now) {
-  await rateLimit(env, "ws:" + (await hmac(env, "ip", clientNet(req))), now, 300, 3600 * 1000);
+  await rateLimit(env, "ws:" + (await hmac(env, "ip", clientNet(req))), now, 600, 3600 * 1000);
   const sid = randomId(32);
   const s = { id_hash: await sha256(sid), pub_id: randomId(18), csrf: randomId(32), user_id: null, created: now, last_seen: now };
   await env.DB.prepare("INSERT INTO web_sessions(id_hash, pub_id, csrf, user_id, created, last_seen) VALUES(?, ?, ?, ?, ?, ?)")
@@ -346,7 +346,7 @@ async function cron(env, now) {
   }
 }
 
-async function api(req, env, now) {
+async function api(req, env, now, ctx) {
   const url = new URL(req.url);
   const p = url.pathname;
   const m = req.method;
@@ -375,7 +375,9 @@ async function api(req, env, now) {
   if ((p === "/api/notes/login" || p === "/api/notes/refresh") && m === "POST") {
     const s = await requireWrite(env, req, now);
     const body = await readBody(req);
-    return toAuth(env, p.slice("/api/notes".length), { method: "POST", body }, s, req);
+    const answer = toAuth(env, p.slice("/api/notes".length), { method: "POST", body }, s, req);
+    ctx.waitUntil(answer.catch(() => {}));
+    return await answer;
   }
 
   if (p.startsWith("/api/push/")) return pushRoutes(req, env, now, url, p);
@@ -384,7 +386,7 @@ async function api(req, env, now) {
     const s = await loadSession(env, req, now);
     if (!s) throw new HttpError(401, "Session expirée");
     await rateLimit(env, "up:" + s.pub_id, now, 600, 3600 * 1000);
-    await rateLimit(env, "upn:" + (await hmac(env, "ip", clientNet(req))), now, 2000, 3600 * 1000);
+    await rateLimit(env, "upn:" + (await hmac(env, "ip", clientNet(req))), now, 6000, 3600 * 1000);
     const deps = { fetch: (u, i) => fetch(u, i), cache: caches.default, now: Date.now };
     if (p === "/api/crous") return json(await crousMenu(deps));
     const target = edtTarget(p.slice("/api/edt/".length), url.search);
@@ -412,7 +414,7 @@ function serveFile(req, url) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const now = Date.now();
     if (!["GET", "HEAD", "POST"].includes(req.method)) {
@@ -420,7 +422,7 @@ export default {
     }
     if (url.pathname.startsWith("/api/")) {
       try {
-        return withSecurity(await api(req, env, now), { noStore: true });
+        return withSecurity(await api(req, env, now, ctx), { noStore: true });
       } catch (e) {
         const status = e instanceof HttpError ? e.status : 500;
         const msg = e instanceof HttpError ? e.message : "Erreur serveur";

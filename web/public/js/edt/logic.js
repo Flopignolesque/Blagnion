@@ -1,3 +1,5 @@
+import { contrast } from "../color.js";
+
 export const FLOP_BASE = "https://flopedt.iut-blagnac.fr";
 export const DAYS = ["m", "tu", "w", "th", "f", "sa", "su"];
 const WEEKDAYS = DAYS.slice(0, 5);
@@ -29,33 +31,23 @@ export function isoWeekOf(iso) {
 const week1Monday = (year) => plusDays(`${year}-01-04`, -dow(`${year}-01-04`));
 export const dateOf = (w, day) => plusDays(week1Monday(w.year), (w.week - 1) * 7 + DAYS.indexOf(day));
 export const addWeeks = (w, n) => isoWeekOf(plusDays(dateOf(w, "m"), 7 * n));
-export const weeksInYear = (year) => isoWeekOf(`${year}-12-28`).week;
 export const sameWeek = (a, b) => a.year === b.year && a.week === b.week;
 export function displayWeekFor(iso) {
   const w = isoWeekOf(iso);
   return dow(iso) >= 5 ? addWeeks(w, 1) : w;
 }
-export const weekKey = (w) => `${w.year}-W${pad(w.week)}`;
-export function parseWeekKey(s) {
-  const m = /^(\d{4})-W(\d{1,2})$/.exec(s || "");
-  if (!m) return null;
-  const year = Number(m[1]);
-  const week = Number(m[2]);
-  return week < 1 || week > weeksInYear(year) ? null : { year, week };
-}
 
 export const formatTime = (min) => `${Math.floor(min / 60)}h${pad(min % 60)}`;
-const SHORT_DAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 const LONG_DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const SHORT_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const parts = (iso) => iso.split("-").map(Number);
-export const formatDayLabel = (iso) => `${SHORT_DAYS[dow(iso)]} ${pad(parts(iso)[2])}/${pad(parts(iso)[1])}`;
-export const formatLongDay = (iso) => `${LONG_DAYS[dow(iso)]} ${parts(iso)[2]} ${MONTHS[parts(iso)[1] - 1]}`;
+const dayNumber = (d) => (d === 1 ? "1er" : String(d));
+export const formatLongDay = (iso) => `${LONG_DAYS[dow(iso)]} ${dayNumber(parts(iso)[2])} ${MONTHS[parts(iso)[1] - 1]}`;
 export function formatWeekLabel(w, lastDay = "f") {
   const [, am, ad] = parts(dateOf(w, "m"));
   const [, bm, bd] = parts(dateOf(w, lastDay));
-  const range = am === bm ? `${ad}–${bd} ${SHORT_MONTHS[bm - 1]}` : `${ad} ${SHORT_MONTHS[am - 1]} – ${bd} ${SHORT_MONTHS[bm - 1]}`;
+  const range = am === bm ? `${dayNumber(ad)}–${bd} ${SHORT_MONTHS[bm - 1]}` : `${ad} ${SHORT_MONTHS[am - 1]} – ${dayNumber(bd)} ${SHORT_MONTHS[bm - 1]}`;
   return `Semaine ${w.week} · ${range}`;
 }
 
@@ -120,13 +112,11 @@ export function leavesOf(index, promo) {
 }
 export function relevantGroupKeys(index, key) {
   const anc = ancestorsOf(index, key);
-  const out = new Set(anc.length ? anc : [key]);
-  const overlap = new Set([...out, ...descendantsOf(index, key)]);
-  for (const t of index.transversal) if (t.conflicts.some((c) => overlap.has(c))) out.add(t.key);
-  return out;
+  const family = new Set([...(anc.length ? anc : [key]), ...descendantsOf(index, key)]);
+  return new Set([...family, ...index.transversal.filter((t) => t.conflicts.some((c) => family.has(c))).map((t) => t.key)]);
 }
 
-const courseOrder = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start || a.id - b.id);
+export const courseOrder = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start || a.id - b.id);
 
 export function parseConstraints(json) {
   const o = JSON.parse(json);
@@ -167,7 +157,9 @@ export function normalizeCourses(json, dept, week, durations) {
   return out.sort(courseOrder);
 }
 
-export const roomMatches = (courseRoom, name) => courseRoom != null && (courseRoom === name || courseRoom.split("+").includes(name));
+export const NO_ROOM = "Salle non précisée";
+export const roomParts = (room) => (room ? room.split(/\s*\+\s*|-(?=\p{L}\d)/u).filter((x) => x.trim()) : []);
+const inRooms = (room, names) => names.has(room) || roomParts(room).some((x) => names.has(x));
 
 export function filterCourses(courses, f) {
   if (f.kind === "group") {
@@ -175,7 +167,7 @@ export function filterCourses(courses, f) {
     return courses.filter((c) => c.groups.some((g) => keys.has(g.key)));
   }
   if (f.kind === "tutor") return courses.filter((c) => c.tutors.includes(f.id));
-  if (f.kind === "room") return courses.filter((c) => roomMatches(c.room, f.id));
+  if (f.kind === "room") return courses.filter((c) => inRooms(c.room, f.names || new Set([f.id])));
   return courses.filter((c) => c.moduleAbbrev === f.id);
 }
 
@@ -210,8 +202,10 @@ export function layoutDay(courses) {
 
 export function courseTypeLabel(type) {
   if (/^exam/i.test(type)) return "Examen";
-  const m = /^(CM|TD|TP)\d*$/i.exec(type);
-  return m ? m[1].toUpperCase() : type;
+  const name = type.replace(/\d+$/, "").trim();
+  if (/^(CM|TD|TP)$/i.test(name)) return name.toUpperCase();
+  if (/^CTRL$/i.test(name)) return "Contrôle";
+  return name.length < 2 ? "" : name;
 }
 export const isExam = (c) => c.graded || /^exam/i.test(c.type);
 
@@ -281,10 +275,9 @@ export function upcoming(courses, now) {
   return courses.filter((c) => c.date > today || (c.date === today && c.end > m)).sort(courseOrder);
 }
 
-export function departmentsForTarget(t, dept, tutors) {
-  if (t.kind !== "tutor") return [dept];
-  const list = (tutors.find((x) => x.username === t.id) || {}).departments || [];
-  return list.length ? [dept, ...list.filter((d) => d !== dept)] : [dept];
+export function departmentsForTarget(t, dept, tutors, all) {
+  const others = t.kind === "tutor" ? (tutors.find((x) => x.username === t.id) || {}).departments || [] : t.kind === "room" ? all.map((d) => d.code) : [];
+  return [...new Set([dept, ...others])];
 }
 
 function fnv1a(s) {
@@ -304,9 +297,19 @@ function hslHex(h, s0, l0) {
   const ch = (x) => Math.min(255, Math.max(0, Math.round(x * 255))).toString(16).padStart(2, "0").toUpperCase();
   return `#${ch(f(0))}${ch(f(8))}${ch(f(4))}`;
 }
+function accentOn(bg, h, from, step) {
+  let l = from;
+  while (contrast(hslHex(h, 45, l), bg) < 4.5) l += step;
+  return hslHex(h, 45, l);
+}
+export function moduleHue(abbrev) {
+  const number = Number(abbrev.replace(/\D/g, "").slice(0, 9)) || 0;
+  return (fnv1a(abbrev.replace(/\d/g, "")) + number * 68) % 360;
+}
 export function moduleColor(abbrev, dark) {
-  const h = fnv1a(abbrev || "?") % 360;
-  return dark ? { bg: hslHex(h, 22, 21), fg: "#E4E8EE", accent: hslHex(h, 45, 65) } : { bg: hslHex(h, 45, 93), fg: "#1C2430", accent: hslHex(h, 45, 45) };
+  const h = moduleHue(abbrev || "");
+  const bg = dark ? hslHex(h, 22, 21) : hslHex(h, 45, 93);
+  return dark ? { bg, fg: "#E4E8EE", accent: accentOn(bg, h, 65, 3) } : { bg, fg: "#1C2430", accent: accentOn(bg, h, 45, -3) };
 }
 
 export const FALLBACK_DEPARTMENTS = [
@@ -334,15 +337,20 @@ export function parseDepartments(html) {
   return out;
 }
 
+export const tutorsToKeep = (body) =>
+  JSON.stringify(JSON.parse(body).map(({ username, first_name, last_name, departments }) => ({ username, first_name, last_name, departments })));
 export const parseTutors = (json) =>
   JSON.parse(json).map((o) => ({ username: o.username, firstName: o.first_name || "", lastName: o.last_name || "", departments: (o.departments || []).map((d) => d && d.abbrev).filter(Boolean) }));
 export const tutorName = (t, fallback) => (t && `${t.firstName} ${t.lastName}`.trim()) || fallback;
 export const parseModules = (json) => JSON.parse(json).map((o) => ({ abbrev: o.abbrev, name: o.name || "", promo: o.promo || "" }));
 export function parseRooms(json) {
-  const types = JSON.parse(json).roomtypes || {};
-  const all = new Set();
-  for (const list of Object.values(types)) for (const r of list || []) all.add(r);
-  return [...all].sort(new Intl.Collator("fr").compare);
+  const o = JSON.parse(json);
+  const names = new Set(Object.values(o.roomtypes || {}).flatMap((list) => list || []));
+  return { names: [...names].sort(new Intl.Collator("fr").compare), groups: o.roomgroups || {} };
+}
+export function roomsSharing(id, groups) {
+  const mine = new Set([...(groups[id] || []), id]);
+  return new Set([...mine, ...Object.keys(groups).filter((k) => (groups[k] || []).some((r) => mine.has(r)))]);
 }
 
 export function parseIcsLinks(html) {

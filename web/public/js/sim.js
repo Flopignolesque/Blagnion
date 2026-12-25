@@ -20,7 +20,6 @@ export function hasNote(e) {
 const poidsIn = (e, ue) => (e.poids ? e.poids[ue] ?? 0 : 1);
 const coefOf = (e) => (e.coef == null ? 1 : e.coef);
 const typeOf = (e) => e.type ?? NORMALE;
-const inTime = (e, until) => until == null || (e.date != null && String(e.date).slice(0, 10) <= until);
 
 export const isAbsent = (e) => String(e.note?.value ?? "").trim().toUpperCase() === "ABS";
 
@@ -62,6 +61,10 @@ const moduleByCode = (r, code) => (r.modules || []).find((m) => m.code === code)
 const countingUes = (r, code) =>
   (r.ues || []).filter((u) => (u.modules || []).some((x) => x.code === code && (x.coef || 0) > 0)).map((u) => u.code);
 
+export const countsIn = (r, p, ue) => poidsIn(p.eval, ue) > 0 && countingUes(r, p.module.code).includes(ue);
+
+export const isUnder = (avg, goal) => avg != null && avg < goal - 1e-9;
+
 export function pending(r) {
   return [...(r.modules || [])].sort(moduleOrder).flatMap((m) => {
     const ues = countingUes(r, m.code);
@@ -71,11 +74,11 @@ export function pending(r) {
   });
 }
 
-function moduleInUe(m, ue, notes, until) {
+function moduleInUe(m, ue, notes) {
   let sum = 0;
   let w = 0;
   for (const e of m.evals || []) {
-    if (typeOf(e) !== NORMALE || !inTime(e, until)) continue;
+    if (typeOf(e) !== NORMALE) continue;
     const c = coefOf(e) * poidsIn(e, ue);
     if (c <= 0) continue;
     const n = noteOf(e, notes);
@@ -84,7 +87,7 @@ function moduleInUe(m, ue, notes, until) {
     w += c;
   }
   let avg = w > 0 ? sum / w : null;
-  const special = (m.evals || []).filter((e) => typeOf(e) !== NORMALE && inTime(e, until));
+  const special = (m.evals || []).filter((e) => typeOf(e) !== NORMALE);
   const rats = special.filter((e) => typeOf(e) === RATTRAPAGE).map((e) => noteOf(e, notes)).filter((n) => n != null);
   if (rats.length) {
     const rat = Math.max(...rats);
@@ -96,11 +99,11 @@ function moduleInUe(m, ue, notes, until) {
   return avg == null ? null : clamp(avg + bonus);
 }
 
-function plainModule(m, notes, until) {
+function plainModule(m, notes) {
   let sum = 0;
   let w = 0;
   for (const e of m.evals || []) {
-    if (typeOf(e) !== NORMALE || !inTime(e, until)) continue;
+    if (typeOf(e) !== NORMALE) continue;
     const n = noteOf(e, notes);
     if (n == null) continue;
     const c = coefOf(e);
@@ -111,9 +114,9 @@ function plainModule(m, notes, until) {
   return w > 0 ? sum / w : null;
 }
 
-function own(r, notes, until) {
+function own(r, notes) {
   const modules = {};
-  for (const m of r.modules || []) modules[m.code] = plainModule(m, notes, until);
+  for (const m of r.modules || []) modules[m.code] = plainModule(m, notes);
   const ues = {};
   for (const ue of r.ues || []) {
     let sum = 0;
@@ -122,7 +125,7 @@ function own(r, notes, until) {
       const c = um.coef || 0;
       if (c <= 0) continue;
       const m = moduleByCode(r, um.code);
-      const avg = m ? moduleInUe(m, ue.code, notes, until) : until == null ? um.moyenne : null;
+      const avg = m ? moduleInUe(m, ue.code, notes) : um.moyenne;
       if (avg == null) continue;
       sum += avg * c;
       w += c;
@@ -163,57 +166,70 @@ function general(r, ueAvg) {
   return present.reduce((s, u) => s + ueAvg[u.code], 0) / present.length;
 }
 
-export function compute(r, notes = {}, { until = null, calibrate = true } = {}) {
-  const sim = own(r, notes, until);
-  if (until != null || !calibrate) return sim;
-  return anchor(r, sim, Object.keys(notes).length ? own(r, {}, null) : sim);
+export function compute(r, notes = {}, { calibrate = true } = {}) {
+  const sim = own(r, notes);
+  if (!calibrate) return sim;
+  return anchor(r, sim, Object.keys(notes).length ? own(r, {}) : sim);
 }
 
-function fillPending(r, notes, x) {
-  const out = { ...notes };
-  for (const p of pending(r)) out[p.eval.key] = x;
-  return out;
-}
+export const open = (r, notes) => pending(r).filter((p) => !(p.eval.key in notes));
+
+const MAX_CENTS = 2000;
 
 export function solve(r, notes, target) {
-  const lo = compute(r, fillPending(r, notes, 0));
-  const hi = compute(r, fillPending(r, notes, 20));
-  const one = (g0, g20, t) => {
-    if (g0 == null || g20 == null) return { kind: "impossible", note: null };
-    if (g0 >= t - 1e-9) return { kind: "safe" };
-    const slope = g20 - g0;
-    if (slope <= 1e-12) return { kind: "impossible", note: null };
-    const x = ((t - g0) / slope) * 20;
-    const rounded = Math.ceil(x * 100 - 1e-6) / 100;
-    return x > 20 + 1e-9 ? { kind: "impossible", note: rounded } : { kind: "atLeast", note: clamp(rounded) };
+  const free = open(r, notes).map((p) => p.eval.key);
+  const real = own(r, {});
+  const results = new Map();
+  const at = (cents) => {
+    if (!results.has(cents)) results.set(cents, anchor(r, own(r, { ...notes, ...Object.fromEntries(free.map((k) => [k, cents / 100])) }), real));
+    return results.get(cents);
   };
-  if (target.kind === "general") return one(lo.general, hi.general, target.value);
-  if (target.kind === "ue") return one(lo.ues[target.code], hi.ues[target.code], target.value);
-  const value = target.value ?? 10;
-  const needs = (r.ues || [])
-    .filter((u) => lo.ues[u.code] != null || hi.ues[u.code] != null)
-    .map((u) => one(lo.ues[u.code], hi.ues[u.code], value));
-  if (!needs.length) return { kind: "impossible", note: null };
-  const imp = needs.filter((n) => n.kind === "impossible");
-  if (imp.length) {
-    const notes2 = imp.map((n) => n.note).filter((n) => n != null);
-    return { kind: "impossible", note: notes2.length ? Math.max(...notes2) : null };
-  }
+  const one = (t, value) => {
+    const g0 = value(at(0));
+    const g20 = value(at(MAX_CENTS));
+    if (g0 == null || g20 == null) return { kind: "nothing" };
+    if (g0 >= t - 1e-9) return { kind: "safe" };
+    if (g20 < t - 1e-9) {
+      const slope = g20 - (value(at(MAX_CENTS - 100)) ?? g20);
+      return { kind: "impossible", note: slope <= 1e-9 ? null : Math.ceil((20 + (t - g20) / slope) * 100 - 1e-6) / 100 };
+    }
+    let below = 0;
+    let above = MAX_CENTS;
+    while (above - below > 1) {
+      const mid = Math.trunc((below + above) / 2);
+      if ((value(at(mid)) ?? 0) >= t - 1e-9) above = mid;
+      else below = mid;
+    }
+    return { kind: "atLeast", note: above / 100 };
+  };
+  if (target.kind === "general") return one(target.value, (x) => x.general);
+  if (target.kind === "ue") return one(target.value, (x) => x.ues[target.code]);
+  const needs = (r.ues || []).map((u) => one(target.value ?? 10, (x) => x.ues[u.code])).filter((n) => n.kind !== "nothing");
+  if (!needs.length) return { kind: "nothing" };
+  const out = needs.filter((n) => n.kind === "impossible");
+  if (out.length) return { kind: "impossible", note: out.some((n) => n.note == null) ? null : Math.max(...out.map((n) => n.note)) };
   if (needs.every((n) => n.kind === "safe")) return { kind: "safe" };
   return { kind: "atLeast", note: Math.max(...needs.filter((n) => n.kind === "atLeast").map((n) => n.note)) };
+}
+
+export function hardestUe(r, notes, value) {
+  const needs = (r.ues || []).map((u) => ({ code: u.code, need: solve(r, notes, { kind: "ue", code: u.code, value }) })).filter((x) => x.need.kind === "atLeast" || x.need.kind === "impossible");
+  const weight = (n) => n.note ?? Infinity;
+  return needs.reduce((a, b) => (a == null || weight(b.need) > weight(a.need) ? b : a), null)?.code ?? null;
 }
 
 export function weights(r, notes) {
   const base = {};
   for (const p of pending(r)) base[p.eval.key] = notes[p.eval.key] ?? 10;
   for (const [k, v] of Object.entries(notes)) if (!(k in base)) base[k] = v;
-  const ref = compute(r, base);
+  const real = own(r, {});
+  const ref = anchor(r, own(r, base), real);
   const out = {};
   for (const p of pending(r)) {
     const k = p.eval.key;
     const cur = base[k] ?? 10;
     const step = cur <= 19 ? 1 : -1;
-    const moved = compute(r, { ...base, [k]: cur + step });
+    const moved = anchor(r, own(r, { ...base, [k]: cur + step }), real);
     const g = ref.general != null && moved.general != null ? (moved.general - ref.general) / step : 0;
     const ues = {};
     for (const ue of r.ues || []) {
@@ -222,23 +238,6 @@ export function weights(r, notes) {
       ues[ue.code] = a != null && b != null ? (b - a) / step : 0;
     }
     out[k] = { general: g, ues };
-  }
-  return out;
-}
-
-export function scenario(r, s) {
-  const real = compute(r);
-  const out = {};
-  for (const p of pending(r)) {
-    let v;
-    if (s === "catastrophe") v = 6;
-    else if (s === "top") v = 16;
-    else if (s === "habituel") v = real.modules[p.module.code] ?? real.general ?? 10;
-    else {
-      const promo = (p.module.evals || []).filter(hasNote).map((e) => toD(e.note.moy)).filter((x) => x != null);
-      v = promo.length ? promo.reduce((a, b) => a + b, 0) / promo.length : 10;
-    }
-    out[p.eval.key] = Math.round(v * 2) / 2;
   }
   return out;
 }

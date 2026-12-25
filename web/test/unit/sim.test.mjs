@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { releve as parse } from "../../../auth/src/releve.js";
-import { compute, pending, moduleOrder, realNote, solve } from "../../public/js/sim.js";
+import { compute, hardestUe, open, pending, moduleOrder, realNote, solve } from "../../public/js/sim.js";
 
 const raw = JSON.parse(fs.readFileSync(new URL("../fixtures/releve-sim.json", import.meta.url)));
 
@@ -71,8 +71,28 @@ test("semestre sans évaluation : rien en attente, pas de NaN", () => {
   assert.ok(!Object.values(res.ues).some((v) => Number.isNaN(v)));
 });
 
-test("solveur : note uniforme pour 10,5 de générale, 12 hors d'atteinte", () => {
-  assert.deepEqual(solve(releve(), {}, { kind: "general", value: 10.5 }), { kind: "atLeast", note: 16.67 });
+test("solveur : la note trouvée est la plus petite qui suffit, malgré le rattrapage", () => {
+  const r = releve();
+  const need = solve(r, {}, { kind: "general", value: 10.5 });
+  assert.deepEqual(need, { kind: "atLeast", note: 18 });
+  const general = (x) => compute(r, { "R1.01|3": x }).general;
+  assert.ok(general(need.note) >= 10.5 - 1e-9 && general(need.note - 0.01) < 10.5);
   assert.equal(solve(releve(), {}, { kind: "general", value: 12 }).kind, "impossible");
   assert.deepEqual(solve(releve(), {}, { kind: "general", value: 5 }), { kind: "safe" });
+});
+
+test("solveur : les notes tapées restent, seules les autres évals bougent", () => {
+  const r = releve();
+  assert.deepEqual(open(r, { "R1.01|3": 4 }), []);
+  assert.deepEqual(solve(r, { "R1.01|3": 20 }, { kind: "general", value: 10.5 }), { kind: "safe" });
+  assert.deepEqual(solve(r, { "R1.01|3": 0 }, { kind: "general", value: 10.5 }), { kind: "impossible", note: null });
+});
+
+test("solveur : une UE sans évaluation n'est ni validée ni perdue", () => {
+  const c = structuredClone(raw);
+  c.ues["UE1.3"] = { titre: "Vide", moyenne: { value: "~" }, ressources: { "R1.09": { coef: 2, moyenne: "~" } }, saes: {} };
+  const r = parse(c);
+  assert.deepEqual(solve(r, {}, { kind: "ue", code: "UE1.3", value: 10 }), { kind: "nothing" });
+  assert.notEqual(solve(r, {}, { kind: "allUes", value: 10 }).kind, "nothing");
+  assert.notEqual(hardestUe(r, {}, 10), "UE1.3");
 });

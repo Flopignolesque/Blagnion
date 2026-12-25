@@ -1,6 +1,8 @@
 import { simCanvas, mulberry, TAU, clamp, rgba, grad, radial, conic, noteColor, numVal, line, disc, ring } from "./legend.js";
 
 const PI = Math.PI;
+const NUMBER_W = 156;
+const NUMBER_H = 44;
 const BLUE = "#9DB4FF";
 const PINK = "#FF7EB6";
 const ORANGE = "#FFB86B";
@@ -246,13 +248,15 @@ function headerSim(r) {
       g.ellipse(x, y, pr * 1.8, pr * 0.5, 0, 0, TAU);
       g.stroke();
     }
-    const la = clamp((a - 0.55) / 0.45, 0, 1);
+    const left = x + pr + 3;
+    const room = Math.min(left - (star[0] + NUMBER_W), s.w - 4 - (left + codes[i].length * 5), y - 5 - (star[1] - NUMBER_H), star[1] + NUMBER_H - (y + 5));
+    const la = clamp((a - 0.55) / 0.45, 0, 1) * clamp(room / 8, 0, 1);
     if (la > 0.05) {
       g.globalAlpha = la * 0.9;
       g.fillStyle = "#DDE3FF";
       g.font = "600 8px system-ui, sans-serif";
       g.textBaseline = "middle";
-      g.fillText(codes[i], x + pr + 3, y);
+      g.fillText(codes[i], left, y);
     }
   }
 

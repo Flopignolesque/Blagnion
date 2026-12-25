@@ -199,7 +199,7 @@ export default async function (ctx) {
     r = await login(x, { user: "limite.test", pass: CANARY });
     ok(r.status === 429, "15 échecs sur un identifiant, toutes IP confondues : bloqué partout");
     const v6 = "2001:db8:42:7::";
-    for (let i = 1; i <= 30; i++) {
+    for (let i = 1; i <= 50; i++) {
       const y = await newClient();
       y.ip = v6 + i.toString(16);
       await login(y, { user: "v6.test" + i, pass: "faux" });
@@ -207,7 +207,7 @@ export default async function (ctx) {
     x = await newClient();
     x.ip = v6 + "beef";
     r = await login(x, { user: "v6.autre", pass: CANARY });
-    ok(r.status === 429, "IPv6 : 30 échecs depuis des adresses du même /64 bloquent tout le /56");
+    ok(r.status === 429, "IPv6 : 50 échecs depuis des adresses du même /64 bloquent tout le /56");
     useUser("autre.compte");
     x = await newClient();
     r = await login(x, { user: "autre.compte", pass: CANARY });
@@ -246,6 +246,8 @@ export default async function (ctx) {
     ok(visits.every((x) => x === 200), "40 premières visites depuis le même réseau : toutes servies");
 
     section("Essais simultanés");
+    const left = 600_000 - (Date.now() % 600_000);
+    if (left < 90_000) await new Promise((r) => setTimeout(r, left + 1000));
     const crowd = [];
     for (let i = 0; i < 160; i++) {
       const y = new Client();

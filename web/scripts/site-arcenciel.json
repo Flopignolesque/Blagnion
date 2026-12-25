@@ -49,8 +49,8 @@
   "edtTab": "EDT",
   "moyenne": "Moyenne générale",
   "rang": "Rang",
-  "newBadge": "✦ NEW ✦",
-  "emptyNews": "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.",
+  "newBadge": "✦ NOUVEAU ✦",
+  "emptyNews": "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici.",
   "offline": "Pas de connexion au serveur",
   "comment": {
    "none": "Le prisme attend la lumière.",

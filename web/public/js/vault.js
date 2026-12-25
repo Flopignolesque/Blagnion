@@ -63,7 +63,6 @@ async function getSecret(name) {
     const clear = await crypto.subtle.decrypt({ name: "AES-GCM", iv: rec.iv, additionalData: te.encode(name) }, key, rec.ct);
     return JSON.parse(td.decode(clear));
   } catch {
-    await rawDel(name);
     return null;
   }
 }
@@ -71,12 +70,7 @@ async function getSecret(name) {
 export const saveSealed = (pub, sealed) => putSecret("sealed", { pub, sealed });
 export async function loadSealed(pub) {
   const v = await getSecret("sealed");
-  if (!v) return null;
-  if (v.pub !== pub) {
-    await rawDel("sealed");
-    return null;
-  }
-  return v.sealed;
+  return v && v.pub === pub ? v.sealed : null;
 }
 export const forgetSealed = () => rawDel("sealed");
 
@@ -95,7 +89,7 @@ export const loadSeen = () => getSecret("seen");
 export const mayShowNotes = async () => !!((await rawGet("pref:who")) || (await rawGet("sealed")));
 
 export async function forgetNotes() {
-  for (const k of ["releve", "seen", "dist", "pref:news", "pref:news-sem", "pref:who"]) await rawDel(k);
+  for (const k of ["releve", "seen", "dist", "pref:news", "pref:who"]) await rawDel(k);
 }
 
 export async function wipe() {

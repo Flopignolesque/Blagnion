@@ -31,20 +31,15 @@ test("dateOf, semaine affichée le week-end, clés de semaine", () => {
   assert.deepEqual(E.displayWeekFor("2026-11-28"), W(2026, 49));
   assert.deepEqual(E.displayWeekFor("2026-11-29"), W(2026, 49));
   assert.deepEqual(E.displayWeekFor("2026-11-27"), W(2026, 48));
-  assert.equal(E.weekKey(W(2026, 8)), "2026-W08");
-  assert.deepEqual(E.parseWeekKey("2026-W48"), W(2026, 48));
-  assert.deepEqual(E.parseWeekKey("2026-W53"), W(2026, 53));
-  assert.equal(E.parseWeekKey("2027-W53"), null);
-  assert.equal(E.parseWeekKey("2026-W54"), null);
-  assert.equal(E.parseWeekKey("abc"), null);
 });
 test("libellés d'heures, de jours et de semaines", () => {
   assert.equal(E.formatTime(480), "8h00");
   assert.equal(E.formatTime(1125), "18h45");
-  assert.equal(E.formatDayLabel("2026-11-25"), "mer. 25/11");
   assert.equal(E.formatLongDay("2026-11-25"), "Mercredi 25 novembre");
   assert.equal(E.formatWeekLabel(w48), "Semaine 48 · 23–27 nov.");
   assert.equal(E.formatWeekLabel(W(2026, 49)), "Semaine 49 · 30 nov. – 4 déc.");
+  assert.equal(E.formatLongDay("2027-02-01"), "Lundi 1er février");
+  assert.equal(E.formatWeekLabel(W(2027, 5)), "Semaine 5 · 1er–5 févr.");
   assert.equal(E.dayRefOf("th"), "th");
   assert.equal(E.dayRefOf("x"), null);
 });
@@ -67,6 +62,7 @@ test("groupes transversaux GIM", () => {
   for (const k of ["GIM1|1STA", "GIM1|1TA", "GIM1|1TD1", "GIM1|GIM1"]) assert.ok(keys.has(k), k);
   for (const k of ["GIM1|1EEM", "GIM1|1B"]) assert.ok(!keys.has(k), k);
   assert.ok(E.relevantGroupKeys(gim, "GIM1|1TD2").has("GIM1|1EEM"));
+  assert.deepEqual([...E.relevantGroupKeys(rtIndex, "BUT1|1G3")].sort(), ["BUT1|1E", "BUT1|1F", "BUT1|1G3", "BUT1|BUT1"]);
   assert.deepEqual(E.leavesOf(rtIndex, "BUT1"), ["BUT1|1A", "BUT1|1B", "BUT1|1C", "BUT1|1D", "BUT1|1E", "BUT1|1F"]);
   assert.deepEqual([...E.relevantGroupKeys(rtIndex, "BUT9|ZZ")], ["BUT9|ZZ"]);
 });
@@ -90,10 +86,10 @@ test("couleurs des modules : stables, lisibles, mêmes valeurs que l'appli", () 
       assert.ok(contrast(c.fg, c.bg) >= 4.5, m);
     }
   }
-  assert.deepEqual(E.moduleColor("R101", false), { bg: "#E5ECF5", fg: "#1C2430", accent: "#3F6AA6" });
-  assert.deepEqual(E.moduleColor("R101", true), { bg: "#2A3441", fg: "#E4E8EE", accent: "#7E9FCE" });
-  assert.deepEqual(E.moduleColor("SAÉ1.02", false), { bg: "#F5EFE5", fg: "#1C2430", accent: "#A67F3F" });
-  assert.deepEqual(E.moduleColor("", true), { bg: "#412A2B", fg: "#E4E8EE", accent: "#CE7E80" });
+  assert.deepEqual(E.moduleColor("R101", false), { bg: "#E5F0F5", fg: "#1C2430", accent: "#377190" });
+  assert.deepEqual(E.moduleColor("R101", true), { bg: "#2A3941", fg: "#E4E8EE", accent: "#7EB2CE" });
+  assert.deepEqual(E.moduleColor("SAÉ1.02", false), { bg: "#E5F5EA", fg: "#1C2430", accent: "#2E7A45" });
+  assert.deepEqual(E.moduleColor("", true), { bg: "#41412A", fg: "#E4E8EE", accent: "#CDCE7E" });
 });
 
 const mk = (id, day, start, end) => ({ ...rt[0], id, day: "tu", date: `2026-11-${day}`, start, end, moduleAbbrev: "R101", type: "TD", tutors: [], room: null, groups: [], graded: false });
@@ -101,9 +97,10 @@ test("cours à venir, enseignant·e sur plusieurs départements", () => {
   const list = E.upcoming([mk(3, 25, 480, 570), mk(1, 24, 480, 570), mk(2, 24, 480, 720), mk(4, 23, 900, 1000)], at(2026, 11, 24, 10, 0));
   assert.deepEqual(list.map((c) => c.id), [2, 3]);
   const tutors = [{ username: "X", firstName: "", lastName: "", departments: ["RT", "GIM"] }];
-  assert.deepEqual(E.departmentsForTarget({ kind: "tutor", id: "X" }, "RT", tutors), ["RT", "GIM"]);
-  assert.deepEqual(E.departmentsForTarget({ kind: "tutor", id: "Y" }, "RT", tutors), ["RT"]);
-  assert.deepEqual(E.departmentsForTarget({ kind: "module", id: "R101" }, "RT", tutors), ["RT"]);
+  assert.deepEqual(E.departmentsForTarget({ kind: "tutor", id: "X" }, "RT", tutors, []), ["RT", "GIM"]);
+  assert.deepEqual(E.departmentsForTarget({ kind: "tutor", id: "Y" }, "RT", tutors, []), ["RT"]);
+  assert.deepEqual(E.departmentsForTarget({ kind: "module", id: "R101" }, "RT", tutors, []), ["RT"]);
+  assert.deepEqual(E.departmentsForTarget({ kind: "room", id: "A011" }, "RT", [], E.FALLBACK_DEPARTMENTS), ["RT", "INFO", "CS", "GIM", "LPMA"]);
 });
 
 test("cours : normalisés, durée selon le type, triés", () => {
@@ -157,7 +154,7 @@ test("cours qui se chevauchent : côte à côte", () => {
   assert.deepEqual(by(3), [0, 1]);
 });
 test("types de cours et examens", () => {
-  for (const [t, l] of [["TP240", "TP"], ["TD", "TD"], ["CM60", "CM"], ["Examen", "Examen"], ["Exam45", "Examen"], ["ExamTP240", "Examen"], ["X90", "X90"]]) assert.equal(E.courseTypeLabel(t), l);
+  for (const [t, l] of [["TP240", "TP"], ["TD", "TD"], ["CM60", "CM"], ["Examen", "Examen"], ["Exam45", "Examen"], ["ExamTP240", "Examen"], ["CTRL90", "Contrôle"], ["X90", ""], ["Projet", "Projet"]]) assert.equal(E.courseTypeLabel(t), l);
   assert.ok(E.isExam({ ...rt[0], graded: true, type: "TD" }));
   assert.ok(E.isExam({ ...rt[0], graded: false, type: "Exam45" }));
   assert.ok(E.isExam({ ...rt[0], graded: false, type: "ExamTP240" }));
@@ -223,9 +220,20 @@ test("départements, liens iCal, enseignants, modules, salles, recherche", () =>
   assert.equal(E.tutorName(null, "ZZ"), "ZZ");
   assert.deepEqual(E.parseModules(fx("modules-RT.json"))[0], { abbrev: "ACCBUT1", name: "Accueil BUT1", promo: "BUT1" });
   const rooms = E.parseRooms(fx("rooms-RT.json"));
-  assert.deepEqual([...new Set(rooms)], rooms);
-  assert.ok(rooms.includes("Amphi1") && rooms.includes("E104"));
+  assert.deepEqual([...new Set(rooms.names)], rooms.names);
+  assert.ok(rooms.names.includes("Amphi1") && rooms.names.includes("E104"));
+  assert.deepEqual([...E.roomsSharing("E104", rooms.groups)].sort(), ["E104", "E1045"]);
+  assert.deepEqual([...E.roomsSharing("E1045", rooms.groups)].sort(), ["E104", "E1045", "E105", "E1056"]);
+  assert.deepEqual([...E.roomsSharing("E211", rooms.groups)], ["E211"]);
+  assert.deepEqual([...E.roomsSharing("inconnue", rooms.groups)], ["inconnue"]);
   assert.equal(E.decodeEntities("G&#233;nie &amp; &quot;Maint&quot; &#x27;x&apos; &lt;y&gt;"), 'Génie & "Maint" \'x\' <y>');
   assert.equal(E.foldSearch(" Éloïse "), "eloise");
   assert.equal(E.foldSearch("Café CRÈME"), "cafe creme");
+});
+
+test("copie gardée des profs : jamais leur mail", () => {
+  const raw = JSON.stringify([{ username: "AB", first_name: "Ada", last_name: "Bel", email: "ada@exemple.fr", departments: [{ id: 1, abbrev: "RT" }] }]);
+  const kept = E.tutorsToKeep(raw);
+  assert.ok(!kept.includes("@"));
+  assert.deepEqual(E.parseTutors(kept), E.parseTutors(raw));
 });

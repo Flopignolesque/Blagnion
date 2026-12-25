@@ -99,8 +99,8 @@ export default async function ({ ok, section, BASE, fake, CANARY }) {
         await page.route("**/api/**", (r) => r.abort());
         await page.reload();
         await page.waitForSelector(".hero", { timeout: 20000 });
-        await page.waitForFunction(() => /Le casino est fermé : pas de réseau/.test(document.querySelector(".status")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
-        ok(/Le casino est fermé : pas de réseau/.test(await page.textContent(".status")), "hors ligne : relevé enregistré affiché avec le bandeau du thème");
+        await page.waitForFunction(() => /Le casino est fermé\s: pas de réseau/.test(document.querySelector(".status")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
+        ok(/Le casino est fermé\s: pas de réseau/.test(await page.textContent(".status")), "hors ligne : relevé enregistré affiché avec le bandeau du thème");
         ok(/\d/.test(await page.textContent(".avg-n")), "hors ligne : la moyenne reste visible");
         if (shot) await page.screenshot({ path: path.join(SHOTS, "hors-ligne.png"), fullPage: true });
         await page.unroute("**/api/**");

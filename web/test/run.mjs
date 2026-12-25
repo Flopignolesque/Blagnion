@@ -182,6 +182,7 @@ async function main() {
     if (!process.env.SKIP_E2E) await (await import("./e2e.test.mjs")).default(ctx);
     if (!process.env.SKIP_E2E) await (await import("./ui/layout.mjs")).default(ctx);
     if (!process.env.SKIP_E2E) await (await import("./ui/lock.mjs")).default(ctx);
+    if (!process.env.SKIP_E2E) await (await import("./ui/offline.mjs")).default(ctx);
     await ctx.rateLimitTests();
   } finally {
     if (proc) {

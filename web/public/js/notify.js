@@ -1,6 +1,7 @@
 import { get, post, sealedPost, session } from "./api.js";
 import { el } from "./dom.js";
-import { actions, registry } from "./state.js";
+import { actions, registry, rerenderLater, state } from "./state.js";
+import { toast } from "./toast.js";
 import * as vault from "./vault.js";
 
 const nt = { push: null };
@@ -14,19 +15,6 @@ async function run(fn, okMsg) {
     toast(e.message || "Erreur", true);
     return null;
   }
-}
-
-let toastTimer = null;
-function toast(text, bad = false) {
-  let t = document.getElementById("toast");
-  if (!t) {
-    t = el("div", { id: "toast", class: "toast", role: "status", "aria-live": "polite" });
-    document.body.appendChild(t);
-  }
-  t.textContent = text;
-  t.className = "toast show" + (bad ? " bad" : "");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.className = "toast"), 3200);
 }
 
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -93,13 +81,15 @@ async function sendPrefs(change = {}, quietly = false) {
   const body = { ...next, tz: -new Date().getTimezoneOffset(), theme: actions.theme ? actions.theme().id : "auto" };
   const r = quietly ? await post("/api/push/prefs", body).catch(() => null) : await run(() => post("/api/push/prefs", body));
   if (r) nt.push.prefs = next;
-  actions.rerender();
+  if (quietly) rerenderLater();
+  else actions.rerender();
 }
 
 async function checkNow() {
-  await run(() => post("/api/push/notes/check-now", {}));
+  if (!(await run(() => post("/api/push/notes/check-now", {})))) return;
   await actions.refresh();
-  toast("Vérification faite");
+  if (state.offline) toast("Vérification impossible pour le moment", true);
+  else toast("Vérification faite");
 }
 
 function hourSelect(label, value, onPick) {
@@ -163,14 +153,19 @@ function notifySettings() {
     el(
       "div",
       { class: "card prose" },
-      el("p", { text: "Désactivé par défaut. Pour te prévenir d'une nouvelle note même quand le site est fermé, le serveur doit se connecter à ScoDoc à ta place, toutes les 30 minutes environ." }),
+      el("p", {
+        text:
+          p && p.notesNotify
+            ? "Activé\u00A0: le serveur se connecte à ScoDoc à ta place et te prévient d'une nouvelle note même quand le site est fermé."
+            : "Désactivé. Pour te prévenir d'une nouvelle note même quand le site est fermé, le serveur doit se connecter à ScoDoc à ta place, toutes les 30 minutes environ.",
+      }),
       el(
         "details",
         { class: "how" },
         el("summary", { text: "Ce que ça change, honnêtement" }),
         el("p", { text: "Ton identifiant et ton mot de passe de la fac sont alors stockés sur notre serveur, chiffrés deux fois : par une clé propre à ton compte, elle-même chiffrée par une clé maîtresse gardée dans les secrets du serveur. Personne ne peut les lire dans la base de données seule." }),
         el("p", { text: "Mais quelqu'un qui prendrait le contrôle du compte Cloudflare du serveur pourrait les déchiffrer. Sans cette option, ce risque n'existe pas." }),
-        el("p", { text: "Pour tes notes, le serveur ne garde que des empreintes (impossibles à relire) des notes déjà vues, pour savoir lesquelles sont nouvelles. La notification dit seulement le module, jamais la note." }),
+        el("p", { text: "Pour tes notes, le serveur ne garde que des empreintes (impossibles à relire) des notes déjà vues, pour savoir lesquelles sont nouvelles. La notification dit seulement la matière, jamais la note." }),
         el("p", { text: "Tu peux tout effacer à tout moment avec le bouton ci-dessous. Si ton mot de passe change, tout est effacé automatiquement." }),
       ),
       p && p.notesNotify ? notesPrefs() : null,
@@ -199,14 +194,14 @@ function adminInfo() {
   );
 }
 
-registry.settings.push(() => [notifySettings(), adminInfo()]);
+registry.settings[1] = () => [notifySettings(), adminInfo()];
 
 const prevBoot = actions.onBoot;
 actions.onBoot = async () => {
   if (prevBoot) await prevBoot();
   await pushStatus();
   if (nt.push && nt.push.subscribed) await sendPrefs({}, true);
-  else actions.rerender();
+  else rerenderLater();
 };
 
 actions.onThemeChange = () => sendPrefs({}, true);

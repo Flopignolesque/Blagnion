@@ -1,14 +1,17 @@
-const VERSION = "sp-v10";
+const VERSION = "sp-dev";
 const SHELL = [
-  "/", "/index.html", "/css/app.css", "/manifest.webmanifest", "/fonts/bricolage.woff2",
-  "/js/app.js", "/js/api.js", "/js/dom.js", "/js/envelope.js", "/js/vault.js", "/js/state.js", "/js/notes.js",
-  "/js/notify.js", "/js/themes.js", "/js/edt/logic.js", "/js/edt/screens.js", "/js/news.js", "/js/lock.js",
-  "/js/themes-data.js",
+  "/", "/css/app.css", "/manifest.webmanifest", "/fonts/bricolage.woff2",
+  "/js/api.js", "/js/app.js", "/js/color.js", "/js/deco/aquarium.js", "/js/deco/arcenciel.js", "/js/deco/canvas.js", "/js/deco/common.js",
+  "/js/deco/cosmos.js", "/js/deco/divin.js", "/js/deco/index.js", "/js/deco/kawaii.js", "/js/deco/legend.js", "/js/deco/neant.js",
+  "/js/deco/noiror.js", "/js/dom.js", "/js/edt/logic.js", "/js/edt/screens.js", "/js/envelope.js", "/js/lock.js",
+  "/js/mails.js", "/js/moyenne.js", "/js/news.js", "/js/notes.js", "/js/notify.js", "/js/sim.js",
+  "/js/simulator.js", "/js/state.js", "/js/tabs.js", "/js/theme-spec.js", "/js/themes-data.js", "/js/themes.js",
+  "/js/toast.js", "/js/vault.js",
   "/icons/icon-192.png", "/icons/apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (ev) => {
-  ev.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  ev.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))));
 });
 
 self.addEventListener("activate", (ev) => {
@@ -19,21 +22,23 @@ self.addEventListener("activate", (ev) => {
   );
 });
 
+self.addEventListener("message", (ev) => {
+  if (ev.data === "remplace") self.skipWaiting();
+});
+
+async function serve(req, path) {
+  const c = await caches.open(VERSION);
+  const saved = await c.match(path);
+  if (saved) return saved;
+  const res = await fetch(req);
+  if (res.ok) await c.put(path, res.clone());
+  return res;
+}
+
 self.addEventListener("fetch", (ev) => {
   const url = new URL(ev.request.url);
-  if (ev.request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
-  ev.respondWith(
-    fetch(ev.request)
-      .then((res) => {
-        if (res.ok && (SHELL.includes(url.pathname) || /^\/(js|css|fonts|icons)\//.test(url.pathname))) {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(ev.request, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(ev.request).then((r) => r || caches.match("/"))),
-  );
+  if (ev.request.method !== "GET" || url.origin !== self.location.origin || !SHELL.includes(url.pathname)) return;
+  ev.respondWith(serve(ev.request, url.pathname));
 });
 
 self.addEventListener("push", (ev) => {

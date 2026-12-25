@@ -19,10 +19,6 @@ const LEGENDS = new Map([
   ["neant", neant],
 ]);
 
-export function registerDeco(themeId, mod) {
-  LEGENDS.set(themeId, mod);
-}
-
 export const decoOf = (themeId) => LEGENDS.get(themeId) || BY_DECO[themeById(themeId).deco] || null;
 
 export function mountDeco(themeId, container, env = globalThis) {

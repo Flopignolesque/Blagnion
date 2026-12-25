@@ -4,7 +4,7 @@ export const THEMES = [
   "name": "Normal",
   "emoji": "🎨",
   "goofy": false,
-  "desc": "Le thème de base, aux couleurs de ton téléphone",
+  "desc": "Le thème de base, clair ou sombre",
   "force": null,
   "colors": {
    "light": null,
@@ -46,7 +46,7 @@ export const THEMES = [
    "offline": "Pas de connexion au serveur",
    "comment": null,
    "notifTitle": "Nouvelle note · {code}",
-   "notifText": "{desc} : {v}/20"
+   "notifText": "{desc} : {v}/20"
   },
   "screens": {
    "loginTitle": "Blagnion",
@@ -129,12 +129,12 @@ export const THEMES = [
     "low": "Nyaa… c'est la cata (╥﹏╥)"
    },
    "notifTitle": "Kyaaa~ nouvelle nowote en {code} ✨",
-   "notifText": "{desc} : {v}/20 UwU"
+   "notifText": "{desc} : {v}/20 UwU"
   },
   "screens": {
    "loginTitle": "Blagnion-chan UwU",
    "loginSubtitle": "Connecte-toi senpai~ (◕‿◕✿)",
-   "lockTitle": "C'est verrouillé… baka !"
+   "lockTitle": "C'est verrouillé… baka !"
   },
   "transition": "Slide",
   "moyAnim": "CountUp"
@@ -190,15 +190,15 @@ export const THEMES = [
    "rang": "Rang",
    "newBadge": "JACKPOT",
    "emptyNews": "Aucun gain pour l'instant. La maison vous observe.",
-   "offline": "Le casino est fermé : pas de réseau",
+   "offline": "Le casino est fermé : pas de réseau",
    "comment": {
     "none": "Les jeux sont faits, rien ne va plus",
-    "high": "🎰 JACKPOT ! La maison perd.",
+    "high": "🎰 JACKPOT ! La maison perd.",
     "ok": "🃏 Vous repartez avec votre mise.",
     "low": "💸 La maison gagne toujours."
    },
-   "notifTitle": "🎰 JACKPOT en {code} !",
-   "notifText": "{desc} : {v}/20 — faites vos jeux"
+   "notifTitle": "🎰 JACKPOT en {code} !",
+   "notifText": "{desc} : {v}/20 — faites vos jeux"
   },
   "screens": {
    "loginTitle": "CASINO ROYAL",
@@ -250,7 +250,7 @@ export const THEMES = [
    "tabs": [
     "Salon",
     "Collection",
-    "Courrier",
+    "Gazette",
     "Absences"
    ],
    "edtTab": "Agenda",
@@ -266,7 +266,7 @@ export const THEMES = [
     "low": "Une petite baisse de valeur. Rien d'irréversible."
    },
    "notifTitle": "Nouvelle note · {code}",
-   "notifText": "{desc} : {v}/20"
+   "notifText": "{desc} : {v}/20"
   },
   "screens": {
    "loginTitle": "Blagnion",
@@ -329,13 +329,13 @@ export const THEMES = [
    "emptyNews": "Rien ne mord pour l'instant 🎣",
    "offline": "Le filtre de l'aquarium est débranché",
    "comment": {
-    "none": "Bloup ?",
-    "high": "Gros poisson ! 🐋",
+    "none": "Bloup ?",
+    "high": "Gros poisson ! 🐋",
     "ok": "Ça nage tranquillement 🐟",
     "low": "On touche le fond… 🦀"
    },
-   "notifTitle": "🫧 Une bulle remonte : {code}",
-   "notifText": "{desc} : {v}/20"
+   "notifTitle": "🫧 Une bulle remonte : {code}",
+   "notifText": "{desc} : {v}/20"
   },
   "screens": {
    "loginTitle": "Blagnion",
@@ -404,7 +404,7 @@ export const THEMES = [
     "low": "Attiré par le trou noir du rattrapage…"
    },
    "notifTitle": "📡 Signal reçu de {code}",
-   "notifText": "{desc} : {v}/20 (transmission terminée)"
+   "notifText": "{desc} : {v}/20 (transmission terminée)"
   },
   "screens": {
    "loginTitle": "Station Blagnion",
@@ -465,8 +465,8 @@ export const THEMES = [
    "edtTab": "EDT",
    "moyenne": "Moyenne générale",
    "rang": "Rang",
-   "newBadge": "✦ NEW ✦",
-   "emptyNews": "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici et tu reçois une notif.",
+   "newBadge": "✦ NOUVEAU ✦",
+   "emptyNews": "Aucune nouvelle note pour l'instant. Dès qu'une note tombe, elle apparaît ici.",
    "offline": "Pas de connexion au serveur",
    "comment": {
     "none": "Le prisme attend la lumière.",
@@ -538,7 +538,7 @@ export const THEMES = [
    "offline": "Le néant ne répond pas.",
    "comment": "Tout finit par disparaître. Même les rattrapages.",
    "notifTitle": "Nouvelle note · {code}",
-   "notifText": "{desc} : {v}/20"
+   "notifText": "{desc} : {v}/20"
   },
   "screens": {
    "loginTitle": "Blagnion",
@@ -601,12 +601,12 @@ export const THEMES = [
    "offline": "Même le ciel n'a pas de réseau ici",
    "comment": {
     "none": "Les voies des correcteurs sont impénétrables.",
-    "high": "Alléluia ! Une note divine. 👼",
+    "high": "Alléluia ! Une note divine. 👼",
     "ok": "Tu es dans la grâce. Amen.",
     "low": "Repens-toi, et révise."
    },
    "notifTitle": "Nouvelle note · {code}",
-   "notifText": "{desc} : {v}/20"
+   "notifText": "{desc} : {v}/20"
   },
   "screens": {
    "loginTitle": "Les portes du ciel",
@@ -621,7 +621,7 @@ export const THEMES = [
   "name": "Bureau 98",
   "emoji": "🖥️",
   "goofy": false,
-  "desc": "Voulez-vous vraiment afficher vos notes ?",
+  "desc": "Voulez-vous vraiment afficher vos notes ?",
   "force": "light",
   "colors": {
    "light": {
@@ -659,7 +659,7 @@ export const THEMES = [
    "tabs": [
     "Poste de travail",
     "Mes documents",
-    "Messagerie",
+    "Documents récents",
     "Corbeille"
    ],
    "edtTab": "Calendrier.exe",
@@ -674,7 +674,7 @@ export const THEMES = [
     "ok": "Installation terminée. Redémarrage conseillé.",
     "low": "Ce programme va être fermé car il a effectué une opération non conforme."
    },
-   "notifTitle": "📨 Nouveau message : {code}",
+   "notifTitle": "📨 Nouveau message : {code}",
    "notifText": "{desc}.doc — {v}/20 (1 pièce jointe)"
   },
   "screens": {

@@ -221,6 +221,7 @@ export async function login(sess, page, creds) {
   const res = await sess.request(actionUrl.href, { method: "POST", body, referer: pageUrl.href });
   body = null;
   if (findForm(res.body, res.url)) throw new AuthError("badcreds");
+  if (new URL(res.url).hostname === CAS_HOST) throw new AuthError("refused");
   return res;
 }
 

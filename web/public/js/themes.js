@@ -1,3 +1,4 @@
+import { readable } from "./color.js";
 import { decoOf, mountDeco, mountOverlay } from "./deco/index.js";
 import { el } from "./dom.js";
 import { actions, registry } from "./state.js";
@@ -16,7 +17,7 @@ const FONT = { cursive: "round", serif: "serif", limelight: "serif", audiowide: 
 
 const prefs = { theme: "auto", mode: "system" };
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-const VARS = ["--paper", "--surface", "--ink", "--ink-2", "--line", "--accent", "--accent-2", "--on-accent", "--hero-ink", "--container", "--accent-soft"];
+const VARS = ["--paper", "--surface", "--ink", "--ink-2", "--line", "--accent", "--accent-2", "--on-accent", "--container", "--root-ink", "--root-ink-2", "--root-accent", "--root-danger", "--card-ink-2", "--card-accent", "--accent-fill"];
 
 export const current = () => themeById(prefs.theme);
 
@@ -27,6 +28,12 @@ function setVars(vars) {
 }
 
 const opaque = (c) => (c && c.length === 9 ? c.slice(0, 7) : c);
+function over(c, under) {
+  if (!c || c.length !== 9) return c;
+  const a = parseInt(c.slice(7), 16) / 255;
+  const part = (x, i) => parseInt(x.slice(i, i + 2), 16);
+  return "#" + [1, 3, 5].map((i) => Math.round(part(c, i) * a + part(under, i) * (1 - a)).toString(16).padStart(2, "0")).join("");
+}
 
 let deco = { id: null, unmount: () => {} };
 export const LEGENDARY = new Set(["cosmos", "aquarium", "noiror", "arcenciel", "neant", "divin"]);
@@ -60,27 +67,34 @@ export function applyTheme(id, mode = prefs.mode) {
   const sc = dark ? c.dark || c.light : c.light || c.dark;
   if (!sc) {
     root.classList.add("mode-" + (dark ? "dark" : "light"));
-    setVars(dark ? { "--accent": c.accent.dark, "--accent-2": c.accent.darkTertiary } : { "--accent": c.accent.light, "--accent-2": c.accent.lightTertiary });
+    setVars(dark ? { "--accent": c.accent.dark, "--accent-2": c.accent.darkTertiary, "--on-accent": "#0B1D51" } : { "--accent": c.accent.light, "--accent-2": c.accent.lightTertiary });
     meta?.setAttribute("content", dark ? "#14131A" : c.accent.light);
   } else {
     const isDark = sc === c.dark;
     root.classList.add("mode-" + (isDark ? "dark" : "light"));
-    const paper = sc.bg && sc.bg.length === 9 && sc.bg.endsWith("00") ? sc.paper : sc.bg;
+    const paper = opaque(sc.bg && sc.bg.length === 9 && sc.bg.endsWith("00") ? sc.paper : sc.bg);
+    const card = over(sc.surface, paper);
     setVars({
-      "--paper": opaque(paper),
+      "--paper": paper,
+      "--root-ink": readable(sc.onSurface, paper),
+      "--root-ink-2": readable(sc.onVariant, paper),
+      "--root-accent": readable(sc.primary, paper),
+      "--root-danger": readable(isDark ? "#FF7A73" : "#B02A25", paper),
+      "--card-ink-2": readable(sc.onVariant, card),
+      "--card-accent": readable(sc.primary, card),
+      "--accent-fill": readable(sc.primary, sc.onPrimary),
       "--surface": sc.surface,
       "--container": sc.container,
-      "--accent-soft": sc.primaryContainer,
       "--ink": sc.onSurface,
       "--ink-2": sc.onVariant,
       "--line": sc.outline,
       "--accent": sc.primary,
       "--on-accent": sc.onPrimary,
       "--accent-2": sc.tertiary,
-      "--hero-ink": sc.onPrimary,
     });
-    meta?.setAttribute("content", opaque(paper));
+    meta?.setAttribute("content", paper);
   }
+  root.classList.toggle("gray-cards", t.id === "bureau98");
   if (t.deco && t.deco !== "None") root.classList.add("deco-" + t.deco.toLowerCase());
   root.classList.add("card-" + String(t.card || "Rounded").toLowerCase());
   if (LEGENDARY.has(t.id)) root.classList.add("legend-" + t.id);
@@ -186,7 +200,7 @@ function appearanceSection() {
 }
 
 registry.views.themes = themesScreen;
-registry.settings.push(appearanceSection);
+registry.settings[2] = appearanceSection;
 actions.equipTheme = equip;
 actions.theme = current;
 const prevWipe = actions.beforeWipe;

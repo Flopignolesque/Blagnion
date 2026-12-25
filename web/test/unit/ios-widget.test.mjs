@@ -10,7 +10,7 @@ const FORM =
 function widget({ casHost = "https://authc.univ-toulouse.fr" } = {}) {
   const src = fs
     .readFileSync(new URL("../../../ios/ScoDocPrime.js", import.meta.url), "utf8")
-    .replace(/if \(!globalThis\.__SCODOCPRIME_TEST__\)[\s\S]*$/, "globalThis.api = { runWidget, saveCreds, getCreds, clearCreds, storeCookies };");
+    .replace(/if \(!globalThis\.__SCODOCPRIME_TEST__\)[\s\S]*$/, "globalThis.api = { runWidget, saveCreds, getCreds, clearCreds, storeCookies, currentSemester, isoDay, summarize, fmt };");
   const files = new Map([["/Documents/scodocprime/cookies.json", '{"ancien":{"TGC":"ticket"}}']]);
   const keychain = new Map();
   const sent = [];
@@ -81,4 +81,35 @@ test("les cookies de connexion restent dans le trousseau", async () => {
   assert.ok(![...w.files.values()].some((v) => String(v).includes("ticket")));
   w.api.clearCreds();
   assert.equal(w.keychain.size, 0);
+});
+
+test("le semestre affiché est celui en cours, pas le suivant déjà créé", () => {
+  const { currentSemester, isoDay } = widget().api;
+  const s1 = { id: "10", debut: isoDay("2026-09-01"), fin: isoDay("22/01/2027") };
+  const s2 = { id: "20", debut: isoDay("25/01/2027"), fin: isoDay("2027-07-02T00:00:00") };
+  assert.equal(currentSemester([s1, s2], "2026-12-24").id, "10");
+  assert.equal(currentSemester([s1, s2], "2027-01-23").id, "10");
+  assert.equal(currentSemester([s1, s2], "2027-02-01").id, "20");
+  assert.equal(currentSemester([{ id: "3" }, { id: "7" }], "2027-02-01").id, "7");
+});
+
+test("l'UE de sport n'est pas une compétence", () => {
+  const { summarize } = widget().api;
+  const r = summarize({ relevé: { semestre: {}, ues: { "UE1.1": { titre: "Administrer", moyenne: { value: "12" } }, Sport: { type: 1, titre: "Bonus sport" } } } }, { titre: "S1" });
+  assert.deepEqual([...r.ues].map((u) => u.code), ["UE1.1"]);
+});
+
+test("début de semestre : ni « ~ » ni UE vide, et la date de début sert de date", () => {
+  const { summarize, fmt } = widget().api;
+  const r = summarize({
+    relevé: {
+      semestre: { notes: { value: "~", moy: "~" }, rang: { value: "~", total: 84 } },
+      ues: { "UE1.1": { titre: "Administrer", moyenne: { value: "~", rang: "~" }, ressources: { "R1.01": { coef: 1 } } }, "UE1.2": { titre: "Vide" } },
+      ressources: { "R1.01": { titre: "Réseaux", evaluations: [{ id: 1, date_debut: "2026-10-05T08:00:00", note: { value: "12" } }] } },
+    },
+  }, { titre: "S1" });
+  assert.equal(fmt(r.moyenne), "–");
+  assert.equal(r.rang, null);
+  assert.deepEqual([...r.ues].map((u) => [u.code, fmt(u.moy), u.rang]), [["UE1.1", "–", null]]);
+  assert.equal(r.latest[0].date, "2026-10-05T08:00:00");
 });

@@ -1,15 +1,25 @@
+import { readable } from "./color.js";
 import { el, safeColor } from "./dom.js";
 import { decoOf } from "./deco/index.js";
 import { kawaiiMascot } from "./deco/kawaii.js";
 import { animateMoyenne } from "./moyenne.js";
 import { simulatorButton } from "./simulator.js";
+import { foldSearch } from "./edt/logic.js";
+import { isAbsent } from "./sim.js";
 import { comment, themeById } from "./theme-spec.js";
-import { actions, fmt, fmtDate, fmtDay, grade, isReal, num, state, timeAgo } from "./state.js";
+import { actions, fmt, fmtDate, fmtDay, grade, isPending, isReal, notesCount, num, semNames, stamp, state } from "./state.js";
 
 export function pill(note) {
   const v = note && note.value;
   const real = isReal(v);
-  return el("span", { class: "pill g-" + (real ? grade(num(v)) : "none"), text: real ? fmt(v) : "—" });
+  const wait = isPending(v);
+  return el("span", { class: "pill g-" + (real ? grade(num(v)) : "none") + (wait ? " is-wait" : ""), text: real ? fmt(v) : wait ? "Attente" : "—" });
+}
+
+const surface = () => getComputedStyle(document.documentElement).getPropertyValue("--surface").trim();
+function ueVars(u) {
+  const c = safeColor(u.color, null);
+  return c ? { "--c": c, "--c-ink": readable(c, surface()) } : { "--c": "var(--accent)", "--c-ink": "var(--accent)" };
 }
 
 function backBar(title, sub) {
@@ -68,11 +78,11 @@ function hero(r) {
   const n = num(moy);
   const said = comment(t, n);
   const sub = [r.titreSemestre, r.formation].filter(Boolean).join(" · ");
+  const abs = absTotals(r);
   const stats = [
     r.rang ? [t.vocab.rang, r.rang] : null,
-    r.moyenne && r.moyenne.moy != null ? ["Promo", fmt(r.moyenne.moy)] : null,
     r.ects ? ["ECTS", r.ects] : null,
-    r.absTotal != null ? ["Abs.", `${r.absTotal} (${r.absInjust ?? 0} inj.)`] : null,
+    r.absTotal != null ? ["Absences", fmt(r.absTotal) + (abs.injust > 0 ? ` (${fmt(abs.injust)} inj.)` : ""), () => actions.go({ type: "absences" })] : null,
   ].filter(Boolean);
   const legend = decoOf(t.id);
   const backdrop = legend && legend.headerBackdrop;
@@ -87,10 +97,16 @@ function hero(r) {
     el("p", { class: "avg-label", text: t.vocab.moyenne }),
     el("p", { class: "avg", "aria-label": `${t.vocab.moyenne} ${fmt(moy)} sur 20` }, big, el("span", { class: "avg-d", text: "/20" })),
     said ? el("p", { class: "avg-comment", text: said }) : null,
-    stats.length ? el("dl", { class: "stats" }, stats.map(([k, v]) => el("div", {}, el("dt", { text: k }), el("dd", { text: v })))) : null,
-    r.moyenne && (r.moyenne.min != null || r.moyenne.max != null)
-      ? el("p", { class: "meta", text: `Promo : min ${fmt(r.moyenne.min)} · max ${fmt(r.moyenne.max)}` })
+    stats.length
+      ? el(
+          "div",
+          { class: "stats" },
+          stats.map(([k, v, onClick]) =>
+            el(onClick ? "button" : "div", onClick ? { class: "stat", type: "button", on: { click: onClick } } : { class: "stat" }, el("span", { class: "stat-k", text: k }), el("strong", { text: v })),
+          ),
+        )
       : null,
+    promoLine(r.moyenne, "moyenne") ? el("p", { class: "meta", text: promoLine(r.moyenne, "moyenne") }) : null,
     r.situation ? el("p", { class: "situation", text: String(r.situation).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() }) : null,
   );
   if (backdrop) {
@@ -104,18 +120,47 @@ function hero(r) {
   return section;
 }
 
+function promoLine(n, average) {
+  const parts = [[average, n && n.moy], ["min", n && n.min], ["max", n && n.max]].filter(([, v]) => num(v) != null).map(([k, v]) => `${k}\u00A0${fmt(v)}`);
+  return parts.length ? "Promo\u00A0: " + parts.join(" · ") : null;
+}
+
 function rowButton(onClick, ...children) {
   return el("li", { class: "row-li" }, el("button", { class: "row row-btn", type: "button", on: { click: onClick } }, ...children));
 }
 
 const newBadge = () => el("span", { class: "new-badge", text: theme().vocab.newBadge });
 
+export function gradedByDate(r) {
+  return (r.modules || [])
+    .flatMap((m) => m.evals.filter((e) => e.note && isReal(e.note.value)).map((e) => ({ m, e })))
+    .sort((a, b) => String(b.e.date || "").localeCompare(String(a.e.date || "")));
+}
+
+export function noteRow({ m, e }) {
+  return el(
+    "li",
+    {},
+    el(
+      "button",
+      { class: "card recent", type: "button", on: { click: () => actions.go({ type: "module", code: m.code }) } },
+      el(
+        "span",
+        { class: "row-main" },
+        el("span", { class: "code-line" }, el("span", { class: "news-mod ellipsis", text: m.titre && m.titre !== m.code ? `${m.code} · ${m.titre}` : m.code }), state.fresh.has(e.key) ? newBadge() : null),
+        el("span", { class: "row-title ellipsis", text: e.desc }),
+        e.date ? el("span", { class: "meta", text: fmtDate(e.date) }) : null,
+      ),
+      pill(e.note),
+    ),
+  );
+}
+
 function latest(r) {
-  const out = [];
-  for (const m of r.modules || []) for (const e of m.evals) if (e.note && isReal(e.note.value)) out.push({ m, e });
-  out.sort((a, b) => String(b.e.date || "").localeCompare(String(a.e.date || "")));
-  const fresh = out.filter((x) => state.fresh.has(x.e.key));
-  const list = (fresh.length ? fresh : out).slice(0, 3);
+  const all = gradedByDate(r);
+  const recent = actions.recentKeys ? actions.recentKeys() : [];
+  const first = recent.map((k) => all.find((x) => x.e.key === k)).filter(Boolean);
+  const list = [...first, ...all.filter((x) => !first.includes(x))].slice(0, 3);
   return el(
     "section",
     { class: "block" },
@@ -126,47 +171,28 @@ function latest(r) {
       el("button", { class: "btn ghost", type: "button", text: "Tout voir", on: { click: () => actions.go({ type: "news" }) } }),
     ),
     list.length
-      ? el(
-          "ul",
-          { class: "cards" },
-          list.map(({ m, e }) =>
-            el(
-              "li",
-              {},
-              el(
-                "button",
-                { class: "card recent", type: "button", on: { click: () => actions.go({ type: "module", code: m.code }) } },
-                el(
-                  "span",
-                  { class: "row-main" },
-                  el("span", { class: "code-line" }, el("span", { class: "code", text: m.code }), state.fresh.has(e.key) ? newBadge() : null),
-                  el("span", { class: "row-title ellipsis", text: e.desc }),
-                  e.date ? el("span", { class: "meta", text: fmtDate(e.date) }) : null,
-                ),
-                pill(e.note),
-              ),
-            ),
-          ),
-        )
+      ? el("ul", { class: "cards" }, list.map(noteRow))
       : el("p", { class: "card info", text: "Pas encore de note ce semestre." }),
   );
 }
 
 function ueCard(u) {
   const n = num(u.moyenne && u.moyenne.value);
-  const details = [u.rang ? "Rang " + u.rang : null, u.ects ? "ECTS " + u.ects : null, u.moyenne && u.moyenne.moy != null ? "Promo " + fmt(u.moyenne.moy) : null].filter(Boolean);
+  const details = [u.rang ? "Rang " + u.rang : null, u.ects ? "ECTS " + u.ects : null].filter(Boolean).map((x) => x.replace(/ /g, "\u00A0"));
+  const promo = num(u.moyenne && u.moyenne.moy);
   return el(
     "li",
     { class: "ue" },
     el(
       "button",
-      { class: "card ue-card", type: "button", vars: { "--c": safeColor(u.color, "var(--accent)") }, on: { click: () => actions.go({ type: "ue", code: u.code }) } },
+      { class: "card ue-card", type: "button", vars: ueVars(u), on: { click: () => actions.go({ type: "ue", code: u.code }) } },
       el(
         "span",
         { class: "row-main" },
         el("span", { class: "code ue-code", text: u.code }),
         el("span", { class: "row-title", text: u.titre }),
         details.length ? el("span", { class: "meta", text: details.join(" · ") }) : null,
+        promo != null ? el("span", { class: "meta", text: `Moyenne de la promo\u00A0: ${fmt(promo)}` }) : null,
       ),
       el("span", { class: "big g-" + grade(n), text: fmt(u.moyenne && u.moyenne.value) }),
     ),
@@ -201,7 +227,6 @@ const SORTS = [
 const notesView = { q: "", filter: "all", sort: "code" };
 
 function moduleRow(m) {
-  const graded = m.evals.filter((e) => e.note && isReal(e.note.value));
   const hasNew = m.evals.some((e) => state.fresh.has(e.key));
   const avg = moduleAverage(m);
   return el(
@@ -213,9 +238,9 @@ function moduleRow(m) {
       el(
         "span",
         { class: "row-main" },
-        el("span", { class: "code-line" }, el("span", { class: "code", text: m.code }), m.sae ? el("span", { class: "sae", text: "SAÉ" }) : null, hasNew ? newBadge() : null),
+        el("span", { class: "code-line" }, el("span", { class: "code", text: m.code }), hasNew ? newBadge() : null),
         el("span", { class: "row-title", text: m.titre }),
-        el("span", { class: "meta", text: `${graded.length} note${graded.length > 1 ? "s" : ""} sur ${m.evals.length}` }),
+        el("span", { class: "meta", text: notesCount(m) }),
       ),
       avg == null ? el("span", { class: "pill g-none", text: "—" }) : el("span", { class: "pill soft g-" + grade(avg), text: fmt(avg) }),
     ),
@@ -223,13 +248,14 @@ function moduleRow(m) {
 }
 
 function filteredModules(r) {
-  const q = notesView.q.trim().toLowerCase();
+  const q = foldSearch(notesView.q);
+  const hit = (t) => foldSearch(String(t || "")).includes(q);
   const ue = (r.ues || []).find((u) => u.code === notesView.filter);
   const inUe = ue ? new Set((ue.modules || []).map((x) => x.code)) : null;
   const lastDate = (m) => m.evals.reduce((d, e) => (String(e.date || "") > d ? String(e.date) : d), "");
   const list = (r.modules || [])
     .filter((m) => (notesView.filter === "all" ? true : notesView.filter === "res" ? !m.sae : notesView.filter === "sae" ? m.sae : inUe ? inUe.has(m.code) : true))
-    .filter((m) => !q || m.code.toLowerCase().includes(q) || String(m.titre).toLowerCase().includes(q) || m.evals.some((e) => String(e.desc || "").toLowerCase().includes(q)));
+    .filter((m) => !q || hit(m.code) || hit(m.titre) || m.evals.some((e) => hit(e.desc)));
   if (notesView.sort === "moyenne") return list.sort((a, b) => (moduleAverage(b) ?? -1) - (moduleAverage(a) ?? -1));
   if (notesView.sort === "recent") return list.sort((a, b) => lastDate(b).localeCompare(lastDate(a)));
   return list.sort((a, b) => Number(a.sae) - Number(b.sae) || String(a.code).localeCompare(String(b.code), "fr", { numeric: true }));
@@ -272,11 +298,26 @@ export function notesScreen() {
   );
 }
 
+function officialAverage(code) {
+  let sum = 0;
+  let w = 0;
+  for (const u of (state.releve && state.releve.ues) || [])
+    for (const x of u.modules || []) {
+      if (x.code !== code || x.moyenne == null) continue;
+      const c = x.coef > 0 ? x.coef : 1;
+      sum += x.moyenne * c;
+      w += c;
+    }
+  return w > 0 ? sum / w : null;
+}
+
 export function moduleAverage(m) {
+  const official = officialAverage(m.code);
+  if (official != null) return official;
   let sum = 0;
   let w = 0;
   for (const e of m.evals) {
-    const n = num(e.note && e.note.value);
+    const n = isAbsent(e) ? 0 : num(e.note && e.note.value);
     if (n == null || !isReal(e.note.value)) continue;
     const c = num(e.coef) ?? 1;
     if (c <= 0) continue;
@@ -291,8 +332,8 @@ function statusBar() {
   if (state.busy) parts.push(el("span", { class: "spin", "aria-hidden": "true" }), el("span", { text: "Actualisation…" }));
   else if (state.offline) {
     const why = state.netDown ? theme().vocab.offline : state.error || "Hors ligne";
-    parts.push(el("span", { text: `${why}. Notes du ${timeAgo(state.fetchedAt)}.` }));
-  } else if (state.fetchedAt) parts.push(el("span", { text: "À jour, " + timeAgo(state.fetchedAt) }));
+    parts.push(el("span", { text: `${why}. Notes reçues ${stamp(state.fetchedAt)}.` }));
+  } else if (state.fetchedAt) parts.push(el("span", { text: `À jour, ${stamp(state.fetchedAt)}` }));
   return el(
     "div",
     { class: "status" + (state.offline ? " is-off" : ""), role: "status", "aria-live": "polite" },
@@ -303,6 +344,7 @@ function statusBar() {
 
 function semesterPicker(r) {
   if (!r.semestres || r.semestres.length < 2) return null;
+  const names = semNames(r.semestres);
   return el(
     "label",
     { class: "sem" },
@@ -310,7 +352,7 @@ function semesterPicker(r) {
     el(
       "select",
       { on: { change: (ev) => actions.refresh(ev.target.value) } },
-      r.semestres.map((s) => el("option", { value: s.id, selected: r.semestre && s.id === r.semestre.id, text: s.titre + (s.annee ? " (" + s.annee + ")" : "") })),
+      r.semestres.map((s) => el("option", { value: s.id, selected: r.semestre && s.id === r.semestre.id, text: names.get(s.id) })),
     ),
   );
 }
@@ -325,23 +367,23 @@ function distBlock(e) {
   return null;
 }
 
-export function moduleScreen(code) {
+export function moduleScreen(code, isNew = new Set()) {
   const r = state.releve;
   const m = (r.modules || []).find((x) => x.code === code);
-  if (!m) return el("main", { class: "screen" }, backBar("Module introuvable"));
+  if (!m) return el("main", { class: "screen" }, backBar("Matière introuvable"), el("p", { class: "card info", text: "Elle n'est pas dans le semestre affiché." }));
   const ues = (r.ues || []).flatMap((u) => u.modules.filter((x) => x.code === code && x.coef).map((x) => ({ u, x })));
   const avg = moduleAverage(m);
   const needDist = m.evals.some((e) => e.note && isReal(e.note.value) && !(e.id in state.dist) && !e.repartition);
   return el(
     "main",
     { class: "screen" },
-    backBar(m.code + (m.sae ? " · SAÉ" : ""), m.titre),
+    backBar(m.code, m.titre),
     el(
       "section",
       { class: "summary-card" },
       el("div", {}, el("span", { class: "meta", text: "Moyenne indicative" }), el("strong", { class: "big g-" + grade(avg), text: avg == null ? "—" : fmt(avg) })),
       ues.length
-        ? el("ul", { class: "chips" }, ues.map(({ u, x }) => el("li", { class: "chip", vars: { "--c": safeColor(u.color, "var(--accent)") }, text: `${u.code} · coef ${fmt(x.coef)}` })))
+        ? el("ul", { class: "chips" }, ues.map(({ u, x }) => el("li", { class: "chip", vars: ueVars(u), text: `${u.code} · coef ${fmt(x.coef)}` })))
         : null,
     ),
     needDist && !state.hasSealed
@@ -352,7 +394,7 @@ export function moduleScreen(code) {
       ? m.evals.map((e) =>
           el(
             "article",
-            { class: "eval-card" + (state.fresh.has(e.key) ? " is-new" : "") },
+            { class: "eval-card" + (state.fresh.has(e.key) || isNew.has(e.key) ? " is-new" : "") },
             el(
               "div",
               { class: "eval-top" },
@@ -360,7 +402,7 @@ export function moduleScreen(code) {
                 "div",
                 { class: "row-main" },
                 el("span", { class: "row-title", text: e.desc }),
-                el("span", { class: "meta", text: [fmtDate(e.date), e.coef != null ? "coef " + fmt(e.coef) : null].filter(Boolean).join(", ") }),
+                el("span", { class: "meta", text: [fmtDate(e.date), e.coef != null ? "coef " + fmt(e.coef) : null].filter(Boolean).join(" · ") }),
               ),
               pill(e.note),
             ),
@@ -379,6 +421,7 @@ export function ueScreen(code) {
   const mods = ue.modules.filter((x) => (x.coef || 0) > 0);
   const total = mods.reduce((s, x) => s + x.coef, 0);
   const color = safeColor(ue.color, "var(--accent)");
+  const info = [ue.rang ? "Rang " + ue.rang : null, ue.ects ? "ECTS " + ue.ects : null].filter(Boolean).join(" · ");
   const titleOf = (c) => ((r.modules || []).find((m) => m.code === c) || {}).titre || c;
 
   return el(
@@ -389,10 +432,12 @@ export function ueScreen(code) {
       "section",
       { class: "summary-card", vars: { "--c": color } },
       el("div", {}, el("span", { class: "meta", text: "Moyenne de l'UE" }), el("strong", { class: "big g-" + grade(num(ue.moyenne && ue.moyenne.value)), text: fmt(ue.moyenne && ue.moyenne.value) })),
-      el("p", { class: "meta", text: [ue.rang ? "Rang " + ue.rang : null, ue.ects ? ue.ects + " ECTS" : null, ue.moyenne && ue.moyenne.moy ? "promo " + fmt(ue.moyenne.moy) : null].filter(Boolean).join(", ") }),
+      info ? el("p", { class: "meta", text: info }) : null,
+      promoLine(ue.moyenne, "moy.") ? el("p", { class: "meta", text: promoLine(ue.moyenne, "moy.") }) : null,
     ),
     mods.length
       ? [
+          simulatorButton(ue.code, `Simuler l'${ue.code}`, "Ce qu'il te faut sur les évals restantes pour valider"),
           el("h2", { text: "Ce qui compte dans cette UE" }),
           el(
             "ul",
@@ -408,29 +453,41 @@ export function ueScreen(code) {
                     { class: "row-main" },
                     el("span", { class: "code", text: x.code }),
                     el("span", { class: "row-title", text: titleOf(x.code) }),
-                    el("span", { class: "meta", text: `coef ${fmt(x.coef)}, ${Math.round((x.coef / total) * 100)} % de l'UE` }),
-                    el("span", { class: "share", vars: { "--w": `${(x.coef / total) * 100}%`, "--c": color } }),
+                    el("span", { class: "meta", text: `coef ${fmt(x.coef)} · ${Math.round((x.coef / total) * 100)}\u00A0% de l'UE` }),
                   ),
                   el("span", { class: "pill soft g-" + grade(x.moyenne), text: x.moyenne == null ? "—" : fmt(x.moyenne) }),
                 ),
               ),
           ),
-          simulatorButton(ue.code, `🧮 Simuler ${ue.code}`, "Ce qu'il te faut pour la valider, et le poids de chaque éval"),
         ]
       : el("p", { class: "meta", text: "Aucun coefficient connu pour cette UE." }),
   );
 }
+
+const isLate = (a) => /retard/i.test(a.statut || "");
+
+export function absTotals(r) {
+  const detail = (r.absences || []).length ? r.absences.filter((a) => !isLate(a)) : null;
+  const total = num(r.absTotal) ?? (detail && detail.length);
+  const injust = num(r.absInjust) ?? (detail ? detail.filter((a) => !a.justifie).length : total === 0 ? 0 : null);
+  return { total, injust, just: total != null && injust != null ? Math.max(0, total - injust) : null };
+}
+
+const UNITS = { "1/2 j": "Absences comptées en demi-journées", j: "Absences comptées en jours", h: "Absences comptées en heures" };
+const absUnit = (m) => UNITS[m.trim().replace(/\.+$/, "").toLowerCase()] || `Unité des absences\u00A0: ${m}`;
 
 export function absencesScreen() {
   const r = state.releve;
   const list = r.absences || [];
   const byDay = new Map();
   for (const a of list) {
-    const k = a.date || "Date inconnue";
+    const k = a.date || "";
     if (!byDay.has(k)) byDay.set(k, []);
     byDay.get(k).push(a);
   }
-  const justified = list.filter((a) => a.justifie).length;
+  const t = absTotals(r);
+  const late = list.filter(isLate).length;
+  const stat = (k, v, g) => el("div", {}, el("dt", { text: k }), el("dd", { class: "g-" + g, text: v == null ? "—" : fmt(v) }));
   return el(
     "main",
     { class: "screen" },
@@ -438,35 +495,41 @@ export function absencesScreen() {
     el(
       "dl",
       { class: "abs-stats" },
-      el("div", {}, el("dt", { text: "Injustifiées" }), el("dd", { class: "g-" + (Number(r.absInjust) > 0 ? "warn" : "high"), text: r.absInjust ?? String(list.length - justified) })),
-      el("div", {}, el("dt", { text: "Total" }), el("dd", { text: r.absTotal ?? String(list.length) })),
-      el("div", {}, el("dt", { text: "Unité" }), el("dd", { text: r.absMetrique || "—" })),
+      stat("Total", t.total, "info"),
+      stat("Injustifiées", t.injust, t.injust == null ? "none" : t.injust > 0 ? "low" : "high"),
+      stat("Justifiées", t.just, "high"),
+      late ? stat("Retards", late, "warn") : null,
     ),
+    r.absMetrique ? el("p", { class: "meta abs-unit", text: absUnit(r.absMetrique) }) : null,
     list.length
       ? [...byDay].map(([day, items]) =>
           el(
             "section",
             { class: "block" },
-            el("h2", { class: "day", text: fmtDay(day) }),
+            el("h2", { class: "day", text: day ? fmtDay(day) : "Date inconnue" }),
             el(
               "ul",
               { class: "rows" },
-              items.map((a) =>
-                el(
+              items.map((a) => {
+                const [label, tone] = isLate(a) ? ["Retard", "late"] : a.justifie ? ["Justifiée", "ok"] : ["Injustifiée", "bad"];
+                return el(
                   "li",
                   { class: "row" },
                   el(
                     "div",
                     { class: "row-main" },
                     el("span", { class: "row-title", text: a.matiere || "Matière non précisée" }),
-                    el("span", { class: "meta", text: [a.debut && a.fin ? `${a.debut} – ${a.fin}` : a.debut, a.statut, a.enseignant].filter(Boolean).join(", ") }),
+                    el("span", { class: "meta", text: [[a.debut, a.fin].filter(Boolean).join(" – "), a.enseignant].filter(Boolean).join(" · ") }),
                   ),
-                  el("span", { class: "tag " + (a.justifie ? "ok" : "bad"), text: a.justifie ? "justifiée" : "injustifiée" }),
-                ),
-              ),
+                  el("span", { class: "tag " + tone, text: label }),
+                );
+              }),
             ),
           ),
         )
-      : el("p", { class: "empty", text: "Aucune absence sur ce semestre." }),
+      : el("p", {
+          class: "empty",
+          text: t.total == null ? "ScoDoc n'indique pas le nombre d'absences pour ce semestre." : t.total > 0 ? "ScoDoc ne donne que les totaux, sans le détail." : "Aucune absence ce semestre.",
+        }),
   );
 }
