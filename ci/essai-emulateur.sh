@@ -28,7 +28,8 @@ tap() {
   for i in $(seq 15); do
     XY=$(ui | python3 -c "
 import sys,re
-m=re.search(r'text=\"('+re.escape(sys.argv[1])+r')\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',sys.stdin.read())
+t=sys.stdin.read().replace('&#160;',' ').replace('\xa0',' ')
+m=re.search(r'text=\"('+re.escape(sys.argv[1])+r')\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',t)
 print((int(m[2])+int(m[4]))//2,(int(m[3])+int(m[5]))//2) if m else print('')" "$1")
     if [ -n "$XY" ]; then adb shell input tap $XY; return 0; fi
     sleep 2

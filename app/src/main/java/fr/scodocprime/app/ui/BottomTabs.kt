@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +70,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,7 +101,7 @@ val NavItem.label: String
         NavItem.Settings -> "Paramètres"
         NavItem.Exams -> "Examens"
         NavItem.Simulator -> "Simulateur"
-        NavItem.Menu -> "Menu"
+        NavItem.Menu -> "Resto U'"
     }
 
 val NavItem.barLabel: String get() = if (this == NavItem.News) "Récentes" else label
@@ -333,29 +338,36 @@ private fun NavIcon(item: NavItem, unread: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, editing: Boolean, unread: Int, onOpen: (NavItem) -> Unit, onMore: () -> Unit) {
+fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, page: NavItem?, editing: Boolean, unread: Int, onOpen: (NavItem) -> Unit, onMore: () -> Unit, onChange: (NavLayout) -> Unit) {
     val shown = state.preview ?: layout
     NavigationBar(Modifier.onGloballyPositioned { state.bar = it }, containerColor = navBarColor()) {
         shown.bar.forEachIndexed { i, item ->
             key(item) {
                 NavigationBarItem(
-                    selected = !editing && item.tab == tab,
+                    selected = !editing && if (page != null) item == page else item.tab == tab,
                     onClick = { if (!editing) onOpen(item) },
                     icon = { Box(wiggle(editing, item.ordinal)) { NavIcon(item, unread) } },
-                    label = { Text(item.barLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { CapFont { Text(item.barLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                     colors = navItemColors(i, shown.bar.size + 1),
                     modifier = Modifier
                         .testTag("bar-${item.id}")
+                        .semantics {
+                            if (item != NavItem.Home) customActions = listOf(CustomAccessibilityAction("Retirer de la barre du bas") {
+                                val free = layout.cells.indexOfFirst { it == null }
+                                onChange(layout.move(item, NavSlot.Grid(if (free >= 0) free else layout.cells.size)))
+                                true
+                            })
+                        }
                         .onGloballyPositioned { state.items[item] = it }
                         .alpha(if (state.dragging == item) 0.25f else 1f),
                 )
             }
         }
         NavigationBarItem(
-            selected = tab == Tab.More || layout.bar.none { it.tab == tab },
+            selected = page == null && (tab == Tab.More || layout.bar.none { it.tab == tab }),
             onClick = onMore,
             icon = { Icon(Icons.Default.Menu, null) },
-            label = { Text("Plus", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { CapFont { Text("Plus", maxLines = 1, overflow = TextOverflow.Ellipsis) } },
             colors = navItemColors(shown.bar.size, shown.bar.size + 1),
         )
     }
@@ -363,12 +375,20 @@ fun BottomTabs(state: NavDragState, layout: NavLayout, tab: Tab, editing: Boolea
 
 @Composable
 fun NavEditActions(onReset: () -> Unit, onDone: () -> Unit) {
-    TextButton(onClick = onReset) { Text("Réinitialiser") }
+    var ask by remember { mutableStateOf(false) }
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text("Remettre les icônes d'origine\u00A0?") },
+        text = { Text("La barre du bas et la page Plus reprennent leur disposition de départ.") },
+        confirmButton = { TextButton(onClick = { ask = false; onReset() }) { Text("Remettre") } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text("Annuler") } },
+    )
+    TextButton(onClick = { ask = true }) { Text("Réinitialiser") }
     TextButton(onClick = onDone) { Text("Terminé", fontWeight = FontWeight.Bold) }
 }
 
 @Composable
-fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: Int, onOpen: (NavItem) -> Unit) {
+fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: Int, onOpen: (NavItem) -> Unit, onChange: (NavLayout) -> Unit) {
     val shown = state.preview ?: layout
     Column(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 12.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -395,6 +415,12 @@ fun MoreGrid(state: NavDragState, layout: NavLayout, editing: Boolean, unread: I
                                     .offset { at }
                                     .width(cellW).height(CELL_H)
                                     .testTag("grid-${item.id}")
+                                    .semantics {
+                                        customActions = listOf(CustomAccessibilityAction("Mettre dans la barre du bas") {
+                                            onChange(layout.move(item, NavSlot.Bar(layout.bar.size.coerceAtMost(NavLayout.MAX_BAR - 1))))
+                                            true
+                                        })
+                                    }
                                     .onGloballyPositioned { state.items[item] = it }
                                     .alpha(if (state.dragging == item) 0.25f else 1f)
                                     .clip(RoundedCornerShape(20.dp))

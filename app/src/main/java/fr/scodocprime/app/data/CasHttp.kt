@@ -23,9 +23,12 @@ class WebViewJar : CookieJar {
     override fun flush() = cookies.flush()
     override fun forget(url: String) {
         val all = cookies.getCookie(url) ?: return
+        val folder = URL(url).path.substringBeforeLast('/')
+        val paths = setOf("/", folder.ifEmpty { "/" }, "$folder/")
+        val domains = listOf("") + generateSequence(URL(url).host) { it.substringAfter('.') }.takeWhile { '.' in it }.map { "; Domain=$it" }
         for (part in all.split(';')) {
             val name = part.substringBefore('=').trim()
-            if (name.isNotEmpty()) cookies.setCookie(url, "$name=; Max-Age=0; Path=/")
+            if (name.isNotEmpty()) for (path in paths) for (domain in domains) cookies.setCookie(url, "$name=; Max-Age=0; Path=$path$domain")
         }
         cookies.flush()
     }
@@ -48,10 +51,11 @@ class CasHttp(
     private val creds: Credentials?,
     private val jar: CookieJar = WebViewJar(),
     private val upgradeHosts: Set<String> = emptySet(),
+    private val typed: Boolean = false,
+    private val epoch: Int = Session.epoch,
     private val trace: (String, Int) -> Unit = { _, _ -> },
 ) {
     private val prefs = Prefs(context)
-    private val epoch = Session.epoch
     private val userAgent: String = try {
         WebSettings.getDefaultUserAgent(context)
     } catch (e: Exception) {
@@ -75,8 +79,8 @@ class CasHttp(
 
     fun login(page: Resp, base: String, allowLearnCas: Boolean) {
         val c = creds ?: throw AuthRequiredException()
-        if (prefs.credsRejected) throw BadCredentialsException()
-        if (prefs.casFails >= 2) throw CasStepException()
+        if (!typed && prefs.credsRejected) throw BadCredentialsException()
+        if (!typed && prefs.casFails >= 2) throw CasStepException()
         val form = CasLogin.findForm(page.body, page.url) ?: throw AuthRequiredException()
         val pageHost = host(page.url)
         val learn = allowLearnCas && KnownSites.mayBeCas(base, pageHost)
@@ -90,20 +94,20 @@ class CasHttp(
         val post = fields.entries.joinToString("&") { enc(it.key) + "=" + enc(it.value) }
         val res = request(form.action, post, referer = page.url)
         if (CasLogin.findForm(res.body, res.url) != null) {
-            val fails = prefs.casFails + 1
-            prefs.casFails = fails
-            if (CasLogin.saysWrongPassword(res.body) || fails >= 2) {
-                prefs.credsRejected = true
-                throw BadCredentialsException()
+            val wrong = CasLogin.saysWrongPassword(res.body)
+            if (!typed) {
+                prefs.casFails += 1
+                if (wrong || prefs.casFails >= 2) prefs.credsRejected = true
             }
-            throw LoginRetryException("Connexion au CAS non aboutie, nouvel essai à la prochaine mise à jour")
+            if (wrong || !typed && prefs.credsRejected) throw BadCredentialsException()
+            throw LoginRetryException("La connexion à l'université n'a pas abouti, nouvel essai à la prochaine mise à jour")
         }
         if (host(res.url) != host(base)) {
             if (res.code >= 500) throw ServerDownException("Le site de connexion de l'université ne répond pas (erreur ${res.code})")
-            prefs.casFails += 1
+            if (!typed) prefs.casFails += 1
             throw CasStepException()
         }
-        prefs.casFails = 0
+        if (!typed) prefs.casFails = 0
         if (learn) prefs.casHost = pageHost
     }
 

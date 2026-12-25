@@ -29,6 +29,7 @@ data class Evaluation(
     val type: Int = NORMALE,
 ) {
     val hasNote: Boolean get() = note?.value?.let { isRealNote(it) } == true
+    val excused: Boolean get() = note?.value?.trim().equals("EXC", true)
 
     fun poidsIn(ue: String): Double = poids?.let { it[ue] ?: 0.0 } ?: 1.0
 
@@ -47,7 +48,7 @@ data class Module(
     val evaluations: List<Evaluation>,
     val sae: Boolean,
 ) {
-    val graded: Int get() = evaluations.count { it.hasNote }
+    val graded: Int get() = evaluations.count { it.hasNote && !it.excused }
 
     val lastDate: String? get() = evaluations.filter { it.hasNote }.mapNotNull { it.date }.maxOrNull()
 }
@@ -116,6 +117,16 @@ fun String?.toD(): Double? = this?.replace(',', '.')?.trim()?.toDoubleOrNull()
 fun shortSem(titre: String): String =
     titre.replace(Regex("bachelor universitaire de technologie", RegexOption.IGNORE_CASE), "BUT").replace(Regex("\\s+"), " ").trim()
 
+fun semNames(sems: List<Semestre>): Map<String, String> {
+    val short = sems.associate { it.id to shortSem(it.titre) }
+    val twice = short.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    return sems.associate { s ->
+        val name = short.getValue(s.id)
+        val year = s.annee?.trim()?.let { a -> a.toIntOrNull()?.let { "$it-${it + 1}" } ?: a }
+        s.id to if (name in twice && year != null) "$name ($year)" else name
+    }
+}
+
 fun statusLabel(v: String): String = when (v.trim().uppercase()) {
     "ABS" -> "absence"
     "EXC" -> "absence excusée"
@@ -169,9 +180,18 @@ object Parser {
         val running = sems.filter { s -> s.debut != null && s.fin != null && !today.isBefore(s.debut) && !today.isAfter(s.fin) }
         running.maxWithOrNull(compareBy<Semestre> { it.debut }.then(byId))?.let { return it }
         val started = sems.filter { s -> s.debut != null && !today.isBefore(s.debut) }
-        if (started.size == sems.size && started.isNotEmpty()) return started.maxWithOrNull(compareBy<Semestre> { it.debut }.then(byId))
+        if (started.isNotEmpty() && sems.all { it.debut != null }) return started.maxWithOrNull(compareBy<Semestre> { it.debut }.then(byId))
         return sems.maxWithOrNull(byId) ?: sems.firstOrNull()
     }
+
+    fun watched(sems: List<Semestre>, today: java.time.LocalDate = java.time.LocalDate.now()): List<Semestre> {
+        val now = current(sems, today) ?: return emptyList()
+        val before = sems.filter { s -> s.id != now.id && s.fin != null && !today.isBefore(s.debut ?: s.fin) && !today.isAfter(s.fin.plusMonths(LATE_NOTES_MONTHS)) }
+            .maxByOrNull { it.fin!! }
+        return listOfNotNull(now, before)
+    }
+
+    private const val LATE_NOTES_MONTHS = 2L
 
     private fun date(s: String?): java.time.LocalDate? {
         val t = s?.trim()?.take(10) ?: return null
@@ -180,10 +200,12 @@ object Parser {
     }
 
     private fun fraction(o: JSONObject?, a: String, b: String): String? {
-        val v = o?.s(a) ?: return null
-        val t = o.s(b)
+        val v = whole(o?.s(a))?.takeIf { isRealNote(it) } ?: return null
+        val t = whole(o?.s(b))
         return if (t != null) "$v / $t" else v
     }
+
+    private fun whole(s: String?): String? = s.toD()?.takeIf { it % 1.0 == 0.0 }?.toLong()?.toString() ?: s
 
     private fun noteVal(any: Any?): NoteVal? = when (any) {
         is JSONObject -> any.s("value")?.let { NoteVal(it, any.s("min"), any.s("max"), any.s("moy")) }
@@ -206,7 +228,8 @@ object Parser {
             if (annee != null) "Semestre $n · $annee" else "Semestre $n"
         }
         val ues = r.optJSONObject("ues")?.let { obj ->
-            obj.keys().asSequence().mapNotNull { k -> obj.optJSONObject(k)?.let { ue(k, it) } }.toList()
+            obj.keys().asSequence().mapNotNull { k -> obj.optJSONObject(k)?.takeUnless { it.s("type") == SPORT_UE }?.let { ue(k, it) } }
+                .filter { it.moyenne != null || it.modules.any { m -> (m.coef ?: 0.0) > 0 } }.toList()
         } ?: emptyList()
 
         val ressources = modules(r.optJSONObject("ressources"), false)
@@ -278,7 +301,7 @@ object Parser {
                     key = "$code|$id",
                     id = id,
                     description = e.s("description") ?: "Évaluation ${i + 1}",
-                    date = e.s("date"),
+                    date = e.s("date") ?: e.s("date_debut"),
                     coef = e.s("coef"),
                     note = noteVal(e.opt("note")),
                     repartition = repartition(e),
@@ -381,8 +404,16 @@ object Parser {
             statut = statut,
             justifie = justif,
             enseignant = o.s("enseignant")?.takeUnless { it.equals("Non défini", true) },
-            sortKey = (dateRaw ?: "") + " " + (debut ?: ""),
+            sortKey = (dateRaw?.take(10) ?: "") + " " + minutes(debut).toString().padStart(4, '0'),
         )
+    }
+
+    private const val SPORT_UE = "1"
+
+    private fun minutes(v: String?): Int {
+        v.toD()?.let { return (it * 60).toInt() }
+        val m = Regex("""(\d{1,2})\s*[:hH]\s*(\d{2})?""").find(v ?: "") ?: return 0
+        return m.groupValues[1].toInt() * 60 + (m.groupValues[2].toIntOrNull() ?: 0)
     }
 
     private fun isoTime(v: String?): String? =

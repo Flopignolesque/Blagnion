@@ -1,5 +1,6 @@
 package fr.scodocprime.app.work
 
+import android.app.ActivityManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,13 +16,13 @@ import androidx.core.content.pm.PackageInfoCompat
 import fr.scodocprime.app.data.AppUpdate
 import fr.scodocprime.app.data.ClearError
 import fr.scodocprime.app.data.Updates
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 class InstallCancelled : Exception()
 
@@ -41,7 +42,7 @@ object AppInstaller {
             c.connectTimeout = 15000
             c.readTimeout = 30000
             c.setRequestProperty("User-Agent", "Blagnion")
-            if (c.responseCode != 200) throw ClearError("GitHub ne répond pas correctement (erreur ${c.responseCode})")
+            if (c.responseCode != 200) throw ClearError("le serveur des mises à jour ne répond pas (erreur ${c.responseCode})")
             c.inputStream.use { i ->
                 file.outputStream().use { o ->
                     Updates.copyVerified(i, o, update) {
@@ -62,6 +63,20 @@ object AppInstaller {
         file
     }
 
+    @Volatile private var waiting: Intent? = null
+
+    private fun inFront(): Boolean {
+        val me = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(me)
+        return me.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }
+
+    fun askNow(ctx: Context) {
+        val confirm = waiting ?: return
+        waiting = null
+        runCatching { ctx.startActivity(confirm) }
+    }
+
     suspend fun install(ctx: Context, file: File) {
         val installer = ctx.packageManager.packageInstaller
         val result = CompletableDeferred<Unit>()
@@ -69,9 +84,9 @@ object AppInstaller {
             override fun onReceive(c: Context, i: Intent) {
                 when (val status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                     PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                        val confirm = IntentCompat.getParcelableExtra(i, Intent.EXTRA_INTENT, Intent::class.java)
+                        val confirm = IntentCompat.getParcelableExtra(i, Intent.EXTRA_INTENT, Intent::class.java)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         try {
-                            ctx.startActivity(confirm!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            if (inFront()) ctx.startActivity(confirm!!) else waiting = confirm!!
                         } catch (_: Exception) {
                             result.completeExceptionally(ClearError("Android n'a pas ouvert l'écran d'installation"))
                         }
@@ -107,6 +122,7 @@ object AppInstaller {
             if (id >= 0) runCatching { installer.abandonSession(id) }
             throw e
         } finally {
+            waiting = null
             ctx.unregisterReceiver(receiver)
             file.delete()
         }

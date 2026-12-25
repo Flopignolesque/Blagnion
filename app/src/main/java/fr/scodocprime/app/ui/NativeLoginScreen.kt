@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -39,9 +40,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,6 +56,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.scodocprime.app.R
+import fr.scodocprime.app.data.DEFAULT_URL
 
 @Composable
 fun LoginScreen(vm: MainViewModel) {
@@ -60,7 +67,8 @@ fun LoginScreen(vm: MainViewModel) {
 private fun NativeLoginScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
     val focus = LocalFocusManager.current
-    var user by rememberSaveable { mutableStateOf(vm.savedUser.takeUnless { vm.hasCreds } ?: "") }
+    val saved = vm.hasCreds && !vm.savedRefused
+    var user by rememberSaveable(saved) { mutableStateOf(vm.savedUser.takeUnless { saved } ?: "") }
     var pass by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
 
@@ -95,7 +103,7 @@ private fun NativeLoginScreen(vm: MainViewModel) {
             Spacer(Modifier.height(16.dp))
         }
 
-        if (vm.hasCreds) {
+        if (saved) {
             AppCard(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = cs.primaryContainer),
@@ -108,8 +116,12 @@ private fun NativeLoginScreen(vm: MainViewModel) {
                     Button(
                         onClick = { focus.clearFocus(); vm.loginWithSaved() },
                         enabled = !vm.loginBusy,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                    ) { Text("Continuer avec ce compte") }
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    ) { LoginButtonContent(vm.loginWithSavedBusy, "Continuer avec ce compte") }
+                    vm.loginError?.takeIf { vm.errorOnSaved }?.let {
+                        Spacer(Modifier.height(12.dp))
+                        Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = cs.onPrimaryContainer, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
             Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -127,7 +139,7 @@ private fun NativeLoginScreen(vm: MainViewModel) {
             singleLine = true,
             enabled = !vm.loginBusy,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
@@ -148,33 +160,42 @@ private fun NativeLoginScreen(vm: MainViewModel) {
             visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
         )
 
-        vm.loginError?.let {
+        vm.loginError?.takeUnless { vm.errorOnSaved }?.let {
             Spacer(Modifier.height(12.dp))
-            Text(it, color = cs.error, style = MaterialTheme.typography.bodyMedium)
+            Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = cs.error, style = MaterialTheme.typography.bodyMedium)
         }
 
         Spacer(Modifier.height(20.dp))
         val enabled = !vm.loginBusy && user.isNotBlank() && pass.isNotEmpty()
-        if (vm.hasCreds) {
-            OutlinedButton(onClick = { submit() }, enabled = enabled, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                LoginButtonContent(vm.loginBusy)
+        val busy = vm.loginBusy && !vm.loginWithSavedBusy
+        if (saved) {
+            OutlinedButton(onClick = { submit() }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                LoginButtonContent(busy, "Se connecter")
             }
         } else {
-            Button(onClick = { submit() }, enabled = enabled, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                LoginButtonContent(vm.loginBusy)
+            Button(onClick = { submit() }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                LoginButtonContent(busy, "Se connecter")
             }
         }
 
         Spacer(Modifier.height(8.dp))
-        TextButton(onClick = { vm.webLogin = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Problème ? Se connecter via le site")
+        TextButton(onClick = { vm.openWebLogin() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text("Problème\u00A0? Se connecter via le site")
         }
         if (vm.canLeaveLogin) {
             TextButton(onClick = { vm.leaveLogin() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Plus tard, voir mes dernières notes")
+            }
+        } else if (vm.baseUrl != DEFAULT_URL) {
+            Text(
+                "Adresse ScoDoc utilisée\u00A0: ${vm.baseUrl.removePrefix("https://")}", Modifier.fillMaxWidth().padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
+            )
+            TextButton(onClick = { vm.backToIut() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Remettre l'adresse de l'IUT")
             }
         }
 
@@ -183,8 +204,8 @@ private fun NativeLoginScreen(vm: MainViewModel) {
             Icon(Icons.Default.Lock, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "Tes identifiants sont envoyés uniquement aux pages de connexion de l'université. " +
-                    "Si tu les enregistres, ils restent chiffrés sur ce téléphone.",
+                "Blagnion est une appli étudiante, non officielle. Tes identifiants sont envoyés uniquement aux pages de connexion " +
+                    "de l'université. Si tu les enregistres, ils restent chiffrés sur ce téléphone.",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Start,
@@ -194,12 +215,12 @@ private fun NativeLoginScreen(vm: MainViewModel) {
 }
 
 @Composable
-private fun LoginButtonContent(busy: Boolean) {
+private fun LoginButtonContent(busy: Boolean, text: String) {
     if (busy) {
         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         Spacer(Modifier.width(12.dp))
         Text("Connexion…")
     } else {
-        Text("Se connecter")
+        Text(text)
     }
 }

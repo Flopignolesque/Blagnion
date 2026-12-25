@@ -16,6 +16,8 @@ class KnownSitesTest {
 
     @Test fun theIutScodocOnlyTrustsUniversityLoginPages() {
         assertTrue(KnownSites.mayBeCas(DEFAULT_URL, "cas.univ-tlse2.fr"))
+        assertFalse(KnownSites.mayBeCas(DEFAULT_URL, "pages-perso.univ-tlse2.fr"))
+        assertFalse(KnownSites.mayBeCas(DEFAULT_URL, "iris.univ-tlse2.fr"))
         assertFalse(KnownSites.mayBeCas(DEFAULT_URL, "univ-toulouse.fr.evil.com"))
         assertFalse(KnownSites.mayBeCas(DEFAULT_URL, "login.example.com"))
         assertFalse(KnownSites.mayBeCas(DEFAULT_URL, "scodocetudiant.iut-blagnac.fr"))

@@ -16,11 +16,12 @@ data class NoteEvent(
     val ts: Long,
     val read: Boolean,
     val notified: Boolean,
+    val changed: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("key", key).put("sem", semId).put("code", moduleCode).put("titre", moduleTitre)
         .put("desc", description).put("value", value).put("moy", moy ?: JSONObject.NULL)
-        .put("ts", ts).put("read", read).put("notified", notified)
+        .put("ts", ts).put("read", read).put("notified", notified).put("changed", changed)
 
     companion object {
         fun fromJson(o: JSONObject) = NoteEvent(
@@ -34,6 +35,7 @@ data class NoteEvent(
             ts = o.optLong("ts"),
             read = o.optBoolean("read"),
             notified = o.optBoolean("notified"),
+            changed = o.optBoolean("changed"),
         )
 
         fun listFromJson(s: String?): List<NoteEvent> {
@@ -59,23 +61,39 @@ object Tracker {
         }.toMap()
 
     @Synchronized
+    fun store(prefs: Prefs, semId: String, json: JSONObject, r: Releve, seenByUser: Boolean): Boolean {
+        val same = r.nom?.let { runCatching { prefs.belongsTo(it) }.getOrDefault(true) } ?: true
+        prefs.cacheReleve(semId, json.toString())
+        prefs.setCheckedAt(semId, System.currentTimeMillis())
+        update(prefs, semId, r, seenByUser)
+        return same
+    }
+
+    @Synchronized
     fun update(prefs: Prefs, semId: String, r: Releve, seenByUser: Boolean): List<NewNote> {
         val current = noteMap(r)
-        val old = prefs.snapshot(semId)
-        prefs.saveSnapshot(semId, current)
-        if (old == null) return emptyList()
-        val changed = current.filter { (k, v) -> old[k] != v }.keys
-        if (changed.isEmpty()) return emptyList()
+        val old = try {
+            prefs.snapshot(semId)
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val known = old.orEmpty() + current
+        val changed = if (old == null) emptySet() else current.filter { (k, v) -> old[k] != v }.keys
+        if (changed.isEmpty()) {
+            if (known != old) prefs.saveSnapshot(semId, known)
+            return emptyList()
+        }
         val news = r.modules.flatMap { m -> m.evaluations.filter { it.key in changed }.map { NewNote(m, it) } }
         val now = System.currentTimeMillis()
         val events = news.map {
             NoteEvent(
                 key = it.eval.key, semId = semId, moduleCode = it.module.code, moduleTitre = it.module.titre,
                 description = it.eval.description, value = it.eval.note?.value ?: "", moy = it.eval.note?.moy,
-                ts = now, read = false, notified = seenByUser,
+                ts = now, read = false, notified = seenByUser, changed = old?.containsKey(it.eval.key) == true,
             )
         }
-        prefs.updateEvents { old -> (events + old.filterNot { e -> e.semId == semId && e.key in changed }).take(300) }
+        prefs.updateEvents { l -> (events + l.filterNot { e -> e.semId == semId && e.key in changed }).take(300) } ?: return emptyList()
+        prefs.saveSnapshot(semId, known)
         return news
     }
 }

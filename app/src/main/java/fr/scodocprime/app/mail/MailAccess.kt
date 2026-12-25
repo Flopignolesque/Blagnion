@@ -7,6 +7,7 @@ import fr.scodocprime.app.data.CredentialStore
 import fr.scodocprime.app.data.Credentials
 import fr.scodocprime.app.data.MemoryJar
 import fr.scodocprime.app.data.Prefs
+import fr.scodocprime.app.data.Session
 import fr.scodocprime.app.data.WebViewJar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,15 +18,15 @@ sealed interface MailResult {
     data object NoCredentials : MailResult
     data object BadPassword : MailResult
     data object Offline : MailResult
-    data class Blocked(val detail: String, val afterPassword: Boolean = false) : MailResult
+    data class Blocked(val detail: String, val afterPassword: Boolean = false, val sent: Boolean = false) : MailResult
 }
 
 object MailAccess {
-    suspend fun read(ctx: Context, prefs: Prefs, limit: Int): MailResult = withContext(Dispatchers.IO) {
+    suspend fun read(ctx: Context, prefs: Prefs, limit: Int, epoch: Int = Session.epoch): MailResult = withContext(Dispatchers.IO) {
         val creds = CredentialStore(prefs).forAutoLogin() ?: return@withContext MailResult.NoCredentials
         if (prefs.mailCredsRejected) return@withContext MailResult.BadPassword
-        val first = attempt(ctx, WebViewJar(), creds, limit)
-        val result = if (first is MailResult.Blocked && !first.afterPassword) attempt(ctx, MemoryJar(), creds, limit) else first
+        val first = attempt(ctx, WebViewJar(), creds, limit, epoch)
+        val result = if (first is MailResult.Blocked && !first.sent) attempt(ctx, MemoryJar(), creds, limit, epoch) else first
         when (result) {
             MailResult.BadPassword -> prefs.mailCredsRejected = true
             is LoginAgain -> {
@@ -49,15 +50,17 @@ object MailAccess {
 
     private object LoginAgain : MailResult
 
-    private fun attempt(ctx: Context, jar: CookieJar, creds: Credentials, limit: Int): MailResult {
+    private fun attempt(ctx: Context, jar: CookieJar, creds: Credentials, limit: Int, epoch: Int): MailResult {
+        var sent = false
         val steps = ArrayList<String>()
-        val http = CasHttp(ctx, null, jar, setOf(MailSso.MAIL_HOST)) { host, code -> steps += "$code $host" }
+        val http = CasHttp(ctx, null, jar, setOf(MailSso.MAIL_HOST), epoch = epoch) { host, code -> steps += "$code $host" }
         val web = object : MailSso.Web {
             override fun get(url: String) = page(http.get(url))
             override fun post(url: String, body: String, referer: String) = page(http.request(url, body, referer))
+            override fun sending() { sent = true }
             private fun page(r: CasHttp.Resp) = MailSso.Page(r.code, r.body, r.url)
         }
-        fun blocked(why: String, afterPassword: Boolean = false) = MailResult.Blocked((listOf(why) + steps).joinToString("\n"), afterPassword)
+        fun blocked(why: String, afterPassword: Boolean = false) = MailResult.Blocked((listOf(why) + steps).joinToString("\n"), afterPassword, sent)
         return try {
             when (val r = MailSso.readInbox(web, creds.user, creds.pass, limit)) {
                 is MailSso.Inbox.Ok -> MailResult.Ok(parseInbox(r.json))

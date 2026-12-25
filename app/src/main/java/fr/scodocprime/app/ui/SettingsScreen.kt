@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -76,11 +78,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -105,9 +112,9 @@ fun SettingsScreen(vm: MainViewModel) {
     var showCredDialog by remember { mutableStateOf(false) }
     var showUrlDialog by remember { mutableStateOf(false) }
     var showLogout by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
     var devTaps by remember { mutableStateOf(0) }
     var revealed by remember { mutableStateOf<String?>(null) }
-    var rejected by remember { mutableStateOf(vm.prefs.credsRejected) }
     var trustedHosts by remember { mutableStateOf(vm.prefs.extraCasHosts.sorted()) }
 
     var notifBlocked by remember { mutableStateOf(!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) }
@@ -119,8 +126,14 @@ fun SettingsScreen(vm: MainViewModel) {
     DisposableEffect(Unit) { onDispose { revealed = null } }
     SecureWhile(revealed != null, keep = vm.lockEnabled)
     LaunchedEffect(vm.message) {
-        vm.message?.let { snackbar.showSnackbar(it); vm.message = null }
+        val msg = vm.message ?: return@LaunchedEffect
+        try {
+            snackbar.showSnackbar(msg)
+        } finally {
+            if (vm.message == msg) vm.message = null
+        }
     }
+    val editCreds = { vm.credsError = null; showCredDialog = true }
 
     fun authThen(title: String, needed: Boolean = true, action: () -> Unit) {
         if (activity == null || !Biometric.available(ctx)) {
@@ -149,12 +162,23 @@ fun SettingsScreen(vm: MainViewModel) {
                 AppCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         val user = vm.savedUser.takeIf { vm.hasCreds }
+                        if (user != null && vm.savedRefused) {
+                            ListItem(
+                                headlineContent = { Text("Mot de passe refusé", color = MaterialTheme.colorScheme.error) },
+                                supportingContent = {
+                                    Text("L'université a refusé ton mot de passe enregistré. La reconnexion automatique est en pause pour ne pas bloquer ton compte\u00A0: appuie ici pour taper le nouveau.")
+                                },
+                                leadingContent = { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error) },
+                                modifier = Modifier.clickable { authThen("Modifier les identifiants", needed = false) { editCreds() } },
+                                colors = transparent(),
+                            )
+                        }
                         if (user == null) {
                             ListItem(
                                 headlineContent = { Text("Enregistrer mes identifiants") },
-                                supportingContent = { Text("Pour te reconnecter tout seul. Chiffrés, ils restent sur ce téléphone.") },
+                                supportingContent = { Text("Pour que l'appli se reconnecte toute seule. Chiffrés, ils restent sur ce téléphone.") },
                                 leadingContent = { Icon(Icons.Default.Person, null) },
-                                modifier = Modifier.clickable { showCredDialog = true },
+                                modifier = Modifier.clickable { editCreds() },
                                 colors = transparent(),
                             )
                         } else {
@@ -183,12 +207,15 @@ fun SettingsScreen(vm: MainViewModel) {
                                 },
                                 colors = transparent(),
                             )
-                            FlowRow(Modifier.padding(start = ROW_TEXT, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { authThen("Modifier les identifiants", needed = false) { showCredDialog = true } }) {
+                            FlowRow(
+                                Modifier.padding(start = ROW_TEXT, end = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                OutlinedButton(onClick = { authThen("Modifier les identifiants", needed = false) { editCreds() } }) {
                                     Icon(Icons.Default.Edit, null)
                                     Text(" Modifier")
                                 }
-                                OutlinedButton(onClick = { authThen("Supprimer les identifiants", needed = false) { revealed = null; vm.deleteCreds() } }) {
+                                OutlinedButton(onClick = { showDelete = true }) {
                                     Icon(Icons.Default.Delete, null)
                                     Text(" Supprimer")
                                 }
@@ -196,7 +223,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         }
                         SwitchRow(
                             Icons.Default.Refresh, "Reconnexion automatique",
-                            if (vm.hasCreds) "Quand la session ScoDoc expire" else "Enregistre d'abord tes identifiants",
+                            if (vm.hasCreds) "Quand la session ScoDoc expire. Les notifs en ont besoin." else "Enregistre d'abord tes identifiants",
                             vm.autoLogin && vm.hasCreds,
                             enabled = vm.hasCreds,
                         ) { vm.setAutoLoginEnabled(it) }
@@ -216,7 +243,7 @@ fun SettingsScreen(vm: MainViewModel) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         SwitchRow(
                             Icons.Default.Lock, "Verrouiller l'appli",
-                            "Demande ton code, ton empreinte ou ton visage à l'ouverture",
+                            "Demande ton code, ton empreinte ou ton visage à l'ouverture, et bloque les captures d'écran",
                             vm.lockEnabled,
                         ) { on ->
                             authThen(if (on) "Activer le verrouillage" else "Désactiver le verrouillage", needed = on) { vm.setLock(on) }
@@ -225,17 +252,6 @@ fun SettingsScreen(vm: MainViewModel) {
                             ChoiceRow("Redemander après", listOf(0 to "Immédiat", 60 to "1 min", 300 to "5 min"), vm.lockDelay) {
                                 vm.setLockDelaySec(it)
                             }
-                        }
-                        if (rejected) {
-                            ListItem(
-                                headlineContent = { Text("Mot de passe refusé", color = MaterialTheme.colorScheme.error) },
-                                supportingContent = {
-                                    Text("Le CAS a refusé ton mot de passe enregistré. La connexion auto est en pause pour ne pas bloquer ton compte : mets-le à jour.")
-                                },
-                                leadingContent = { Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error) },
-                                modifier = Modifier.clickable { authThen("Modifier les identifiants", needed = false) { showCredDialog = true } },
-                                colors = transparent(),
-                            )
                         }
                         if (trustedHosts.isNotEmpty()) ListItem(
                             headlineContent = { Text("Sites autorisés") },
@@ -273,7 +289,16 @@ fun SettingsScreen(vm: MainViewModel) {
                                 colors = transparent(),
                             )
                         }
-                        SwitchRow(Icons.Default.Notifications, "Nouvelles notes", "Une notif dès qu'une note apparaît", vm.notifEnabled) { vm.toggleNotif(it) }
+                        SwitchRow(
+                            Icons.Default.Notifications, "Nouvelles notes",
+                            when {
+                                !vm.notifEnabled -> "Une notif dès qu'une note apparaît"
+                                !vm.hasCreds -> "S'arrêtera quand ta session expirera\u00A0: enregistre tes identifiants, plus haut"
+                                !vm.autoLogin -> "S'arrêtera quand ta session expirera\u00A0: active la reconnexion automatique, plus haut"
+                                else -> "Une notif dès qu'une note apparaît"
+                            },
+                            vm.notifEnabled,
+                        ) { vm.toggleNotif(it) }
                         SwitchRow(
                             Icons.Default.Email, "Nouveaux mails",
                             if (vm.mailTesting) "Connexion à la messagerie…" else "Une notif avec l'expéditeur et l'objet",
@@ -282,9 +307,9 @@ fun SettingsScreen(vm: MainViewModel) {
                         if (vm.notifEnabled || vm.mailNotif) {
                             SwitchRow(
                                 ImageVector.vectorResource(R.drawable.ic_visibility), "Détail sur l'écran verrouillé",
-                                if (vm.lockEnabled) "Impossible tant que « Verrouiller l'appli » est activé"
+                                if (vm.lockEnabled) "Impossible tant que «\u00A0Verrouiller l'appli\u00A0» est activé"
                                 else if (vm.notesOnLockScreen) "La note ou l'objet du mail se lit sans déverrouiller"
-                                else "Masqué : seul « Nouvelle note » ou « Nouveau mail » s'affiche",
+                                else "Masqué\u00A0: seul «\u00A0Nouvelle note\u00A0» ou «\u00A0Nouveau mail\u00A0» s'affiche",
                                 vm.notesOnLockScreen && !vm.lockEnabled,
                                 enabled = !vm.lockEnabled,
                             ) { on -> if (on) authThen("Afficher le détail sur l'écran verrouillé") { vm.changeNotesOnLockScreen(true) } else vm.changeNotesOnLockScreen(false) }
@@ -306,6 +331,10 @@ fun SettingsScreen(vm: MainViewModel) {
                                     Text(" à ")
                                     HourPicker(vm.quietEnd) { vm.setQuiet(true, end = it) }
                                 }
+                                if (vm.quietStart == vm.quietEnd) Text(
+                                    "Choisis deux heures différentes, sinon rien n'est coupé.", Modifier.padding(start = ROW_TEXT, end = 16.dp, bottom = 8.dp),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                                )
                             }
                             ListItem(
                                 headlineContent = { Text("Vérifier maintenant") },
@@ -374,9 +403,9 @@ fun SettingsScreen(vm: MainViewModel) {
                         )
                         ListItem(
                             headlineContent = { Text("Adresse ScoDoc") },
-                            supportingContent = { Text(vm.baseUrl) },
+                            supportingContent = { Text(if (vm.urlChecking) "Vérification de la nouvelle adresse…" else vm.baseUrl) },
                             leadingContent = { Icon(Icons.Default.Edit, null) },
-                            modifier = Modifier.clickable {
+                            modifier = Modifier.clickable(enabled = !vm.urlChecking) {
                                 if (vm.hasCreds || vm.lockEnabled) {
                                     authThen("Modifier l'adresse ScoDoc", needed = false) { showUrlDialog = true }
                                 } else {
@@ -436,19 +465,29 @@ fun SettingsScreen(vm: MainViewModel) {
         )
     }
 
+    if (showDelete) AlertDialog(
+        onDismissRequest = { showDelete = false },
+        title = { Text("Supprimer tes identifiants\u00A0?") },
+        text = { Text("Ta session reste ouverte pour l'instant. Quand elle expirera, il faudra retaper ton mot de passe, et les notifs s'arrêteront.") },
+        confirmButton = {
+            TextButton(onClick = { showDelete = false; authThen("Supprimer les identifiants", needed = false) { revealed = null; vm.deleteCreds() } }) { Text("Supprimer") }
+        },
+        dismissButton = { TextButton(onClick = { showDelete = false }) { Text("Annuler") } },
+    )
+
     if (showLogout) {
         var keepUser by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showLogout = false },
-            title = { Text("Se déconnecter ?") },
+            title = { Text("Se déconnecter\u00A0?") },
             text = {
                 Column {
-                    Text("Tes notes, ton historique, tes simulations et tes sessions Iris et Mails seront effacés de ce téléphone. Les réglages restent.")
+                    Text("Tes notes, ton historique, tes simulations, ton mot de passe enregistré et tes sessions Iris et Mails seront effacés de ce téléphone. Les réglages restent, sauf les notifs de mails, à réactiver.")
                     if (vm.savedUser != null) Row(
-                        Modifier.padding(top = 12.dp).clickable { keepUser = !keepUser },
-                        verticalAlignment = Alignment.CenterVertically,
+                        Modifier.padding(top = 12.dp).heightIn(min = 48.dp).toggleable(value = keepUser, role = Role.Checkbox) { keepUser = it },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        androidx.compose.material3.Checkbox(checked = keepUser, onCheckedChange = { keepUser = it })
+                        androidx.compose.material3.Checkbox(checked = keepUser, onCheckedChange = null)
                         Text("Garder mon identifiant (sans le mot de passe)")
                     }
                 }
@@ -459,13 +498,9 @@ fun SettingsScreen(vm: MainViewModel) {
     }
     if (showCredDialog) {
         CredentialsDialog(
-            initialUser = vm.savedUser ?: "", locked = vm.lockEnabled,
-            onDismiss = { showCredDialog = false },
-            onSave = { u, p ->
-                vm.saveCreds(u, p)
-                rejected = vm.prefs.credsRejected
-                showCredDialog = false
-            },
+            initialUser = vm.savedUser ?: "", locked = vm.lockEnabled, busy = vm.credsChecking, error = vm.credsError,
+            onDismiss = { showCredDialog = false; vm.cancelCredsCheck() },
+            onSave = { u, p -> vm.checkAndSave(u, p) { showCredDialog = false } },
         )
     }
     if (showUrlDialog) {
@@ -519,7 +554,7 @@ fun VersionRow(onTap: () -> Unit, onHold: () -> Unit) {
     }
     ListItem(
         headlineContent = { Text("Blagnion, ton compagnon d'IUT") },
-        supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
+        supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}\nAppli étudiante, non officielle") },
         leadingContent = { Icon(Icons.Default.Info, null) },
         modifier = Modifier.clickable(interactionSource = source, indication = LocalIndication.current) {
             if (!held) onTap()
@@ -541,20 +576,20 @@ private val MoonIcon: ImageVector by lazy {
 }
 
 @Composable
-private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (subtitle != null) { { Text(subtitle) } } else null,
         leadingContent = { Icon(icon, null) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = onChange, enabled = enabled) },
-        modifier = Modifier.clickable(enabled = enabled) { onChange(!checked) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
+        modifier = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         colors = transparent(),
     )
 }
 
 @Composable
-private fun ChoiceRow(title: String, options: List<Pair<Int, String>>, selected: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.padding(start = ROW_TEXT, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
+internal fun ChoiceRow(title: String, options: List<Pair<Int, String>>, selected: Int, start: Dp = ROW_TEXT, onSelect: (Int) -> Unit) {
+    Column(Modifier.padding(start = start, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -584,7 +619,9 @@ private fun HourPicker(hour: Int, onPick: (Int) -> Unit) {
 }
 
 @Composable
-private fun CredentialsDialog(initialUser: String, locked: Boolean, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun CredentialsDialog(
+    initialUser: String, locked: Boolean, busy: Boolean, error: String?, onDismiss: () -> Unit, onSave: (String, String) -> Unit,
+) {
     var user by remember { mutableStateOf(initialUser) }
     var pass by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
@@ -597,13 +634,14 @@ private fun CredentialsDialog(initialUser: String, locked: Boolean, onDismiss: (
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
-                    value = user, onValueChange = { user = it }, singleLine = true,
+                    value = user, onValueChange = { user = it }, singleLine = true, enabled = !busy,
                     label = { Text("Identifiant ou email") }, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 )
                 OutlinedTextField(
-                    value = pass, onValueChange = { pass = it }, singleLine = true,
+                    value = pass, onValueChange = { pass = it }, singleLine = true, enabled = !busy, isError = error != null,
                     label = { Text("Mot de passe") }, modifier = Modifier.fillMaxWidth(),
+                    supportingText = error?.let { { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } },
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
@@ -623,7 +661,9 @@ private fun CredentialsDialog(initialUser: String, locked: Boolean, onDismiss: (
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(user, pass) }, enabled = user.isNotBlank() && pass.isNotEmpty()) { Text("Enregistrer") }
+            TextButton(onClick = { onSave(user, pass) }, enabled = !busy && user.isNotBlank() && pass.isNotEmpty()) {
+                Text(if (busy) "Vérification…" else "Enregistrer")
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )

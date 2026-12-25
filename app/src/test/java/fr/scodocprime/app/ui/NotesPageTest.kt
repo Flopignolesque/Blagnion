@@ -89,6 +89,11 @@ class NotesPageTest {
         rule.onNodeWithText("Non actualisé").assertIsDisplayed()
     }
 
+    @Test fun theSemestersShowUpWithoutScrolling() {
+        ui { put("semestres", listOf(Semestre("900", "BUT 1 semestre 1", "2026"), Semestre("901", "BUT 1 semestre 2", "2026"))) }
+        rule.onNodeWithText("BUT 1 semestre 2").assertIsDisplayed()
+    }
+
     @Test fun searchIgnoresAccents() {
         ui { vm.tab = Tab.Notes; vm.query = "reseau numero 12" }
         rule.onNodeWithText("Réseau numéro 12").assertIsDisplayed()

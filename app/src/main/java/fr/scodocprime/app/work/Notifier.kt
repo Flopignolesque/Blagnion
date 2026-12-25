@@ -31,7 +31,10 @@ object Notifier {
     private const val ID_MAIL_TROUBLE = 4
     private const val CHANNEL_DL = "downloads"
     private const val MAIL_TROUBLE = "La messagerie refuse la connexion. Désactive puis réactive l'option dans les paramètres."
+    private const val MAIL_NO_ACCOUNT = "Il faut tes identifiants enregistrés et la reconnexion automatique, à activer dans les paramètres."
     const val EXTRA_OPEN_NEWS = "open_news"
+    const val EXTRA_OPEN_NOTE = "open_note"
+    const val EXTRA_OPEN_SEM = "open_sem"
     const val EXTRA_OPEN_MAIL = "open_mail"
 
     fun ensureChannels(ctx: Context) {
@@ -75,6 +78,14 @@ object Notifier {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    private fun openNote(ctx: Context, n: NoteEvent): PendingIntent = PendingIntent.getActivity(
+        ctx, "${n.semId}/${n.key}".hashCode(),
+        Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(EXTRA_OPEN_NOTE, n.key).putExtra(EXTRA_OPEN_SEM, n.semId),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     private fun openMail(ctx: Context): PendingIntent = PendingIntent.getActivity(
         ctx, 2,
         Intent(ctx, MainActivity::class.java)
@@ -101,6 +112,12 @@ object Notifier {
     fun clearMails(ctx: Context) {
         val nm = NotificationManagerCompat.from(ctx)
         posted(ctx, GROUP_MAILS).forEach { nm.cancel(it) }
+    }
+
+    fun clearDetails(ctx: Context) {
+        clearMails(ctx)
+        val nm = NotificationManagerCompat.from(ctx)
+        posted(ctx, GROUP_NOTES).forEach { nm.cancel(it) }
     }
 
     fun clearAuth(ctx: Context) = NotificationManagerCompat.from(ctx).cancel(ID_AUTH)
@@ -137,14 +154,15 @@ object Notifier {
     }
 
     @SuppressLint("MissingPermission")
-    fun notifyMailTrouble(ctx: Context) {
+    fun notifyMailTrouble(ctx: Context, noAccount: Boolean) {
         if (!canPost(ctx)) return
         ensureChannels(ctx)
+        val text = if (noAccount) MAIL_NO_ACCOUNT else MAIL_TROUBLE
         NotificationManagerCompat.from(ctx).notify(ID_MAIL_TROUBLE, NotificationCompat.Builder(ctx, CHANNEL_INFO)
             .setSmallIcon(R.drawable.ic_stat_note)
             .setContentTitle("Notifs de mails interrompues")
-            .setContentText(MAIL_TROUBLE)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(MAIL_TROUBLE))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setContentIntent(openApp(ctx, false))
             .build())
@@ -159,6 +177,7 @@ object Notifier {
         val prefs = Prefs(ctx)
         val vocab = Themes.byId(prefs.activeTheme).vocab
         val hide = hideDetails(ctx)
+        val summed = notes.size > 1 || hide
         val visibility = if (hide) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PUBLIC
         fun hidden(title: String) = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
             .setSmallIcon(R.drawable.ic_stat_note)
@@ -170,29 +189,35 @@ object Notifier {
             val v = fmt(n.value)
             val graded = n.value.toD() != null
             val text = buildString {
-                append(if (graded) vocab.notifText(n.description, v) else "${n.description} : ${statusLabel(n.value)}")
-                n.moy?.let { append("  (moy. promo ").append(fmt(it)).append(")") }
+                append(if (graded) vocab.notifText(n.description, v) else "${n.description}\u00A0: ${statusLabel(n.value)}")
+                n.moy?.let { append(" (moy. promo ").append(fmt(it)).append(")") }
+            }
+            val title = when {
+                !graded -> "Relevé mis à jour · ${n.moduleCode}"
+                n.changed -> "Note modifiée · ${n.moduleCode}"
+                else -> vocab.notifTitle(n.moduleCode, v)
             }
             val notif = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
                 .setSmallIcon(R.drawable.ic_stat_note)
-                .setContentTitle(if (graded) vocab.notifTitle(n.moduleCode, v) else "Relevé mis à jour · ${n.moduleCode}")
+                .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText("${n.moduleTitre}\n$text"))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setGroup(group)
+                .setGroupAlertBehavior(if (summed) NotificationCompat.GROUP_ALERT_SUMMARY else NotificationCompat.GROUP_ALERT_ALL)
                 .setVisibility(visibility)
                 .setPublicVersion(hidden("Nouvelle note"))
-                .setContentIntent(openApp(ctx, true))
+                .setContentIntent(openNote(ctx, n))
                 .build()
             nm.notify(n.key.hashCode(), notif)
         }
-        if (notes.size > 1 || hide) {
+        if (summed) {
             val label = if (notes.size == 1) "Nouvelle note" else "${notes.size} nouvelles notes"
             val summary = NotificationCompat.Builder(ctx, CHANNEL_NOTES)
                 .setSmallIcon(R.drawable.ic_stat_note)
                 .setContentTitle(label)
-                .setContentText(if (hide) "Ouvre Blagnion pour ${if (notes.size == 1) "la" else "les"} voir" else notes.joinToString(", ") { it.moduleCode })
+                .setContentText(if (hide) "Ouvre Blagnion pour ${if (notes.size == 1) "la" else "les"} voir" else notes.map { it.moduleCode }.distinct().joinToString(", "))
                 .setGroup(group)
                 .setGroupSummary(!prefs.lockEnabled)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -208,11 +233,11 @@ object Notifier {
     fun notifyAuth(ctx: Context, badCredentials: Boolean) {
         if (!canPost(ctx)) return
         ensureChannels(ctx)
-        val text = if (badCredentials) "Mets à jour ton mot de passe dans les paramètres de l'appli."
+        val text = if (badCredentials) "Ton mot de passe a changé\u00A0? Ouvre l'appli et tape le nouveau pour continuer à recevoir les notes."
         else "Ouvre l'appli pour te reconnecter et continuer à recevoir les notes."
         val notif = NotificationCompat.Builder(ctx, CHANNEL_INFO)
             .setSmallIcon(R.drawable.ic_stat_note)
-            .setContentTitle(if (badCredentials) "Identifiants refusés" else "Session ScoDoc expirée")
+            .setContentTitle(if (badCredentials) "Mot de passe refusé" else "Session ScoDoc expirée")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
@@ -229,7 +254,7 @@ object Notifier {
         NotificationManagerCompat.from(ctx).notify(id, NotificationCompat.Builder(ctx, CHANNEL_DL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(name ?: "Téléchargement")
-            .setContentText(if (total > 0) "Téléchargement… $pct %" else "Téléchargement…")
+            .setContentText(if (total > 0) "Téléchargement… $pct\u00A0%" else "Téléchargement…")
             .setProgress(100, pct, total <= 0)
             .setVisibility(detailVisibility(ctx))
             .setOngoing(true)

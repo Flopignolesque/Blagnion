@@ -7,7 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,9 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -56,7 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import fr.scodocprime.app.data.shortSem
+import fr.scodocprime.app.data.semNames
 
 @Composable
 fun MainScreen(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebViews = remember { fr.scodocprime.app.ui.site.SiteWebViews() }) {
@@ -85,19 +82,19 @@ fun MainScreen(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebViews
     }
     val bar = remember { NavDragState() }
     Scaffold(
-        bottomBar = { BottomTabs(bar, vm.navLayout, vm.tab, false, vm.unreadCount, onOpen = { vm.openNav(it) }, onMore = { vm.openMore() }) },
+        bottomBar = { BottomTabs(bar, vm.navLayout, vm.litTab, vm.litPage, false, vm.unreadCount, onOpen = { vm.openNav(it) }, onMore = { vm.openMore() }, onChange = { vm.updateNav(it) }) },
     ) { pad ->
     androidx.compose.foundation.layout.Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
     pages.SaveableStateProvider(pageKey(stack.lastIndex, stack.last())) {
     when (val r = stack.last()) {
-        is Route.ModuleDetail -> ModuleDetailScreen(vm, r.code)
+        is Route.ModuleDetail -> ModuleDetailScreen(vm, r)
         is Route.UeDetail -> UeDetailScreen(vm, r.code)
         Route.Settings -> SettingsScreen(vm)
         Route.Themes -> ThemesScreen(vm)
         is Route.Simulator -> SimulatorScreen(vm, r.ueCode)
-        is Route.EdtTimetable -> fr.scodocprime.app.ui.edt.EdtTimetableScreen(vm, r.dept, r.target, r.week)
+        is Route.EdtTimetable -> fr.scodocprime.app.ui.edt.EdtTimetableScreen(vm, r.dept, r.target, r.week, r.day)
         is Route.EdtLister -> fr.scodocprime.app.ui.edt.EdtListerScreen(vm, r.dept, r.target)
-        is Route.Menu -> fr.scodocprime.app.ui.edt.MenuScreen(vm, r.date)
+        is Route.Menu -> fr.scodocprime.app.ui.edt.MenuScreen(r.date)
         Route.EdtSearch -> fr.scodocprime.app.ui.edt.EdtSearchScreen(vm)
     }
     }
@@ -109,11 +106,13 @@ fun MainScreen(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebViews
     vm.askSaveCreds?.let { c ->
         AlertDialog(
             onDismissRequest = { vm.dismissSaveCreds(false) },
-            title = { Text("Enregistrer tes identifiants ?") },
+            properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
+            title = { Text("Enregistrer tes identifiants\u00A0?") },
             text = {
                 Text(
-                    "Compte : ${c.user}\n\nIls sont chiffrés et restent uniquement sur ce téléphone. " +
-                        "Ça permet de te reconnecter tout seul quand la session expire, pour ne rater aucune note.",
+                    "Compte\u00A0: ${c.user}\n\nIls sont chiffrés et restent uniquement sur ce téléphone. " +
+                        "Grâce à eux, l'appli se reconnecte toute seule quand ta session expire. Sans eux, les notifs de nouvelles notes s'arrêtent à ce moment-là." +
+                        if (vm.hasCreds) "\n\nDans les deux cas, ceux de «\u00A0${vm.savedUser}\u00A0» seront effacés." else "",
                 )
             },
             confirmButton = { TextButton(onClick = { vm.dismissSaveCreds(true) }) { Text("Enregistrer") } },
@@ -139,9 +138,11 @@ private fun ForgetClosedPages(pages: SaveableStateHolder, stack: List<Route>) {
 private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebViews) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
-        vm.message?.let {
-            snackbar.showSnackbar(it)
-            vm.message = null
+        val msg = vm.message ?: return@LaunchedEffect
+        try {
+            snackbar.showSnackbar(msg)
+        } finally {
+            if (vm.message == msg) vm.message = null
         }
     }
     LaunchedEffect(vm.historyCleared) {
@@ -161,7 +162,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             TopAppBar(
                 title = {
                     val v = LocalAppTheme.current.vocab
-                    androidx.compose.foundation.layout.Column {
+                    CapFont { androidx.compose.foundation.layout.Column {
                     Text(
                         when (vm.tab) {
                             Tab.Home -> v.appTitle
@@ -179,11 +180,11 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     )
                     when (vm.tab) {
                         Tab.Home, Tab.Notes, Tab.News, Tab.Absences ->
-                            Freshness(vm.shownCheck.takeIf { it > 0 }, vm.error != null || vm.sessionProblem != null, vm.loading)
-                        Tab.Edt, Tab.Exams -> Freshness(vm.edtUpdatedAt, vm.edtRefreshFailed)
+                            Freshness(vm.shownCheck.takeIf { it > 0 }, vm.error != null || vm.sessionProblem != null, vm.loading) { vm.backToTop() }
+                        Tab.Edt, Tab.Exams -> vm.edtFresh[vm.tab]?.let { Freshness(it.at, it.failed, it.busy) }
                         else -> {}
                     }
-                    }
+                    } }
                 },
                 actions = {
                     if (vm.navEditing) {
@@ -196,7 +197,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                     if (vm.tab != Tab.News) IconButton(onClick = { vm.openNews() }) {
                         BadgedBox(badge = { CountBadge(vm.unreadCount) }) { Icon(Icons.Default.Notifications, LocalAppTheme.current.vocab.tabs[2]) }
                     }
-                    if (vm.tab != Tab.More) IconButton(onClick = {
+                    if (vm.tab != Tab.More && (vm.tab != Tab.Edt && vm.tab != Tab.Exams || vm.edtFresh[vm.tab] != null)) IconButton(onClick = {
                         when (vm.tab) {
                             Tab.Edt, Tab.Exams -> vm.refreshEdt()
                             Tab.Mail -> vm.mailRefreshTick++
@@ -208,7 +209,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
                 },
             )
         },
-        bottomBar = { BottomTabs(drag, vm.navLayout, vm.tab, vm.navEditing, vm.unreadCount, onOpen = { vm.openNav(it) }, onMore = { vm.openMore() }) },
+        bottomBar = { BottomTabs(drag, vm.navLayout, vm.litTab, null, vm.navEditing, vm.unreadCount, onOpen = { vm.openNav(it) }, onMore = { vm.openMore() }, onChange = { vm.updateNav(it) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
         val trans = LocalAppTheme.current.transition
@@ -217,7 +218,7 @@ private fun Tabs(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWebVie
             targetState = vm.tab,
             transitionSpec = { themedTransition(trans, forward = targetState.ordinal >= initialState.ordinal) },
             label = "onglets",
-            modifier = Modifier.padding(pad).fillMaxSize(),
+            modifier = Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize(),
         ) { tab ->
             pages.SaveableStateProvider(tab.name) { TabPage(vm, sites, drag, tab) }
         }
@@ -230,7 +231,7 @@ private fun TabPage(vm: MainViewModel, sites: fr.scodocprime.app.ui.site.SiteWeb
     when (tab) {
         Tab.Edt -> fr.scodocprime.app.ui.edt.EdtTab(vm)
         Tab.Exams -> fr.scodocprime.app.ui.edt.ExamsTab(vm)
-        Tab.More -> MoreGrid(drag, vm.navLayout, vm.navEditing, vm.unreadCount, onOpen = { vm.openNav(it) })
+        Tab.More -> MoreGrid(drag, vm.navLayout, vm.navEditing, vm.unreadCount, onOpen = { vm.openNav(it) }, onChange = { vm.updateNav(it) })
         Tab.Mail -> {
             LaunchedEffect(Unit) { vm.mailsSeen() }
             fr.scodocprime.app.ui.site.SiteTab(sites.get("mail", fr.scodocprime.app.ui.site.MAIL_URL), vm, vm.mailRefreshTick)
@@ -251,7 +252,7 @@ private fun NotesPage(vm: MainViewModel, tab: Tab) {
         done = asked
         list.animateScrollToItem(0)
     }
-    val notices = listOf(vm.updateCard.takeIf { tab == Tab.Home }, vm.sessionProblem, vm.error)
+    val notices = listOf(vm.updateCard.takeIf { tab == Tab.Home }, vm.sessionProblem, vm.error, vm.semestres.size > 1)
     val shown = remember { arrayOf(notices) }
     SideEffect {
         if (shown[0] == notices) return@SideEffect
@@ -260,6 +261,8 @@ private fun NotesPage(vm: MainViewModel, tab: Tab) {
             if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
         }
     }
+    val minute = fr.scodocprime.app.ui.edt.rememberNow()
+    val now = remember(minute) { System.currentTimeMillis() }
     val prState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = false,
@@ -284,9 +287,9 @@ private fun NotesPage(vm: MainViewModel, tab: Tab) {
                 vm.error?.let { msg -> item(key = "error") { ErrorCard(msg) } }
                 if (tab != Tab.News) semestreChips(vm)
                 when (tab) {
-                    Tab.Home -> homeTab(vm)
+                    Tab.Home -> homeTab(vm, now)
                     Tab.Notes -> notesTab(vm)
-                    Tab.News -> newsTab(vm)
+                    Tab.News -> newsTab(vm, now)
                     Tab.Absences -> absencesTab(vm)
                     Tab.Edt, Tab.Mail, Tab.Iris, Tab.Exams, Tab.More -> {}
                 }
@@ -298,12 +301,18 @@ private fun NotesPage(vm: MainViewModel, tab: Tab) {
 private fun LazyListScope.semestreChips(vm: MainViewModel) {
     if (vm.semestres.size <= 1) return
     item(key = "sems") {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val names = remember(vm.semestres) { semNames(vm.semestres) }
+        val row = rememberLazyListState()
+        LaunchedEffect(vm.semestres, vm.selected) {
+            val i = vm.semestres.indexOfFirst { it.id == vm.selected }
+            if (i >= 0 && row.layoutInfo.visibleItemsInfo.none { it.index == i && it.offset >= 0 && it.offset + it.size <= row.layoutInfo.viewportEndOffset }) row.scrollToItem(i)
+        }
+        LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(vm.semestres, key = { it.id }) { s ->
                 FilterChip(
                     selected = s.id == vm.selected,
                     onClick = { vm.selectSemestre(s.id) },
-                    label = { Text(shortSem(s.titre), Modifier.widthIn(max = 240.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(names[s.id].orEmpty(), Modifier.widthIn(max = 240.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = chipColors(),
                 )
             }

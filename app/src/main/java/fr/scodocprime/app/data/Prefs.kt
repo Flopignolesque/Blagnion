@@ -92,12 +92,43 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("loggedOut", false)
         set(v) = sp.edit(commit = true) { putBoolean("loggedOut", v) }
 
-    fun wipePersonal(keepUser: Boolean) = sp.edit(commit = true) {
-        sp.all.keys.filter { k ->
-            k.startsWith("cache_") || k.startsWith("snap_") || k.startsWith("arch_") || k in PERSONAL || (k == "credUser" && !keepUser)
-        }.forEach { remove(it) }
-        putBoolean("mailNotif", false)
+    fun wipePersonal(keepUser: Boolean) = synchronized(WIPE_LOCK) {
+        sp.edit(commit = true) {
+            sp.all.keys.filter { k ->
+                NOTES.any { k.startsWith(it) } || k.startsWith("arch_") || k in PERSONAL || (k == "credUser" && !keepUser)
+            }.forEach { remove(it) }
+            putBoolean("mailNotif", false)
+        }
     }
+
+    var ownerUnsure: Boolean
+        get() = sp.getBoolean("ownerUnsure", false)
+        set(v) = sp.edit(commit = true) { putBoolean("ownerUnsure", v) }
+
+    var account: String?
+        get() = secret("cache_user")
+        set(v) { if (v == null) sp.edit { remove("cache_user") } else putSecret("cache_user", v) }
+
+    fun belongsTo(nom: String): Boolean {
+        val owner = secret("cache_owner", strict = true)
+        val other = owner != null && owner != nom
+        if (other) sp.edit(commit = true) {
+            sp.all.keys.filter { k -> k == "events" || k == "examLinks" || k != "cache_user" && k != "cache_sems" && NOTES.any { k.startsWith(it) } }.forEach { remove(it) }
+        }
+        if (owner != nom) putSecret("cache_owner", nom, commit = true)
+        if (ownerUnsure) ownerUnsure = false
+        return !other
+    }
+
+    var openSem: String?
+        get() = sp.getString("openSem", null)
+        set(v) = sp.edit { putString("openSem", v) }
+
+    fun checkedAt(sem: String): Long = sp.getLong("seen_$sem", 0L)
+    fun setCheckedAt(sem: String, at: Long) = sp.edit { putLong("seen_$sem", at) }
+
+    fun simulated(sem: String): Simulated = Simulated.parse(secret("sim_$sem"))
+    fun saveSimulated(sem: String, s: Simulated) { if (s.isEmpty) sp.edit { remove("sim_$sem") } else putSecret("sim_$sem", s.toJson()) }
 
     var authExpiredNotified: Boolean
         get() = sp.getBoolean("authNotified", false)
@@ -156,7 +187,7 @@ class Prefs(context: Context) {
         get() = sp.getString("credPass", null)
         set(v) = sp.edit { putString("credPass", v) }
 
-    private fun secret(key: String): String? {
+    private fun secret(key: String, strict: Boolean = false): String? {
         val v = sp.getString(key, null) ?: return null
         if (!v.startsWith(SEALED)) {
             putSecret(key, v, commit = true)
@@ -164,16 +195,21 @@ class Prefs(context: Context) {
         }
         val text = try {
             Crypto.open(v.removePrefix(SEALED), Crypto.DATA, key)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (strict) throw e
             return null
         }
         if (text == null) sp.edit(commit = true) { remove(key) }
         return text
     }
 
-    private fun putSecret(key: String, value: String, commit: Boolean = false) {
-        val sealed = runCatching { SEALED + Crypto.encrypt(value, Crypto.DATA, key) }.getOrNull()
-        sp.edit(commit = commit) { if (sealed == null) remove(key) else putString(key, sealed) }
+    private fun putSecret(key: String, value: String, commit: Boolean = false): Boolean {
+        val sealed = runCatching { SEALED + Crypto.encrypt(value, Crypto.DATA, key) }.getOrNull() ?: return false
+        return synchronized(WIPE_LOCK) {
+            if (loggedOut) return false
+            sp.edit(commit = commit) { putString(key, sealed) }
+            true
+        }
     }
 
     fun sealPersonal() {
@@ -181,7 +217,7 @@ class Prefs(context: Context) {
     }
 
     fun snapshot(sem: String): Map<String, String>? {
-        val s = secret("snap_$sem") ?: return null
+        val s = secret("snap_$sem", strict = true) ?: return null
         val o = runCatching { JSONObject(s) }.getOrNull() ?: return null
         return o.keys().asSequence().associateWith { o.getString(it) }
     }
@@ -191,18 +227,20 @@ class Prefs(context: Context) {
     fun events(): List<NoteEvent> = NoteEvent.listFromJson(secret("events"))
     private fun saveEvents(l: List<NoteEvent>) = putSecret("events", NoteEvent.listToJson(l), commit = true)
 
-    fun updateEvents(change: (List<NoteEvent>) -> List<NoteEvent>): List<NoteEvent> = synchronized(EVENTS_LOCK) {
-        val old = events()
-        change(old).also { if (it != old) saveEvents(it) }
+    fun updateEvents(change: (List<NoteEvent>) -> List<NoteEvent>): List<NoteEvent>? = synchronized(EVENTS_LOCK) {
+        val old = runCatching { NoteEvent.listFromJson(secret("events", strict = true)) }.getOrElse { return null }
+        change(old).takeIf { it == old || saveEvents(it) }
     }
 
     companion object {
         private val EVENTS_LOCK = Any()
+        private val WIPE_LOCK = Any()
         private const val SEALED = "s1:"
-        private fun isSecret(k: String) = k == "events" || k == "cache_sems" || k.startsWith("cache_rel_") || k.startsWith("snap_")
+        private val NOTES = listOf("cache_", "snap_", "seen_", "sim_")
+        private fun isSecret(k: String) = k == "events" || k.startsWith("cache_") || k.startsWith("snap_") || k.startsWith("sim_")
         private val PERSONAL = setOf(
             "credPass", "events", "selectedSem", "examLinks", "mailLastSeen", "credsRejected", "mailCredsRejected",
-            "mailTroubleNotified", "authNotified", "lastCheck", "casFails", "mailFails", "pendingUpdate", "lockTries",
+            "mailTroubleNotified", "authNotified", "lastCheck", "casFails", "mailFails", "pendingUpdate", "lockTries", "ownerUnsure", "openSem",
         )
     }
 
@@ -211,5 +249,5 @@ class Prefs(context: Context) {
     fun cachedReleve(sem: String): String? = secret("cache_rel_$sem")
     fun cacheReleve(sem: String, json: String) = putSecret("cache_rel_$sem", json)
 
-    fun hasCachedSemestres(): Boolean = sp.contains("cache_sems")
+    fun hasCachedNotes(): Boolean = sp.all.keys.any { it == "cache_sems" || it.startsWith("cache_rel_") }
 }

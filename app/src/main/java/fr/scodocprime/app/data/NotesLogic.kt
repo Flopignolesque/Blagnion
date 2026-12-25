@@ -19,10 +19,12 @@ fun notesOutsideHistory(r: Releve, events: List<NoteEvent>, semId: String?): Lis
 }
 
 fun notesCount(m: Module): String {
-    val total = m.evaluations.size
-    return when (m.graded) {
-        0 -> if (total == 0) "Aucune évaluation" else "Pas encore de note"
-        total -> if (total == 1) "1 note" else "$total notes"
+    val excused = m.evaluations.count { it.excused }
+    val total = m.evaluations.size - excused
+    return when {
+        total == 0 -> if (excused == 0) "Aucune évaluation" else "Absence excusée"
+        m.graded == 0 -> "Pas encore de note"
+        m.graded == total -> if (total == 1) "1 note" else "$total notes"
         else -> "${m.graded} note${if (m.graded > 1) "s" else ""} sur $total"
     }
 }
@@ -48,10 +50,10 @@ fun Releve.absTotals(): AbsTotals {
 }
 
 fun absUnit(metrique: String): String = when (metrique.trim().trimEnd('.').lowercase()) {
-    "1/2 j" -> "Comptées en demi-journées"
-    "j" -> "Comptées en jours"
-    "h" -> "Comptées en heures"
-    else -> "Unité : $metrique"
+    "1/2 j" -> "Absences comptées en demi-journées"
+    "j" -> "Absences comptées en jours"
+    "h" -> "Absences comptées en heures"
+    else -> "Unité des absences\u00A0: $metrique"
 }
 
 fun absWithoutDetail(total: Double?): String = when {

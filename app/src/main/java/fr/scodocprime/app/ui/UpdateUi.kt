@@ -26,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import fr.scodocprime.app.data.AppUpdate
 import fr.scodocprime.app.work.AppInstaller
+import kotlin.math.roundToInt
 
 const val UPDATE_EVERY_MS = 24 * 3600_000L
 const val UPDATE_SNOOZE_MS = 3 * 24 * 3600_000L
@@ -40,14 +41,16 @@ sealed interface UpdateStep {
     data class Failed(override val update: AppUpdate, val reason: String) : UpdateStep
 }
 
-private fun available(u: AppUpdate) = "La version ${u.version} est disponible !"
+private fun available(u: AppUpdate) = "La version ${u.version} est disponible\u00A0!"
+
+private fun question(u: AppUpdate) = "Veux-tu la télécharger (${(u.size / 1_000_000.0).roundToInt().coerceAtLeast(1)}\u00A0Mo)\u00A0?"
 
 @Composable
 fun UpdateCard(u: AppUpdate, onDownload: () -> Unit, onLater: () -> Unit) {
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 6.dp)) {
             Text(available(u), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Veux-tu la télécharger ?", style = MaterialTheme.typography.bodyMedium)
+            Text(question(u), style = MaterialTheme.typography.bodyMedium)
             Row(Modifier.align(Alignment.End).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onLater) { Text("Plus tard") }
                 Button(onClick = onDownload, modifier = Modifier.padding(start = 8.dp)) { Text("Télécharger") }
@@ -71,7 +74,7 @@ fun UpdateDialogs(vm: MainViewModel) {
         is UpdateStep.Ask -> AlertDialog(
             onDismissRequest = { vm.closeUpdate() },
             title = { Text(available(step.update)) },
-            text = { Text("Veux-tu la télécharger ?") },
+            text = { Text(question(step.update)) },
             confirmButton = { TextButton(onClick = { vm.startUpdate(step.update) }) { Text("Télécharger") } },
             dismissButton = { TextButton(onClick = { vm.closeUpdate() }) { Text("Plus tard") } },
         )
@@ -97,28 +100,31 @@ fun UpdateDialogs(vm: MainViewModel) {
         }
         is UpdateStep.Downloading -> AlertDialog(
             onDismissRequest = {},
-            title = { Text("Téléchargement de la ${step.update.version}") },
+            title = { Text("Téléchargement de la version ${step.update.version}") },
             text = {
                 Column {
                     LinearProgressIndicator(progress = { step.progress }, modifier = Modifier.fillMaxWidth(), drawStopIndicator = {})
                     Spacer(Modifier.height(12.dp))
-                    Text("${(step.progress * 100).toInt()} %. L'appli se fermera pour s'installer, tu n'auras plus qu'à la rouvrir.")
+                    Text("${(step.progress * 100).toInt()}\u00A0%. L'appli se fermera pour s'installer, tu n'auras plus qu'à la rouvrir.")
                 }
             },
             confirmButton = { TextButton(onClick = { vm.closeUpdate() }) { Text("Annuler") } },
         )
-        is UpdateStep.Installing -> AlertDialog(
-            onDismissRequest = {},
-            title = { Text("Installation de la ${step.update.version}") },
-            text = {
-                Column {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(12.dp))
-                    Text("L'appli va se fermer. Rouvre-la ensuite, tes données sont conservées.")
-                }
-            },
-            confirmButton = { TextButton(onClick = { vm.closeUpdate() }) { Text("Annuler") } },
-        )
+        is UpdateStep.Installing -> {
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { AppInstaller.askNow(ctx) }
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Installation de la version ${step.update.version}") },
+                text = {
+                    Column {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(12.dp))
+                        Text("L'appli va se fermer. Rouvre-la ensuite, tes données sont conservées.")
+                    }
+                },
+                confirmButton = { TextButton(onClick = { vm.closeUpdate() }) { Text("Annuler") } },
+            )
+        }
         is UpdateStep.Failed -> AlertDialog(
             onDismissRequest = { vm.closeUpdate() },
             title = { Text("Mise à jour impossible") },

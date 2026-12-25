@@ -118,15 +118,49 @@ class NotesLogicTest {
     }
 
     @Test fun absenceUnitIsWrittenOut() {
-        assertEquals("Comptées en demi-journées", absUnit("1/2 J."))
-        assertEquals("Comptées en jours", absUnit("J."))
-        assertEquals("Comptées en heures", absUnit("H."))
-        assertEquals("Unité : créneaux", absUnit("créneaux"))
+        assertEquals("Absences comptées en demi-journées", absUnit("1/2 J."))
+        assertEquals("Absences comptées en jours", absUnit("J."))
+        assertEquals("Absences comptées en heures", absUnit("H."))
+        assertEquals("Unité des absences\u00A0: créneaux", absUnit("créneaux"))
     }
 
     @Test fun longSemesterNamesAreShortened() {
         assertEquals("BUT MMI semestre 2", shortSem("Bachelor Universitaire de Technologie  MMI semestre 2"))
         assertEquals("BUT R&T semestre 1 FI", shortSem("BUT R&T semestre 1 FI"))
+    }
+
+    @Test fun namesakeSemestersGetTheirYear() {
+        val names = semNames(listOf(Semestre("1", "BUT MMI semestre 1", "2024"), Semestre("2", "BUT R&T semestre 1", "2025"), Semestre("3", "BUT R&T semestre 1", "2026")))
+        assertEquals(mapOf("1" to "BUT MMI semestre 1", "2" to "BUT R&T semestre 1 (2025-2026)", "3" to "BUT R&T semestre 1 (2026-2027)"), names)
+    }
+
+    @Test fun anExcusedAbsenceIsNotAMissingNote() {
+        fun count(vararg v: String?) = notesCount(Module(null, "R1", "R1", v.mapIndexed { i, x -> Evaluation("R1|$i", "$i", "DS", null, null, x?.let { NoteVal(it, null, null, null) }) }, false))
+        assertEquals("Aucune évaluation", count())
+        assertEquals("Absence excusée", count("EXC"))
+        assertEquals("Pas encore de note", count("~", null))
+        assertEquals("1 note", count("12"))
+        assertEquals("2 notes", count("12", "ABS", "EXC"))
+        assertEquals("1 note sur 3", count("12", "~", "ATT"))
+    }
+
+    @Test fun absencesAreSortedByDayThenHour() {
+        val r = abs("""{ "absences": [
+            { "date": "2026-11-02", "debut": 8, "statut": "absent" },
+            { "date": "2026-11-02", "debut": "13.5", "statut": "retard" },
+            { "date": "2026-11-03", "debut": "9:30", "statut": "absent" },
+            { "date": "2026-11-02", "debut": "10h", "statut": "present" } ] }""")
+        assertEquals(listOf("9h30", "13h30", "8h"), r.absences.map { it.debut })
+    }
+
+    @Test fun theSportBonusAndEmptyUnitsAreNotSkills() {
+        val r = abs("""{ "semestre": { "ECTS": { "acquis": 12.0, "total": "30.0" } }, "ues": {
+            "UE1": { "titre": "Administrer", "moyenne": { "value": "12" } },
+            "UE2": { "titre": "Connecter", "ressources": { "R101": { "coef": 2 } } },
+            "UE3": { "titre": "Vide" },
+            "Sport": { "type": 1, "titre": "Bonus sport", "moyenne": { "value": "0.2" } } } }""")
+        assertEquals(listOf("UE1", "UE2"), r.ues.map { it.code })
+        assertEquals("12 / 30", r.ects)
     }
 
     @Test fun absencesAreNotShownAsGrades() {

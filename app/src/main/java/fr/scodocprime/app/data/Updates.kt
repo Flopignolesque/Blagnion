@@ -84,7 +84,7 @@ object Updates {
             c.setRequestProperty("User-Agent", "Blagnion")
             val code = c.responseCode
             if (code == 403 || code == 429) throw ClearError("trop de recherches depuis ce réseau, réessaie plus tard")
-            if (code != 200) throw ClearError("GitHub ne répond pas correctement (erreur $code)")
+            if (code != 200) throw ClearError("le serveur des mises à jour ne répond pas (erreur $code)")
             return parse(c.inputStream.bufferedReader().use { it.readText() }, current)
         } finally {
             c.disconnect()

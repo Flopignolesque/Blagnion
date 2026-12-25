@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.biometric.BiometricManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,12 +20,14 @@ import androidx.fragment.app.FragmentActivity
 object Biometric {
     private val AUTH = if (Build.VERSION.SDK_INT in 26..29) BIOMETRIC_WEAK or DEVICE_CREDENTIAL else BIOMETRIC_STRONG or DEVICE_CREDENTIAL
 
+    private const val ANSWER_MS = 2000L
     private var asking = false
     private var refused: (() -> Unit)? = null
 
     fun ifRefused(then: () -> Unit): Boolean {
         if (Build.VERSION.SDK_INT >= 30 || !asking) return false
         refused = then
+        Handler(Looper.getMainLooper()).postDelayed({ if (refused === then) answered(ok = false) }, ANSWER_MS)
         return true
     }
 

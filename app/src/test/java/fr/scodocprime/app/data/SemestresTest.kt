@@ -28,6 +28,20 @@ class SemestresTest {
         assertEquals("850", Parser.current(sems, LocalDate.of(2027, 8, 1))?.id)
     }
 
+    @Test fun theFinishedSemesterIsStillWatchedForTwoMonths() {
+        fun watched(y: Int, m: Int, d: Int) = Parser.watched(sems, LocalDate.of(y, m, d)).map { it.id }
+        assertEquals(listOf("900"), watched(2026, 12, 18))
+        assertEquals(listOf("850", "900"), watched(2027, 2, 3))
+        assertEquals(listOf("850", "900"), watched(2027, 3, 24))
+        assertEquals(listOf("850"), watched(2027, 3, 25))
+        assertEquals(emptyList(), Parser.watched(emptyList()))
+    }
+
+    @Test fun betweenTwoSemestersTheFinishedOneStays() {
+        val gap = listOf(sems[0], sems[1].copy(debut = LocalDate.of(2027, 2, 1)))
+        assertEquals("900", Parser.current(gap, LocalDate.of(2027, 1, 28))?.id)
+    }
+
     @Test fun withoutDatesTheHighestNumberWins() {
         val plain = listOf(Semestre("12", "S1", null), Semestre("40", "S2", null))
         assertEquals("40", Parser.current(plain)?.id)

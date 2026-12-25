@@ -12,14 +12,15 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -72,13 +74,13 @@ fun WebLoginScreen(vm: MainViewModel) {
 
     BackHandler {
         val w = webView
-        if (w != null && w.canGoBack()) w.goBack() else vm.webLogin = false
+        if (w != null && navigatedAway && w.canGoBack()) w.goBack() else vm.closeWebLogin()
     }
 
     fun fill(submit: Boolean) {
         val w = webView ?: return
         if (!vm.isTrustedLoginPage(w.url, navigatedAway)) {
-            vm.showLoginMessage("Remplissage bloqué : cette page n'est pas le CAS de la fac.")
+            vm.showLoginMessage("Remplissage bloqué\u00A0: ce n'est pas la page de connexion de l'université.")
             return
         }
         val js = vm.fillScript(submit, Uri.parse(w.url ?: return).host ?: return) ?: return
@@ -89,13 +91,13 @@ fun WebLoginScreen(vm: MainViewModel) {
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = { vm.webLogin = false }) {
+                    IconButton(onClick = { vm.closeWebLogin() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour")
                     }
                 },
                 title = {
                     Column {
-                        Text("Connexion via le site")
+                        Text("Connexion", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             here, style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -110,7 +112,7 @@ fun WebLoginScreen(vm: MainViewModel) {
                             Text(" Remplir")
                         }
                     }
-                    TextButton(onClick = { vm.checkLogin(true) }) { Text("Terminé") }
+                    TextButton(onClick = { vm.checkLogin(true) }) { Text("J'ai fini") }
                 },
             )
         },
@@ -160,8 +162,7 @@ fun WebLoginScreen(vm: MainViewModel) {
                                 (view.parent as? android.view.ViewGroup)?.removeView(view)
                                 view.destroy()
                                 webView = null
-                                vm.webLogin = false
-                                vm.showLoginMessage("La page de connexion s'est fermée. Réessaie.")
+                                vm.closeWebLogin("La page de connexion s'est fermée. Réessaie.")
                                 return true
                             }
 
@@ -194,13 +195,18 @@ fun WebLoginScreen(vm: MainViewModel) {
             if (progress in 1..99) {
                 LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
             }
-            val note = vm.loginMessage ?: if (failed) "La page ne s'ouvre pas. Vérifie ta connexion internet, puis recharge." else null
+            val note = if (failed) "La page ne s'ouvre pas. Vérifie ta connexion internet, puis recharge." else vm.loginMessage
             note?.let { msg ->
                 AppCard(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.inverseSurface),
                     modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth(),
                 ) {
-                    Text(msg, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(16.dp))
+                    Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(msg, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.weight(1f).padding(vertical = 16.dp))
+                        IconButton(onClick = { failed = false; vm.dismissLoginMessage() }) {
+                            Icon(Icons.Default.Close, "Fermer", tint = MaterialTheme.colorScheme.inverseOnSurface)
+                        }
+                    }
                 }
             }
         }

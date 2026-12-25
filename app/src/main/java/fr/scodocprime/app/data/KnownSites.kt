@@ -16,5 +16,5 @@ object KnownSites {
     fun defaultCas(base: String): String? = if (isIut(base)) IUT_CAS else null
 
     fun mayBeCas(base: String, host: String): Boolean =
-        host.isNotEmpty() && host != host(base) && (!isIut(base) || isUniversity(host))
+        host.isNotEmpty() && host != host(base) && (!isIut(base) || host in LOGIN_PAGES)
 }

@@ -10,10 +10,11 @@ import java.net.URL
 import java.net.URLEncoder
 
 open class AuthRequiredException(msg: String = "Connexion requise") : Exception(msg)
-class BadCredentialsException : AuthRequiredException("Identifiants refusés par le CAS")
+class BadCredentialsException : AuthRequiredException("Identifiants refusés par l'université")
 class LoginRetryException(msg: String) : AuthRequiredException(msg)
-class CasStepException : AuthRequiredException("Le CAS demande une étape en plus")
+class CasStepException : AuthRequiredException("L'université demande une étape de connexion en plus")
 class ServerDownException(msg: String) : ClearError(msg)
+class NoReportException : ClearError("Ce compte n'a pas de relevé étudiant dans ScoDoc")
 
 object ScodocReply {
     private val authWords = Regex("authentifi|non connect|pas connect|connexion requise|session|identifi|login", RegexOption.IGNORE_CASE)
@@ -36,10 +37,12 @@ class ScodocClient(
     base: String,
     private val creds: Credentials? = null,
     private val interactive: Boolean = false,
+    epoch: Int = Session.epoch,
+    jar: CookieJar = WebViewJar(),
 ) {
     private val base = base.trimEnd('/')
     private val prefs = Prefs(context)
-    private val http = CasHttp(context, creds)
+    private val http = CasHttp(context, creds, jar, typed = interactive, epoch = epoch)
 
     private fun request(url: String) = http.request(url)
 
@@ -49,6 +52,16 @@ class ScodocClient(
             if (http.isLoginPage(p)) http.login(p, base, allowLearnCas = interactive || prefs.casHost == null)
         }
         if (creds == null) login() else gate.pass(seen, always = interactive, login)
+    }
+
+    suspend fun ping() = withContext(Dispatchers.IO) {
+        val r = request("$base/services/data.php?q=semestresEtudiant")
+        if (parseJson(r.body) == null && !http.isLoginPage(r)) throw ClearError("cette adresse n'est pas celle d'un ScoDoc")
+    }
+
+    fun forgetSession() {
+        http.clearSession("$base/")
+        prefs.casHost?.let { http.clearSession("https://$it/cas/login") }
     }
 
     suspend fun semestres(): Pair<List<Semestre>, String> = withContext(Dispatchers.IO) {
@@ -98,7 +111,8 @@ class ScodocClient(
             }
             if (parsed is JSONObject && (parsed.has("erreur") || parsed.has("error"))) {
                 val msg = parsed.optString("erreur", parsed.optString("error", "Erreur"))
-                if (msg.contains("Problème de compte", true) && !sessionReset) {
+                if (msg.contains("Problème de compte", true)) {
+                    if (sessionReset) throw NoReportException()
                     sessionReset = true
                     reconnect(seen) {
                         http.clearSession("$base/")
@@ -108,11 +122,11 @@ class ScodocClient(
                 }
                 if (ScodocReply.looksLikeAuth(msg) && attempts++ < 2) {
                     reconnect(seen) {
-                        request("$base/services/doAuth.php?href=" + enc("$base/")).also { if (!http.isLoginPage(it)) throw ServerDownException("ScoDoc : $msg") }
+                        request("$base/services/doAuth.php?href=" + enc("$base/")).also { if (!http.isLoginPage(it)) throw ServerDownException("ScoDoc\u00A0: $msg") }
                     }
                     continue
                 }
-                throw ServerDownException("ScoDoc : $msg")
+                throw ServerDownException("ScoDoc\u00A0: $msg")
             }
             if (parsed != null) return parsed
             if (http.isLoginPage(r) && attempts++ < 2) {

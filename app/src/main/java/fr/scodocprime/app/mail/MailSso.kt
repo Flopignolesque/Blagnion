@@ -16,6 +16,7 @@ object MailSso {
     interface Web {
         fun get(url: String): Page
         fun post(url: String, body: String, referer: String): Page
+        fun sending() {}
     }
 
     sealed interface Outcome {
@@ -73,6 +74,7 @@ object MailSso {
                     if (sent) return if (CasLogin.saysWrongPassword(page.body)) Outcome.BadPassword else Outcome.LoginAgain
                     if (!maySendPassword(page.url, login.action)) return Outcome.Refused(hostOf(login.action))
                     sent = true
+                    web.sending()
                     web.post(login.action, encode(login.fields + mapOf(login.userField to user, login.passField to pass)), page.url)
                 }
                 saml != null -> {
@@ -80,9 +82,9 @@ object MailSso {
                     web.post(saml.action, encode(saml.fields), page.url)
                 }
                 secureHost(page.url) == MAIL_HOST && page.code == 200 -> return Outcome.Connected
-                else -> return Outcome.Unknown(hostOf(page.url), page.code, sent && secureHost(page.url) == LOGIN_HOST)
+                else -> return Outcome.Unknown(hostOf(page.url), page.code, sent && page.code < 500 && secureHost(page.url) != MAIL_HOST)
             }
         }
-        return Outcome.Unknown(hostOf(page.url), page.code)
+        return Outcome.Unknown(hostOf(page.url), page.code, sent)
     }
 }

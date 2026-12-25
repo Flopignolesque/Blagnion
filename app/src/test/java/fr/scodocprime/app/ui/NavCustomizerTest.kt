@@ -48,9 +48,9 @@ class NavCustomizerTest {
                     Column {
                         if (editing) androidx.compose.foundation.layout.Row { NavEditActions({ layout = NavLayout.DEFAULT }, { editing = false }) }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
-                            if (tab == Tab.More) MoreGrid(drag, layout, editing, 3, { opened += it })
+                            if (tab == Tab.More) MoreGrid(drag, layout, editing, 3, { opened += it }, { layout = it })
                         }
-                        BottomTabs(drag, layout, tab, editing, 3, { opened += it; it.tab?.let { t -> tab = t } }, { tab = Tab.More })
+                        BottomTabs(drag, layout, tab, null, editing, 3, { opened += it; it.tab?.let { t -> tab = t } }, { tab = Tab.More }, { layout = it })
                     }
                 }
             }
@@ -155,6 +155,7 @@ class NavCustomizerTest {
         edit()
         drag(center("bar-mail"), center("grid-iris"))
         rule.onNodeWithText("Réinitialiser").performClick()
+        rule.onNodeWithText("Remettre").performClick()
         rule.onNodeWithText("Terminé").performClick()
         rule.waitForIdle()
         assertEquals(NavLayout.DEFAULT, layout)
